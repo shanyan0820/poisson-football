@@ -1,10 +1,13 @@
 import json
 import unittest
+from datetime import datetime, timezone
 
 from public_site_data import (
     build_public_backtest,
     build_public_predictions,
+    fusion_live_match,
     sanitize_fixture,
+    update_fusion_report,
 )
 
 
@@ -113,8 +116,29 @@ class PublicSiteDataTests(unittest.TestCase):
             self.assertNotIn(forbidden, serialized)
 
 
-if __name__ == "__main__":
-    unittest.main()
+    def test_independent_s_plus_settles_and_gets_current_summary(self):
+        record = {
+            "key": "mex-1", "kickoff_utc": "2026-11-27T03:10:00+00:00",
+            "league_id": "MEX", "league_name": "墨超", "home": "Leon", "away": "Cruz Azul",
+            "actual": {"home_goals": 0, "away_goals": 4, "date": "2026-11-27"},
+            "pattern_selection": {
+                "rule_version": "v9", "status": "candidate", "side": "home",
+                "line": 0.25, "odds": 1.94, "level": "S+", "rule_name": "两步法",
+                "two_layer": True, "two_layer_rank_advantage": -5,
+            },
+        }
+        row = fusion_live_match(record, "v9", datetime(2026, 12, 1, tzinfo=timezone.utc))
+        self.assertEqual(row["result"], "full_loss")
+        self.assertEqual(row["profit"], -1.0)
+        report = {
+            "version": "v9", "current": {"matches": []},
+            "daily_current": {"baseline_through": "2026-11-23"},
+            "grades": {grade: {"name": grade} for grade in ("S", "A", "B")},
+        }
+        updated = update_fusion_report(report, [record], datetime(2026, 12, 1, tzinfo=timezone.utc))
+        self.assertEqual(updated["grades"]["S+"]["current"]["n"], 1)
+        self.assertEqual(updated["current"]["n"], 1)
+        self.assertEqual(updated["current"]["matches"][0]["line"], 0.25)
 
 
 class PatternSanitizeTests(unittest.TestCase):
@@ -133,3 +157,7 @@ class PatternSanitizeTests(unittest.TestCase):
         self.assertEqual(public["pattern_selection"]["status"], "candidate")
         self.assertNotIn("threshold", public["pattern_selection"])
         self.assertNotIn("threshold", public["league_gate"])
+
+
+if __name__ == "__main__":
+    unittest.main()

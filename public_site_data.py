@@ -41,7 +41,7 @@ PATTERN_FIELDS = (
     "rule_version", "status", "matched", "side", "line", "odds", "level", "tier",
     "rule_name",
     "n_all", "wr_all", "roi_all", "reason", "tracking_eligible", "handicap_source",
-    "rule_count", "confirmation_count",
+    "rule_count", "confirmation_count", "two_layer", "two_layer_rank_advantage",
 )
 GATE_FIELDS = (
     "status", "level", "recommend_enabled", "pattern_enabled", "t1_enabled",
@@ -272,6 +272,8 @@ def fusion_live_match(record, rule_version, cutoff):
         "away": TEAM_ZH.get(record.get("away"), record.get("away")),
         "score": f"{actual['home_goals']}-{actual['away_goals']}", "side": side, "line": line,
         "level": pattern.get("level"), "confirmation_count": pattern.get("confirmation_count", 1),
+        "rule_name": pattern.get("rule_name"), "two_layer": bool(pattern.get("two_layer")),
+        "two_layer_rank_advantage": pattern.get("two_layer_rank_advantage"),
         "result": settled["result"], "profit": round(settled["unit_profit"], 2),
         "win_eq": settled["win_eq"], "loss_eq": settled["loss_eq"], "push_eq": settled["push_eq"], "odds": odds,
     }
@@ -330,7 +332,8 @@ def update_fusion_report(report, public_records, now):
     report["cutoff_utc"] = cutoff.isoformat(timespec="seconds")
     report["cutoff"] = cutoff.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M") + "（北京时间）"
     report["grades"] = dict(report["grades"])
-    for grade in ("S", "A", "B"):
+    report["grades"].setdefault("S+", {"name": "两步法", "overall": None})
+    for grade in ("S+", "S", "A", "B"):
         grade_rows = [row for row in matches if row.get("level") == grade]
         grade_leagues = defaultdict(list)
         for row in grade_rows:
@@ -350,10 +353,18 @@ def update_fusion_report(report, public_records, now):
 
 def update_fusion_current_files(now=None):
     from prediction_pipeline import dedupe_fixture_records, public_record
+    from league_pattern import PATTERN_VERSION
     now = now or datetime.now(UTC)
     archive = read_json("data/prediction_archive.json")
     predictions = read_json("data/predictions.json")
     report = read_json("data/fusion_report.json")
+    report["version"] = PATTERN_VERSION
+    report["two_layer"] = {
+        "name": "两步法（机构档稳定区间＋赛前排名过滤）",
+        "seasons": 11, "n": 2003, "effective_win_rate": 0.5816,
+        "roi": 0.1254, "positive_seasons": 11,
+        "note": "11季独立回测，不与五季融合回测混合汇总；本赛季S+单独累计。",
+    }
     frozen_matches = dedupe_fixture_records(list(archive.get("matches", {}).values()))
     records = [public_record(record, predictions.get("featured_model_id", "stable"), now)
                for record in frozen_matches]

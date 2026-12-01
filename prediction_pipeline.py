@@ -1412,6 +1412,7 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                            "side": tl_side, "level": "S+", "odds": tl_odds,
                            "rule_name": "两步法", "two_layer": True,
                            "two_layer_rank_advantage": two_layer.get("rank_advantage"),
+                           "line": institution_line if tl_side == "home" else -institution_line,
                            "institution_line": institution_line,
                            "handicap_source": handicap_source,
                            "rule_ids": [], "rule_count": 0, "confirmation_count": 0,

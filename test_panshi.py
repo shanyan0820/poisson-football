@@ -45,12 +45,12 @@ class PanshiEloTest(unittest.TestCase):
     def test_public_fields_do_not_expose_private_inputs(self):
         self.assertNotIn('elo_difference',PATTERN_FIELDS);self.assertNotIn('home_ev',PATTERN_FIELDS)
         report=json.loads((Path(__file__).parent/'data/fusion_report.json').read_text())
-        self.assertEqual(report['grades']['S']['overall']['n'],2105);self.assertEqual(report['version'],'fusion-panshi-35-7-v8')
+        self.assertEqual(report['grades']['S']['overall']['n'],2105);self.assertEqual(report['version'],'fusion-panshi-35-7-v9')
         self.assertEqual(report['double']['n'],1954)
         self.assertEqual(report['triple']['n'],10)
         current=report['current'];self.assertEqual(current['n'],len(current['matches']))
         self.assertEqual(current['net_wins'],current['full_win']+current['half_win']-current['full_loss']-current['half_loss'])
-        self.assertEqual(sum(report['grades'][g]['current']['n'] for g in ('S','A','B')),current['n'])
+        self.assertEqual(sum(report['grades'][g]['current']['n'] for g in ('S+','S','A','B')),current['n'])
         cutoff=datetime.fromisoformat(report['cutoff_utc']);self.assertEqual((cutoff.hour,cutoff.minute),(4,0))
         self.assertTrue(all(not row.get('kickoff_utc') or datetime.fromisoformat(row['kickoff_utc'])<cutoff for row in current['matches']))
     def test_converted_market_can_trigger_panshi_in_refresh_path(self):
