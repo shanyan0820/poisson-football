@@ -8,8 +8,10 @@ on:
       - index.html
       - predictions.html
       - prediction_pipeline.py
+      - league_pattern.py
       - public_site_data.py
       - test_prediction_pipeline.py
+      - test_two_layer_ext.py
       - data/fusion_report.json
       - .github/workflows/deploy-pages.yml
   schedule:
@@ -39,7 +41,7 @@ jobs:
       - name: Fetch real results and generate league data
         run: python generate_data.py
       - name: Run model and prediction tests
-        run: python -m unittest test_generate_data test_prediction_pipeline test_research_model test_seven_tier_backtest test_public_site_data test_panshi -v
+        run: python -m unittest test_generate_data test_prediction_pipeline test_research_model test_seven_tier_backtest test_public_site_data test_panshi test_two_layer_ext -v
       - name: Select full prediction or result-only mode
         id: mode
         run: |
@@ -137,6 +139,9 @@ jobs:
           assert set(fusion['grades']) == {'S+', 'A', 'B'}
           assert fusion['panshi']['n'] == 236 and fusion['panshi']['seasons'] == 7
           assert fusion['two_layer']['n'] == 2003
+          assert fusion['two_layer_ext']['leagues'] == 17 and fusion['two_layer_ext']['zones'] == 11
+          assert fusion['two_layer_ext']['s_level'] == 5 and fusion['two_layer_ext']['a_level'] == 10
+          assert fusion['two_layer_ext']['b_level'] == 2
           assert 'overall' not in fusion and 'seasons' not in fusion
           for collection in ('fixtures', 'history'):
               for fixture in public[collection]:
@@ -151,6 +156,7 @@ jobs:
               for forbidden in ('rule_id', 'threshold', '盘口规则与验证口径', '15条精确', 'exact15_backtest', 'data/predictions.json'):
                   assert forbidden not in page, (page_name, forbidden)
           assert 'handicap-source' not in Path('predictions.html').read_text(encoding='utf-8')
+          assert 'value="EXT"' in Path('predictions.html').read_text(encoding='utf-8')
           print('Public prediction and backtest datasets are presentation-safe.')
           PY
       - name: Persist immutable prediction archive
