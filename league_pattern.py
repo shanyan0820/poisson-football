@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from panshi import RULE_ID as PANSHI_RULE_ID, evaluate_panshi
+
 ROOT = Path(__file__).resolve().parent
 FIVE = {"E0", "SP1", "D1", "I1", "F1"}
 BIG7 = FIVE | {"D2", "E1"}
@@ -10,7 +12,7 @@ try:
     RULES = [r for r in json.loads((ROOT / "data/fusion_rules.json").read_text(encoding="utf-8")) if r.get("kind") != "inst"]
 except (OSError, ValueError):
     RULES = []
-PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-v10"
+PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-v11"
 ODDS_FILTER_CAP = 2.10
 
 TWO_LAYER_VERSION = "two-layer-v3"
@@ -39,7 +41,7 @@ def league_gate(league_id: str | None) -> dict:
     return {"league_id": league_id, "status": "active" if supported else "paused",
             "level": "S+/A/B", "recommend_enabled": supported,
             "pattern_enabled": supported, "t1_enabled": league_id in {"T1", "I1", "F2", "E0", "P1", "SP1"},
-            "reason": f"已接入{len(RULES)}条基础规则及两步法S+；同向一次结算，反向冲突不推荐。" if supported else "该联赛暂无已验证的统一规则，暂停推荐。"}
+            "reason": f"已接入{len(RULES)}条基础规则、两步法S+与磐石S+；同向一次结算，反向冲突不推荐。" if supported else "该联赛暂无已验证的统一规则，暂停推荐。"}
 
 
 def _hit(rule, model, line):
@@ -72,7 +74,7 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                      home_ev: float | None = None, real_asian: bool = False) -> dict:
     base = {"rule_version": PATTERN_VERSION, "status": "skip", "league_id": league_id,
             "side": None, "line": None, "level": None, "reason": None, "matched": False,
-            "data_source": "35条基础规则＋两步法S+"}
+            "data_source": "35条基础规则＋两步法S+＋磐石S+"}
     if model_handicap is None or institution_line is None:
         return {**base, "reason": "缺少模型盘口或可用盘口，无法判定统一规则。"}
     candidates = list(BY_LEAGUE.get(league_id or "", []))
@@ -81,8 +83,24 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
     if league_id in FIVE:
         candidates += BY_LEAGUE.get("FIVE", [])
     base_hits = [r for r in candidates if _hit(r, model_handicap, institution_line)]
+    panshi = evaluate_panshi(model_handicap, institution_line, home_ev,
+                             elo_difference, real_asian)
+    if panshi:
+        if base_hits and {r["side"] for r in base_hits} != {"home"}:
+            return {**base, "status": "skip", "matched": True, "panshi_hit": True,
+                    "rule_count": len(base_hits),
+                    "reason": "磐石触发主队强盘信号，但基础规则方向相反，按反向冲突处理，本场不推荐。"}
+        return {**base, "status": "candidate", "matched": True, "side": "home",
+                "line": institution_line, "institution_line": institution_line,
+                "level": "S+", "rule_name": panshi["rule_name"],
+                "rule_id": PANSHI_RULE_ID,
+                "rule_count": 1, "confirmation_count": 4,
+                "rule_ids": [PANSHI_RULE_ID], "panshi_hit": True,
+                "elo_difference": elo_difference, "home_ev": home_ev,
+                "n_all": panshi["n_all"], "wr_all": panshi["wr_all"],
+                "roi_all": panshi["roi_all"], "reason": panshi["reason"]}
     if not base_hits:
-        return {**base, "reason": f"本场未触发{len(RULES)}条基础规则。"}
+        return {**base, "reason": f"本场未触发{len(RULES)}条基础规则或磐石。"}
     sides = {r["side"] for r in base_hits}
     if len(sides) != 1:
         return {**base, "reason": "基础规则方向冲突，本场不推荐。", "rule_count": len(base_hits)}

@@ -16,6 +16,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from generate_data import TEAM_ZH, fetch_csv, standings
+from panshi import build_elo_maps, freeze_elo
 from league_pattern import (PATTERN_VERSION, ODDS_FILTER_CAP, evaluate_pattern,
                               evaluate_two_layer, league_gate)
 from odds_to_asian import convert as convert_asian_odds
@@ -1026,6 +1027,7 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
     archive.setdefault("version", 1)
     archive.setdefault("matches", {})
     leagues = {l["id"]: l for l in dataset["leagues"]}
+    elo_maps = build_elo_maps(dataset)
     for saved in archive["matches"].values():
         saved.pop("total_market", None)
         saved.pop("total_market_history", None)
@@ -1073,6 +1075,11 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
                 record.pop("model_errors", None)
                 populate_record_predictions(record, league)
         record["ranking"] = fixture["ranking"]
+        elo_map = elo_maps.get(fixture.get("league_id"))
+        if (elo_map is not None and fixture.get("home_source") and fixture.get("away_source")
+                and record.get("elo_difference") is None
+                and datetime.fromisoformat(record["kickoff_utc"]) > now):
+            freeze_elo(record, fixture, elo_map, now)
         if fixture.get("opening_1x2") and not record.get("opening_1x2") and datetime.fromisoformat(record["kickoff_utc"]) > now:
             record["opening_1x2"] = fixture["opening_1x2"]
         previous_require_real = bool(record.get("require_real_handicap"))
@@ -1392,7 +1399,13 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
     if two_layer.get("status") == "candidate" and not real_handicap_required:
         tl_side = two_layer["side"]
         if pattern.get("status") == "candidate":
-            if pattern.get("side") == tl_side:
+            if pattern.get("side") == tl_side and pattern.get("panshi_hit"):
+                pattern["two_layer"] = True
+                pattern["two_layer_rank_advantage"] = two_layer.get("rank_advantage")
+                pattern["rule_name"] = "磐石＋两步法"
+                pattern["confirmation_count"] = 5
+                pattern["reason"] = (pattern.get("reason") or "") + f"｜两步法同向确认（排名优势{two_layer.get('rank_advantage'):+d}），磐石与两步法同时成立。"
+            elif pattern.get("side") == tl_side:
                 pattern["level"] = "S+"
                 pattern["two_layer"] = True
                 pattern["two_layer_rank_advantage"] = two_layer.get("rank_advantage")

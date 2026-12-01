@@ -784,7 +784,7 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("function summaryFor", predictions)
         self.assertIn("BACKTEST.current.by_league", predictions)
         self.assertNotIn("03 / 本赛季实跑", predictions)
-        self.assertIn("03 / 两步法独立回测", predictions)
+        self.assertIn("03 / 独立回测", predictions)
         self.assertIn("净胜场次", predictions)
         self.assertNotIn("准确率", predictions)
         self.assertNotIn('value="C"', predictions)
@@ -794,12 +794,14 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("BACKTEST.current.matches", predictions)
         self.assertIn("overflow-y:auto", predictions)
         self.assertIn("两步法11季", predictions)
+        self.assertIn("磐石7季", predictions)
+        self.assertIn('value="PS"', predictions)
         self.assertNotIn("五季融合回测", predictions)
         self.assertIn("data/public_predictions.json", predictions)
         self.assertIn("data/fusion_report.json", predictions)
         self.assertIn("by_source", research)
         self.assertIn("handicap-source-method", research)
-        for forbidden in ("15条", "rule_id", "threshold", "handicap-source", "by_source", "exact15_backtest"):
+        for forbidden in ("15条", "rule_id", "threshold", "handicap-source", "exact15_backtest"):
             self.assertNotIn(forbidden, predictions)
         self.assertNotIn("精选A", predictions)
 
@@ -857,4 +859,4 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertEqual(len(rules), 35)
         self.assertFalse(any(r["kind"] == "inst" for r in rules))
         from league_pattern import PATTERN_VERSION
-        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-v10")
+        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-v11")

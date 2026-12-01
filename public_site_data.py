@@ -28,6 +28,7 @@ FIXTURE_FIELDS = (
     "ranking", "prediction_window_start", "prediction_window_end",
     "featured_model_id", "featured_prediction", "reference_scores",
 )
+LIVE_RULE_PREFIX = "fusion-base35-two-layer"
 SELECTION_FIELDS = (
     "status", "side", "line", "odds", "ev", "grade", "tracking_eligible",
     "frozen_at", "freeze_status", "settleable", "win_probability",
@@ -42,6 +43,7 @@ PATTERN_FIELDS = (
     "rule_name",
     "n_all", "wr_all", "roi_all", "reason", "tracking_eligible", "handicap_source",
     "rule_count", "confirmation_count", "two_layer", "two_layer_rank_advantage",
+    "panshi_hit",
 )
 GATE_FIELDS = (
     "status", "level", "recommend_enabled", "pattern_enabled", "t1_enabled",
@@ -76,7 +78,8 @@ def sanitize_fixture(fixture):
         public["league_gate"] = pick(fixture["league_gate"], GATE_FIELDS)
     if fixture.get("pattern_selection") is not None:
         public["pattern_selection"] = pick(fixture["pattern_selection"], PATTERN_FIELDS)
-        if not public["pattern_selection"].get("two_layer"):
+        if not (public["pattern_selection"].get("two_layer")
+                or public["pattern_selection"].get("panshi_hit")):
             for key in ("n_all", "wr_all", "roi_all"):
                 public["pattern_selection"].pop(key, None)
     settlement = fixture.get("market_settlement") or {}
@@ -252,7 +255,10 @@ def fusion_live_match(record, rule_version, cutoff):
     kickoff_text = record.get("kickoff_utc")
     if not actual or not kickoff_text or pattern.get("status") != "candidate":
         return None
-    if pattern.get("rule_version") != rule_version:
+    pattern_version = str(pattern.get("rule_version") or "")
+    if not (pattern_version == rule_version
+            or (pattern_version.startswith(LIVE_RULE_PREFIX)
+                and str(rule_version).startswith(LIVE_RULE_PREFIX))):
         return None
     kickoff = datetime.fromisoformat(kickoff_text)
     if kickoff >= cutoff:
@@ -276,6 +282,7 @@ def fusion_live_match(record, rule_version, cutoff):
         "score": f"{actual['home_goals']}-{actual['away_goals']}", "side": side, "line": line,
         "level": pattern.get("level"), "confirmation_count": pattern.get("confirmation_count", 1),
         "rule_name": pattern.get("rule_name"), "two_layer": bool(pattern.get("two_layer")),
+        "panshi_hit": bool(pattern.get("panshi_hit")),
         "two_layer_rank_advantage": pattern.get("two_layer_rank_advantage"),
         "result": settled["result"], "profit": round(settled["unit_profit"], 2),
         "win_eq": settled["win_eq"], "loss_eq": settled["loss_eq"], "push_eq": settled["push_eq"], "odds": odds,
@@ -345,6 +352,12 @@ def update_fusion_report(report, public_records, now):
         report["grades"][grade]["current"] = fusion_summary(grade_rows)
         report["grades"][grade]["current"]["by_league"] = {
             league_id: fusion_summary(rows) for league_id, rows in sorted(grade_leagues.items())}
+    s_plus = [row for row in matches if row.get("level") == "S+"]
+    report["grades"]["S+"]["current"]["by_source"] = {
+        "panshi": fusion_summary([row for row in s_plus if row.get("panshi_hit")]),
+        "two_layer": fusion_summary([row for row in s_plus if row.get("two_layer")
+                                     and not row.get("panshi_hit")]),
+    }
     report["daily_current"] = {
         "version": "fusion-current-live-v1", "generated_at": now.astimezone(UTC).isoformat(timespec="seconds"),
         "source": "赛前冻结预测归档＋每日真实赛果", "season": "2026-27", "baseline_through": baseline_through,
@@ -361,15 +374,21 @@ def update_fusion_current_files(now=None):
     archive = read_json("data/prediction_archive.json")
     predictions = read_json("data/predictions.json")
     report = read_json("data/fusion_report.json")
-    if report.get("version") != PATTERN_VERSION or report.get("public_schema") != "unified-rules-current-v1":
+    if report.get("version") != PATTERN_VERSION or report.get("public_schema") != "unified-rules-current-v2":
         report = {
-            "public_schema": "unified-rules-current-v1", "version": PATTERN_VERSION,
+            "public_schema": "unified-rules-current-v2", "version": PATTERN_VERSION,
             "rules": 35, "current": {"matches": []},
             "daily_current": {"baseline_through": ""},
             "grades": {grade: {"name": name} for grade, name in
-                       (("S+", "两步法"), ("A", "基础规则A"), ("B", "基础规则B"))},
+                       (("S+", "两步法＋磐石"), ("A", "基础规则A"), ("B", "基础规则B"))},
         }
     report["version"] = PATTERN_VERSION
+    report["panshi"] = {
+        "name": "磐石（强主四重确认）",
+        "seasons": 7, "n": 236, "effective_win_rate": 0.5949,
+        "roi": 0.1506, "positive_seasons": 7,
+        "note": "磐石独立7季回测（2020-21缺数据，未纳入）；只做模型盘口≤-1.0的强主盘，与两步法几乎不重叠。",
+    }
     report["two_layer"] = {
         "name": "两步法（机构档稳定区间＋赛前排名过滤）",
         "seasons": 11, "n": 2003, "effective_win_rate": 0.5816,
