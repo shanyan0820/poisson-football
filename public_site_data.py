@@ -43,7 +43,7 @@ PATTERN_FIELDS = (
     "rule_name",
     "n_all", "wr_all", "roi_all", "reason", "tracking_eligible", "handicap_source",
     "rule_count", "confirmation_count", "two_layer", "two_layer_rank_advantage",
-    "panshi_hit",
+    "panshi_hit", "two_layer_ext", "ext_level", "ext_rank_advantage",
 )
 GATE_FIELDS = (
     "status", "level", "recommend_enabled", "pattern_enabled", "t1_enabled",
@@ -283,6 +283,9 @@ def fusion_live_match(record, rule_version, cutoff):
         "level": pattern.get("level"), "confirmation_count": pattern.get("confirmation_count", 1),
         "rule_name": pattern.get("rule_name"), "two_layer": bool(pattern.get("two_layer")),
         "panshi_hit": bool(pattern.get("panshi_hit")),
+        "two_layer_ext": bool(pattern.get("two_layer_ext")),
+        "ext_level": pattern.get("ext_level"),
+        "ext_rank_advantage": pattern.get("ext_rank_advantage"),
         "two_layer_rank_advantage": pattern.get("two_layer_rank_advantage"),
         "result": settled["result"], "profit": round(settled["unit_profit"], 2),
         "win_eq": settled["win_eq"], "loss_eq": settled["loss_eq"], "push_eq": settled["push_eq"], "odds": odds,
@@ -352,12 +355,22 @@ def update_fusion_report(report, public_records, now):
         report["grades"][grade]["current"] = fusion_summary(grade_rows)
         report["grades"][grade]["current"]["by_league"] = {
             league_id: fusion_summary(rows) for league_id, rows in sorted(grade_leagues.items())}
-    s_plus = [row for row in matches if row.get("level") == "S+"]
-    report["grades"]["S+"]["current"]["by_source"] = {
-        "panshi": fusion_summary([row for row in s_plus if row.get("panshi_hit")]),
-        "two_layer": fusion_summary([row for row in s_plus if row.get("two_layer")
-                                     and not row.get("panshi_hit")]),
-    }
+    for grade in ("S+", "A", "B"):
+        grade_rows = [row for row in matches if row.get("level") == grade]
+        report["grades"][grade]["current"]["by_source"] = {
+            "panshi": fusion_summary([row for row in grade_rows if row.get("panshi_hit")]),
+            "two_layer": fusion_summary([row for row in grade_rows if row.get("two_layer")
+                                         and not row.get("panshi_hit")]),
+            "two_layer_ext": fusion_summary([row for row in grade_rows if row.get("two_layer_ext")]),
+        }
+    ext_rows = [row for row in matches if row.get("two_layer_ext")]
+    ext_leagues = defaultdict(list)
+    for row in ext_rows:
+        ext_leagues[row["league_id"]].append(row)
+    report.setdefault("two_layer_ext", {})
+    report["two_layer_ext"]["current"] = fusion_summary(ext_rows)
+    report["two_layer_ext"]["current"]["by_league"] = {
+        league_id: fusion_summary(rows) for league_id, rows in sorted(ext_leagues.items())}
     report["daily_current"] = {
         "version": "fusion-current-live-v1", "generated_at": now.astimezone(UTC).isoformat(timespec="seconds"),
         "source": "赛前冻结预测归档＋每日真实赛果", "season": "2026-27", "baseline_through": baseline_through,
@@ -380,7 +393,7 @@ def update_fusion_current_files(now=None):
             "rules": 35, "current": {"matches": []},
             "daily_current": {"baseline_through": ""},
             "grades": {grade: {"name": name} for grade, name in
-                       (("S+", "两步法＋磐石"), ("A", "基础规则A"), ("B", "基础规则B"))},
+                       (("S+", "两步法＋磐石"), ("A", "两步法扩展A＋基础规则A"), ("B", "两步法扩展B＋基础规则B"))},
         }
     report["version"] = PATTERN_VERSION
     report["panshi"] = {
@@ -388,6 +401,19 @@ def update_fusion_current_files(now=None):
         "seasons": 7, "n": 236, "effective_win_rate": 0.5949,
         "roi": 0.1506, "positive_seasons": 7,
         "note": "磐石独立7季回测（2020-21缺数据，未纳入）；只做模型盘口≤-1.0的强主盘，与两步法几乎不重叠。",
+    }
+    report["two_layer_ext"] = {
+        "name": "两步法扩展（17联赛稳定格＋赛前排名过滤）",
+        "version": "two-layer-ext-v1", "leagues": 17, "zones": 11,
+        "s_level": 5, "a_level": 10, "b_level": 2,
+        "total_n": 4098, "effective_win_rate": 0.5789, "roi": 0.1103,
+        "positive_seasons": 11, "seasons": 11,
+        "by_level": {
+            "S+": {"zones": 5, "n": 1928, "roi": 0.0895, "positive_seasons": 10},
+            "A": {"zones": 10, "n": 1959, "roi": 0.1256, "positive_seasons": 11},
+            "B": {"zones": 2, "n": 211, "roi": 0.1571, "positive_seasons": 10},
+        },
+        "note": "17个联赛按样本量分S/A/B三级，占位与10条两步法重复的6条已合并；11季样本内口径，上线后按实盘滚动校验。",
     }
     report["two_layer"] = {
         "name": "两步法（机构档稳定区间＋赛前排名过滤）",

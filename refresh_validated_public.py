@@ -50,6 +50,7 @@ def refresh(record):
         elo_difference=record.get("elo_difference"),
         home_ev=(handicap.get("home_metrics") or {}).get("ev") if handicap else None,
         real_asian=bool(asian_complete),
+        ranking=record.get("ranking"),
     )
     pattern["handicap_source"] = source; pattern["institution_line"] = institution_line
     if pattern.get("status") == "candidate":

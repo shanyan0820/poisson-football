@@ -1371,6 +1371,7 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
         elo_difference=record.get("elo_difference"),
         home_ev=(handicap.get("home_metrics") or {}).get("ev") if handicap else None,
         real_asian=bool(asian_complete),
+        ranking=record.get("ranking"),
     )
     pattern = result["pattern_selection"]
     pattern["handicap_source"] = handicap_source
@@ -1389,7 +1390,8 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
             pattern["status"] = "skip"
             pattern["reason"] = "本场没有可用的真实盘口赔率或等效水位，不输出推荐。"
         if (pattern.get("status") == "candidate" and side_odds is not None
-                and not pattern.get("panshi_hit") and side_odds >= ODDS_FILTER_CAP):
+                and not pattern.get("panshi_hit") and not pattern.get("two_layer_ext")
+                and side_odds >= ODDS_FILTER_CAP):
             pattern["status"] = "skip"
             pattern["odds_blocked"] = True
             pattern["blocked_odds"] = side_odds
@@ -1409,9 +1411,13 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                 pattern["level"] = "S+"
                 pattern["two_layer"] = True
                 pattern["two_layer_rank_advantage"] = two_layer.get("rank_advantage")
-                pattern["rule_name"] = "35条基础规则＋两步法"
-                pattern["confirmation_count"] = 2
-                pattern["n_all"], pattern["wr_all"], pattern["roi_all"] = 2003, 0.5816, 0.1254
+                if pattern.get("two_layer_ext"):
+                    pattern["rule_name"] = "两步法扩展＋两步法"
+                    pattern["confirmation_count"] = 3
+                else:
+                    pattern["rule_name"] = "35条基础规则＋两步法"
+                    pattern["confirmation_count"] = 2
+                    pattern["n_all"], pattern["wr_all"], pattern["roi_all"] = 2003, 0.5816, 0.1254
                 pattern["reason"] = (pattern.get("reason") or "") + f"｜两步法同向确认（排名优势{two_layer.get('rank_advantage'):+d}），升为S+。"
             else:
                 pattern["two_layer_conflict"] = True

@@ -12,7 +12,7 @@ try:
     RULES = [r for r in json.loads((ROOT / "data/fusion_rules.json").read_text(encoding="utf-8")) if r.get("kind") != "inst"]
 except (OSError, ValueError):
     RULES = []
-PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-v11"
+PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-ext-v12"
 ODDS_FILTER_CAP = 2.10
 
 TWO_LAYER_VERSION = "two-layer-v3"
@@ -31,6 +31,34 @@ TWO_LAYER_ZONES = {
 TWO_LAYER_RANK_LOW = -10
 TWO_LAYER_RANK_HIGH = 5
 TWO_LAYER_MIN_PLAYED = 3
+TWO_LAYER_EXT_VERSION = "two-layer-ext-v1"
+TWO_LAYER_EXT_LEAGUES = 17
+TWO_LAYER_EXT = (
+    # 17个联赛各取样本量最大的一组稳定格（与上面10条重复的T1/G1/F2/B1/I1/MEX已合并，不重复判定）
+    {"league": "POL", "tier": 0, "side": "home", "level": "S+", "n": 441, "wr": 0.536, "roi": 0.0438,
+     "positive_seasons": 8, "worst_season": -0.049, "name": "波超·平手买主"},
+    {"league": "ARG", "tier": 0, "side": "away", "level": "S+", "n": 355, "wr": 0.548, "roi": 0.0710,
+     "positive_seasons": 8, "worst_season": -0.154, "name": "阿甲·平手买客"},
+    {"league": "RUS", "tier": 0, "side": "home", "level": "S+", "n": 327, "wr": 0.608, "roi": 0.1361,
+     "positive_seasons": 10, "worst_season": -0.172, "name": "俄超·平手买主"},
+    {"league": "SP1", "tier": 1, "side": "away", "level": "A", "n": 151, "wr": 0.593, "roi": 0.1605,
+     "positive_seasons": 9, "worst_season": -0.688, "name": "西甲·+1档买客"},
+    {"league": "I2", "tier": -3, "side": "home", "level": "A", "n": 161, "wr": 0.619, "roi": 0.1870,
+     "positive_seasons": 9, "worst_season": -0.091, "name": "意乙·-3档买主"},
+    {"league": "D1", "tier": -3, "side": "home", "level": "A", "n": 161, "wr": 0.592, "roi": 0.1430,
+     "positive_seasons": 9, "worst_season": -0.351, "name": "荷甲·-3档买主"},
+    {"league": "FIN", "tier": 0, "side": "away", "level": "A", "n": 221, "wr": 0.543, "roi": 0.0560,
+     "positive_seasons": 8, "worst_season": -0.094, "name": "芬超·平手买客"},
+    {"league": "N1", "tier": 0, "side": "away", "level": "A", "n": 204, "wr": 0.580, "roi": 0.1023,
+     "positive_seasons": 8, "worst_season": -0.184, "name": "荷乙·平手买客"},
+    {"league": "AUT", "tier": -2, "side": "away", "level": "A", "n": 203, "wr": 0.567, "roi": 0.1170,
+     "positive_seasons": 8, "worst_season": -0.300, "name": "奥超·-2档买客"},
+    {"league": "SP2", "tier": -4, "side": "away", "level": "B", "n": 100, "wr": 0.632, "roi": 0.1249,
+     "positive_seasons": 10, "worst_season": -0.115, "name": "德乙·-4档买客"},
+    {"league": "SC0", "tier": -3, "side": "home", "level": "B", "n": 111, "wr": 0.621, "roi": 0.1861,
+     "positive_seasons": 8, "worst_season": -0.145, "name": "苏超·-3档买主"},
+)
+TWO_LAYER_EXT_LEVEL_RANK = {"S+": 3, "A": 2, "B": 1}
 BY_LEAGUE = {}
 for rule in RULES:
     BY_LEAGUE.setdefault(rule["league"], []).append(rule)
@@ -71,10 +99,11 @@ def _professional_reason(side, level, base_hits):
 
 def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                      institution_line: float | None, elo_difference: float | None = None,
-                     home_ev: float | None = None, real_asian: bool = False) -> dict:
+                     home_ev: float | None = None, real_asian: bool = False,
+                     ranking: dict | None = None) -> dict:
     base = {"rule_version": PATTERN_VERSION, "status": "skip", "league_id": league_id,
             "side": None, "line": None, "level": None, "reason": None, "matched": False,
-            "data_source": "35条基础规则＋两步法S+＋磐石S+"}
+            "data_source": "35条基础规则＋两步法S+＋两步法扩展＋磐石S+"}
     if model_handicap is None or institution_line is None:
         return {**base, "reason": "缺少模型盘口或可用盘口，无法判定统一规则。"}
     candidates = list(BY_LEAGUE.get(league_id or "", []))
@@ -83,6 +112,8 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
     if league_id in FIVE:
         candidates += BY_LEAGUE.get("FIVE", [])
     base_hits = [r for r in candidates if _hit(r, model_handicap, institution_line)]
+    ext = evaluate_two_layer_ext(league_id, institution_line, ranking)
+    ext_side = ext["side"] if ext.get("status") == "candidate" else None
     panshi = evaluate_panshi(model_handicap, institution_line, home_ev,
                              elo_difference, real_asian)
     if panshi:
@@ -90,32 +121,65 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
             return {**base, "status": "skip", "matched": True, "panshi_hit": True,
                     "rule_count": len(base_hits),
                     "reason": "磐石触发主队强盘信号，但基础规则方向相反，按反向冲突处理，本场不推荐。"}
+        if ext_side == "away":
+            return {**base, "status": "skip", "matched": True, "panshi_hit": True,
+                    "two_layer_ext": True, "ext_conflict": True,
+                    "reason": "磐石触发主队强盘信号，但两步法扩展指向客队，按反向冲突处理，本场不推荐。"}
         return {**base, "status": "candidate", "matched": True, "side": "home",
                 "line": institution_line, "institution_line": institution_line,
                 "level": "S+", "rule_name": panshi["rule_name"],
                 "rule_id": PANSHI_RULE_ID,
                 "rule_count": 1, "confirmation_count": 4,
                 "rule_ids": [PANSHI_RULE_ID], "panshi_hit": True,
+                "two_layer_ext": bool(ext_side),
+                "ext_rank_advantage": ext.get("rank_advantage") if ext_side else None,
                 "elo_difference": elo_difference, "home_ev": home_ev,
                 "n_all": panshi["n_all"], "wr_all": panshi["wr_all"],
                 "roi_all": panshi["roi_all"], "reason": panshi["reason"]}
-    if not base_hits:
-        return {**base, "reason": f"本场未触发{len(RULES)}条基础规则或磐石。"}
-    sides = {r["side"] for r in base_hits}
-    if len(sides) != 1:
+    if not base_hits and not ext_side:
+        return {**base, "reason": f"本场未触发{len(RULES)}条基础规则、两步法扩展或磐石。"}
+    base_sides = {r["side"] for r in base_hits}
+    if len(base_sides) > 1:
         return {**base, "reason": "基础规则方向冲突，本场不推荐。", "rule_count": len(base_hits)}
-    side = next(iter(sides))
+    if base_hits and ext_side and ext_side not in base_sides:
+        return {**base, "status": "skip", "matched": True, "rule_count": len(base_hits),
+                "two_layer_ext": True, "ext_conflict": True,
+                "reason": "基础规则与两步法扩展方向相反，按反向冲突处理，本场不推荐。"}
+    if not base_hits:
+        return {**base, "status": "candidate", "matched": True, "side": ext_side,
+                "line": institution_line if ext_side == "home" else -institution_line,
+                "institution_line": institution_line, "level": ext["level"],
+                "rule_name": ext["rule_name"], "rule_id": ext["rule_name"],
+                "rule_count": 0, "rule_ids": [], "confirmation_count": 1,
+                "panshi_hit": False, "two_layer_ext": True, "ext_level": ext["level"],
+                "ext_rank_advantage": ext.get("rank_advantage"),
+                "n_all": ext["n_all"], "wr_all": ext["wr_all"], "roi_all": ext["roi_all"],
+                "reason": ext["reason"]}
+    side = next(iter(base_sides))
     level = "A" if max(r["wr"] for r in base_hits) >= 55 else "B"
     top = max(base_hits, key=lambda r: (r["wr"], r["n"]))
     n_all, wr_all, roi_all, rule_name = top["n"], top["wr"] / 100, top["roi"] / 100, "35条基础规则"
     rule_ids = [r["id"] for r in base_hits]
+    confirmation = 1
+    extra = {"two_layer_ext": False}
+    if ext_side:
+        if TWO_LAYER_EXT_LEVEL_RANK[ext["level"]] > TWO_LAYER_EXT_LEVEL_RANK[level]:
+            level = ext["level"]
+        rule_name = "35条基础规则＋两步法扩展"
+        confirmation = 2
+        extra = {"two_layer_ext": True, "ext_level": ext["level"],
+                 "ext_rank_advantage": ext.get("rank_advantage"),
+                 "ext_rule_name": ext["rule_name"]}
+    reason = _professional_reason(side, level, base_hits)
+    if ext_side:
+        reason += f"｜两步法扩展同向确认（{ext['rule_name']}，排名优势{ext['rank_advantage']:+d}）。"
     return {**base, "status": "candidate", "matched": True, "side": side,
             "line": institution_line if side == "home" else -institution_line,
             "institution_line": institution_line, "level": level, "rule_name": rule_name,
             "rule_id": rule_ids[0], "rule_count": len(base_hits),
-            "confirmation_count": 1, "rule_ids": rule_ids, "panshi_hit": False,
+            "confirmation_count": confirmation, "rule_ids": rule_ids, "panshi_hit": False,
             "n_all": n_all, "wr_all": wr_all, "roi_all": roi_all,
-            "reason": _professional_reason(side, level, base_hits)}
+            "reason": reason, **extra}
 
 
 def handicap_tier(line: float | None) -> int | None:
@@ -156,3 +220,40 @@ def evaluate_two_layer(league_id: str | None, institution_line: float | None,
         return {**base, "reason": f"本方排名优势{advantage:+d}超出{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}区间，第二步不过。"}
     return {**base, "status": "candidate", "matched": True, "level": "S+",
             "reason": f"机构盘第{tier}档落在{league_id}稳定区间，赛前排名优势{advantage:+d}位于{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}内，两步法通过。"}
+
+
+def evaluate_two_layer_ext(league_id: str | None, institution_line: float | None,
+                           ranking: dict | None = None) -> dict:
+    """两步法扩展：17个联赛各自的机构档稳定格＋赛前排名优势 −10~+5；不设赔率第三层。"""
+    base = {"ext_version": TWO_LAYER_EXT_VERSION, "status": "skip", "matched": False,
+            "side": None, "level": None, "tier": None, "rank_advantage": None,
+            "two_layer_ext": True, "rule_name": "两步法扩展", "reason": None}
+    if not league_id or institution_line is None:
+        return {**base, "reason": "缺少联赛标识或机构盘口，两步法扩展不判定。"}
+    tier = int(round(institution_line * 4))
+    base["tier"] = tier
+    zone = next((z for z in TWO_LAYER_EXT if z["league"] == league_id and z["tier"] == tier), None)
+    if zone is None:
+        return {**base, "reason": "该联赛该机构档位不在两步法扩展区间内。"}
+    side = zone["side"]
+    base["side"] = side
+    if not ranking:
+        return {**base, "reason": "缺少赛前积分榜快照，两步法扩展第二步无法判定。"}
+    home_rank, away_rank = ranking.get("home_rank"), ranking.get("away_rank")
+    if home_rank is None or away_rank is None:
+        return {**base, "reason": "赛前积分榜无双方排名，两步法扩展第二步无法判定。"}
+    if min(ranking.get("home_played") or 0, ranking.get("away_played") or 0) < TWO_LAYER_MIN_PLAYED:
+        return {**base, "reason": f"双方本赛季已赛不足{TWO_LAYER_MIN_PLAYED}轮，暂不判定。"}
+    rank_diff = away_rank - home_rank
+    advantage = rank_diff if side == "home" else -rank_diff
+    base.update({"rank_diff": rank_diff, "rank_advantage": advantage,
+                 "home_rank": home_rank, "away_rank": away_rank})
+    if not (TWO_LAYER_RANK_LOW <= advantage <= TWO_LAYER_RANK_HIGH):
+        return {**base, "reason": f"本方排名优势{advantage:+d}超出{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}区间，扩展第二步不过。"}
+    return {**base, "status": "candidate", "matched": True, "level": zone["level"],
+            "rule_name": f"两步法扩展·{zone['name']}",
+            "n_all": zone["n"], "wr_all": zone["wr"], "roi_all": zone["roi"],
+            "positive_seasons": zone["positive_seasons"], "worst_season": zone["worst_season"],
+            "reason": (f"{zone['name']}：机构盘第{tier}档命中该联赛稳定格，"
+                       f"赛前本方排名优势{advantage:+d}位于{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}内，"
+                       f"11季{zone['n']}注、胜率{zone['wr'] * 100:.1f}%、ROI{zone['roi'] * 100:+.1f}%。")}

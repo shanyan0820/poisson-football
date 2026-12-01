@@ -859,4 +859,4 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertEqual(len(rules), 35)
         self.assertFalse(any(r["kind"] == "inst" for r in rules))
         from league_pattern import PATTERN_VERSION
-        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-v11")
+        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-ext-v12")
