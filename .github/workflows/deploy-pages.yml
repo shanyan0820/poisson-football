@@ -39,7 +39,7 @@ jobs:
       - name: Fetch real results and generate league data
         run: python generate_data.py
       - name: Run model and prediction tests
-        run: python -m unittest test_generate_data test_prediction_pipeline test_research_model test_seven_tier_backtest test_public_site_data -v
+        run: python -m unittest test_generate_data test_prediction_pipeline test_research_model test_seven_tier_backtest test_public_site_data test_panshi -v
       - name: Select full prediction or result-only mode
         id: mode
         run: |
@@ -132,9 +132,11 @@ jobs:
           public_text = json.dumps(public, ensure_ascii=False)
           from league_pattern import PATTERN_VERSION
           fusion = json.loads(Path('data/fusion_report.json').read_text(encoding='utf-8'))
-          assert fusion['public_schema'] == 'unified-rules-current-v1'
+          assert fusion['public_schema'] == 'unified-rules-current-v2'
           assert fusion['version'] == PATTERN_VERSION
           assert set(fusion['grades']) == {'S+', 'A', 'B'}
+          assert fusion['panshi']['n'] == 236 and fusion['panshi']['seasons'] == 7
+          assert fusion['two_layer']['n'] == 2003
           assert 'overall' not in fusion and 'seasons' not in fusion
           for collection in ('fixtures', 'history'):
               for fixture in public[collection]:
