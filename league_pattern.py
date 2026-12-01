@@ -15,7 +15,25 @@ try:
     PORTFOLIOS = json.loads((ROOT / "data/fusion_portfolio_rules.json").read_text(encoding="utf-8"))
 except (OSError, ValueError):
     PORTFOLIOS = []
-PATTERN_VERSION = f"fusion-panshi-{len(RULES)}-{len(PORTFOLIOS)}-v8"
+PATTERN_VERSION = f"fusion-panshi-{len(RULES)}-{len(PORTFOLIOS)}-v9"
+ODDS_FILTER_CAP = 2.10
+
+TWO_LAYER_VERSION = "two-layer-v3"
+TWO_LAYER_ZONES = {
+    ("MEX", 1): "home",
+    ("T1", -1): "home",
+    ("F2", -3): "home",
+    ("SP1", -4): "home",
+    ("B1", 0): "away",
+    ("I1", 1): "away",
+    ("G1", -1): "away",
+    ("F1", 1): "away",
+    ("E1", -4): "home",
+    ("RUS", -1): "home",
+}
+TWO_LAYER_RANK_LOW = -10
+TWO_LAYER_RANK_HIGH = 5
+TWO_LAYER_MIN_PLAYED = 3
 BY_LEAGUE = {}
 PORTFOLIO_BY_LEAGUE = {p["league"]: p for p in PORTFOLIOS}
 for rule in RULES:
@@ -129,5 +147,46 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
             "rule_id": panshi["rule_id"] if panshi else rule_ids[0],
             "rule_count": len(base_hits) + len(portfolio_hits) + int(bool(panshi)),
             "confirmation_count": confirmations, "rule_ids": rule_ids,
+            "panshi_hit": bool(panshi),
             "n_all": n_all, "wr_all": wr_all, "roi_all": roi_all,
             "reason": _professional_reason(side, level, confirmations, base_hits, portfolio_hits, panshi, portfolio)}
+
+
+def handicap_tier(line: float | None) -> int | None:
+    """机构盘档位：T(v)=int(round(v*4))，与研究工作区口径一致。"""
+    return None if line is None else int(round(line * 4))
+
+
+def evaluate_two_layer(league_id: str | None, institution_line: float | None,
+                       ranking: dict | None) -> dict:
+    """两步法：①联赛机构档稳定区间 ②赛前排名优势 −10~+5；双方已赛≥3轮为排名有效性前置。"""
+    base = {"two_layer_version": TWO_LAYER_VERSION, "status": "skip", "side": None,
+            "tier": None, "rank_advantage": None, "rank_diff": None,
+            "level": None, "reason": None, "matched": False,
+            "scope": "10个联赛固定档位区间＋赛前排名过滤"}
+    if not league_id or institution_line is None:
+        return {**base, "reason": "缺少联赛标识或机构盘口，两步法不判定。"}
+    tier = handicap_tier(institution_line)
+    base["tier"] = tier
+    side = TWO_LAYER_ZONES.get((league_id, tier))
+    if side is None:
+        return {**base, "reason": "该联赛该机构档位不在稳定区间内，第一步不过。"}
+    if not ranking:
+        return {**base, "reason": "缺少赛前积分榜快照，第二步无法判定。"}
+    home_rank = ranking.get("home_rank")
+    away_rank = ranking.get("away_rank")
+    if home_rank is None or away_rank is None:
+        return {**base, "reason": "赛前积分榜无双方排名，第二步无法判定。"}
+    played_home = ranking.get("home_played") or 0
+    played_away = ranking.get("away_played") or 0
+    if min(played_home, played_away) < TWO_LAYER_MIN_PLAYED:
+        return {**base, "side": side,
+                "reason": f"双方本赛季已赛不足{TWO_LAYER_MIN_PLAYED}轮（主{played_home}/客{played_away}），前几轮积分榜噪声大，暂不判定。"}
+    rank_diff = away_rank - home_rank
+    advantage = rank_diff if side == "home" else -rank_diff
+    base.update({"side": side, "rank_diff": rank_diff, "rank_advantage": advantage,
+                 "home_rank": home_rank, "away_rank": away_rank})
+    if not (TWO_LAYER_RANK_LOW <= advantage <= TWO_LAYER_RANK_HIGH):
+        return {**base, "reason": f"本方排名优势{advantage:+d}超出{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}区间，第二步不过。"}
+    return {**base, "status": "candidate", "matched": True, "level": "S+",
+            "reason": f"机构盘第{tier}档落在{league_id}稳定区间，赛前排名优势{advantage:+d}位于{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}内，两步法通过。"}

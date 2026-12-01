@@ -747,6 +747,22 @@ class PageContractTests(unittest.TestCase):
         self.assertIn('flex-wrap:nowrap;justify-content:flex-end;margin-top:0', html)
         self.assertIn('color:var(--red);font-weight:800;white-space:nowrap', html)
 
+    def test_fusion_pattern_settlement_is_the_primary_homepage_result(self):
+        html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+        self.assertIn("if(pattern?.status==='candidate')", html)
+        self.assertIn("const result=s.pattern?.result", html)
+        self.assertIn("推荐结果：", html)
+        self.assertIn("resultName[result]||'结算待更新'", html)
+        self.assertIn("push:'走盘'", html)
+        self.assertNotIn("push:'走地'", html)
+
+    def test_fusion_pattern_quarter_line_examples(self):
+        self.assertEqual(settle_margin(0, .5, 2.0)["result"], "full_win")
+        away_draw = settle_margin(0, -.25, 2.03)
+        self.assertEqual(away_draw["result"], "half_loss")
+        self.assertAlmostEqual(away_draw["unit_profit"], -.5)
+        self.assertEqual(settle_margin(1, -.25, 2.05)["result"], "full_win")
+
     def test_research_navigation_is_hidden(self):
         index = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
         predictions = Path(__file__).with_name("predictions.html").read_text(encoding="utf-8")

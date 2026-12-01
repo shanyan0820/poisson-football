@@ -16,7 +16,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from generate_data import TEAM_ZH, fetch_csv, standings
-from league_pattern import PATTERN_VERSION, evaluate_pattern, league_gate
+from league_pattern import (PATTERN_VERSION, ODDS_FILTER_CAP, evaluate_pattern,
+                              evaluate_two_layer, league_gate)
 from panshi import build_elo_maps, freeze_elo
 from odds_to_asian import convert as convert_asian_odds
 from model import Match, analyze, _poisson_matrix
@@ -1348,6 +1349,12 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
     if asian.get("home_line") is not None:
         institution_line = asian["home_line"]
         handicap_source = "1x2_converted" if record.get("handicap_source") == "simulated" else "asian"
+        if (market_side_odds(asian, "home") is None and market_side_odds(asian, "away") is None
+                and converted and converted.get("home_odds") and converted.get("away_odds")):
+            selection_market = {**asian,
+                                "home_odds": converted["home_odds"],
+                                "away_odds": converted["away_odds"],
+                                "odds_source": "1X2欧赔换算（原始亚盘无水位）"}
     elif converted:
         institution_line, handicap_source = converted["home_line"], "1x2_converted"
         selection_market = converted
@@ -1377,6 +1384,41 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
         if side_odds is None and pattern.get("status") == "candidate":
             pattern["status"] = "skip"
             pattern["reason"] = "本场没有可用的真实盘口赔率或等效水位，不输出推荐。"
+        if (pattern.get("status") == "candidate" and side_odds is not None
+                and not pattern.get("panshi_hit") and side_odds >= ODDS_FILTER_CAP):
+            pattern["status"] = "skip"
+            pattern["odds_blocked"] = True
+            pattern["blocked_odds"] = side_odds
+            pattern["reason"] = f"本方赔率{side_odds:.2f}≥{ODDS_FILTER_CAP}，11季该区间ROI为负，按赔率上限过滤，本场不做。"
+    two_layer = evaluate_two_layer(record.get("league_id"), institution_line, record.get("ranking"))
+    result["two_layer_selection"] = two_layer
+    if two_layer.get("status") == "candidate" and not real_handicap_required:
+        tl_side = two_layer["side"]
+        if pattern.get("status") == "candidate":
+            if pattern.get("side") == tl_side:
+                pattern["level"] = "S+"
+                pattern["two_layer"] = True
+                pattern["two_layer_rank_advantage"] = two_layer.get("rank_advantage")
+                pattern["reason"] = (pattern.get("reason") or "") + f"｜两步法同向确认（排名优势{two_layer.get('rank_advantage'):+d}），升为S+。"
+            else:
+                pattern["two_layer_conflict"] = True
+                pattern["two_layer_reason"] = two_layer.get("reason")
+        else:
+            tl_odds = market_side_odds(selection_market, tl_side)
+            if tl_odds is None and handicap:
+                tl_odds = (handicap.get(f"{tl_side}_metrics") or {}).get("odds")
+            if tl_odds is not None:
+                pattern = {**pattern, "status": "candidate", "matched": True,
+                           "side": tl_side, "level": "S+", "odds": tl_odds,
+                           "rule_name": "两步法", "two_layer": True,
+                           "two_layer_rank_advantage": two_layer.get("rank_advantage"),
+                           "institution_line": institution_line,
+                           "handicap_source": handicap_source,
+                           "rule_ids": [], "rule_count": 0, "confirmation_count": 0,
+                           "n_all": 2003, "wr_all": 0.5816, "roi_all": 0.1254,
+                           "panshi_hit": False,
+                           "reason": two_layer.get("reason")}
+                result["pattern_selection"] = pattern
     derived_recommendation = choose_recommendation(handicap, record.get("ranking"), rules)
     if real_handicap_required:
         derived_recommendation = {**derived_recommendation, "status": "skip", "candidate_count": 0,
