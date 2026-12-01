@@ -39,7 +39,7 @@ jobs:
       - name: Fetch real results and generate league data
         run: python generate_data.py
       - name: Run model and prediction tests
-        run: python -m unittest test_generate_data test_prediction_pipeline test_research_model test_seven_tier_backtest test_public_site_data test_panshi -v
+        run: python -m unittest test_generate_data test_prediction_pipeline test_research_model test_seven_tier_backtest test_public_site_data -v
       - name: Select full prediction or result-only mode
         id: mode
         run: |
@@ -130,6 +130,17 @@ jobs:
           print(f"Daily fixtures: {len(predictions['fixtures'])}; predictions: {sum(bool(f.get('featured_prediction')) for f in predictions['fixtures'])}; all recommendations: {sum(f.get('recommendation_selection', {}).get('status') == 'candidate' for f in predictions['fixtures'])}; featured: {sum(f.get('integrated_selection', {}).get('status') == 'candidate' for f in predictions['fixtures'])}; backtest samples: {predictions['backtest']['global'][0]['n']}.")
           public = json.loads(Path('data/public_predictions.json').read_text(encoding='utf-8'))
           public_text = json.dumps(public, ensure_ascii=False)
+          from league_pattern import PATTERN_VERSION
+          fusion = json.loads(Path('data/fusion_report.json').read_text(encoding='utf-8'))
+          assert fusion['public_schema'] == 'unified-rules-current-v1'
+          assert fusion['version'] == PATTERN_VERSION
+          assert set(fusion['grades']) == {'S+', 'A', 'B'}
+          assert 'overall' not in fusion and 'seasons' not in fusion
+          for collection in ('fixtures', 'history'):
+              for fixture in public[collection]:
+                  pattern = fixture.get('pattern_selection', {})
+                  assert pattern.get('rule_version') == PATTERN_VERSION
+                  assert pattern.get('level') in (None, 'S+', 'A', 'B')
           assert set(public['market_tracking']['grades']) == {'S', 'A', 'B'}
           for forbidden in ('rule_id', 'threshold', 'rule_evaluations', 'rule_definitions', 'exact-15-lines', 'handicap_analysis', 'elo_difference', 'home_ev'):
               assert forbidden not in public_text, forbidden
@@ -154,8 +165,8 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir -p _site/data
-          cp index.html predictions.html research.html _site/
-          cp data/leagues.json data/public_predictions.json data/research_archive.json data/research_report.json data/market_signal_backtest.json data/fusion_report.json data/fusion_rules.json _site/data/
+          cp index.html predictions.html _site/
+          cp data/leagues.json data/public_predictions.json data/fusion_report.json _site/data/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
