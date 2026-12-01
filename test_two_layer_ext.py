@@ -12,7 +12,7 @@ def ranking(home_rank=5, away_rank=8, home_played=10, away_played=10):
 
 class TwoLayerExtensionTests(unittest.TestCase):
     def test_version_carries_extension(self):
-        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-ext-v12")
+        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-ext-v13")
 
     def test_zone_table_is_unique_and_balanced(self):
         keys = [(z["league"], z["tier"], z["side"]) for z in TWO_LAYER_EXT]
