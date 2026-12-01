@@ -86,7 +86,7 @@ def main():
         for record in raw.get(collection, []):
             refresh(record); count += 1
             assert record["pattern_selection"]["rule_version"] == PATTERN_VERSION
-            assert record["pattern_selection"].get("level") in {None, "S+", "S", "A", "B"}
+            assert record["pattern_selection"].get("level") in {None, "S+", "A", "B"}
     PATH.write_text(json.dumps(raw, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     public = build_public_predictions(raw)
     PUBLIC.write_text(json.dumps(public, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

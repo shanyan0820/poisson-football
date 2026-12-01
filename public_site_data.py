@@ -76,6 +76,9 @@ def sanitize_fixture(fixture):
         public["league_gate"] = pick(fixture["league_gate"], GATE_FIELDS)
     if fixture.get("pattern_selection") is not None:
         public["pattern_selection"] = pick(fixture["pattern_selection"], PATTERN_FIELDS)
+        if not public["pattern_selection"].get("two_layer"):
+            for key in ("n_all", "wr_all", "roi_all"):
+                public["pattern_selection"].pop(key, None)
     settlement = fixture.get("market_settlement") or {}
     public_settlement = {}
     for key in ("recommendation", "integrated", "pattern"):
@@ -309,7 +312,7 @@ def update_fusion_report(report, public_records, now):
     base_matches = [normalize_fusion_base_match(row) for row in report.get("current", {}).get("matches", [])]
     baseline_through = report.get("daily_current", {}).get("baseline_through")
     if not baseline_through:
-        baseline_through = max(row["date"] for row in base_matches)
+        baseline_through = max((row["date"] for row in base_matches), default="")
     live = []
     for record in public_records:
         row = fusion_live_match(record, rule_version, cutoff)
@@ -333,7 +336,7 @@ def update_fusion_report(report, public_records, now):
     report["cutoff"] = cutoff.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M") + "（北京时间）"
     report["grades"] = dict(report["grades"])
     report["grades"].setdefault("S+", {"name": "两步法", "overall": None})
-    for grade in ("S+", "S", "A", "B"):
+    for grade in ("S+", "A", "B"):
         grade_rows = [row for row in matches if row.get("level") == grade]
         grade_leagues = defaultdict(list)
         for row in grade_rows:
@@ -346,7 +349,7 @@ def update_fusion_report(report, public_records, now):
         "version": "fusion-current-live-v1", "generated_at": now.astimezone(UTC).isoformat(timespec="seconds"),
         "source": "赛前冻结预测归档＋每日真实赛果", "season": "2026-27", "baseline_through": baseline_through,
         "season_matches": len(matches), "live_matches": len(live),
-        "note": "五季回测不变；本赛季汇总、分档和完整赛季明细在每次赛果同步后累计更新。",
+        "note": "仅统计35条基础规则＋两步法S+；旧规则与旧五季统计不参与汇总。",
     }
     return report
 
@@ -358,12 +361,20 @@ def update_fusion_current_files(now=None):
     archive = read_json("data/prediction_archive.json")
     predictions = read_json("data/predictions.json")
     report = read_json("data/fusion_report.json")
+    if report.get("version") != PATTERN_VERSION or report.get("public_schema") != "unified-rules-current-v1":
+        report = {
+            "public_schema": "unified-rules-current-v1", "version": PATTERN_VERSION,
+            "rules": 35, "current": {"matches": []},
+            "daily_current": {"baseline_through": ""},
+            "grades": {grade: {"name": name} for grade, name in
+                       (("S+", "两步法"), ("A", "基础规则A"), ("B", "基础规则B"))},
+        }
     report["version"] = PATTERN_VERSION
     report["two_layer"] = {
         "name": "两步法（机构档稳定区间＋赛前排名过滤）",
         "seasons": 11, "n": 2003, "effective_win_rate": 0.5816,
         "roi": 0.1254, "positive_seasons": 11,
-        "note": "11季独立回测，不与五季融合回测混合汇总；本赛季S+单独累计。",
+        "note": "两步法独立11季回测；本赛季S+按同一口径单独累计。",
     }
     frozen_matches = dedupe_fixture_records(list(archive.get("matches", {}).values()))
     records = [public_record(record, predictions.get("featured_model_id", "stable"), now)

@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="赛后统计">
 <link rel="icon" href="data:,">
-<meta name="description" content="老杨足球实验室：两步法S+＋磐石＋35条＋7个正式组合，本赛季盘路与历史回测">
+<meta name="description" content="老杨足球实验室：35条基础规则＋两步法S+，本赛季盘路与两步法11季回测">
 <title>赛后统计 · 老杨足球实验室</title>
 <style>
 :root{--bg:#f2f5f2;--ink:#14221d;--muted:#68766f;--card:#fff;--green:#0d7a55;--line:#dfe6e1;--dark:#0b1f1a;--amber:#9b630f;--soft:#edf7f1;--red:#c92f35}
@@ -16,13 +16,13 @@
 </style>
 </head>
 <body>
-<header class="hero"><div class="hero-inner"><div class="brand"><h1>Market Signal Model</h1><span class="live">两步法S+＋磐石S＋A/B</span></div><p>本赛季盘路与历史回测分开呈现；同场同向只结算一次，反向冲突不推荐，赔率≥2.10不再推荐。</p><div class="hero-meta"><span class="updated" id="updated">正在检查数据版本…</span><a class="nav" href="index.html">今日比赛 →</a></div></div></header>
+<header class="hero"><div class="hero-inner"><div class="brand"><h1>Market Signal Model</h1><span class="live">35条＋两步法S+</span></div><p>只统计35条基础规则与两步法S+；本赛季盘路和两步法11季回测分开呈现。</p><div class="hero-meta"><span class="updated" id="updated">正在检查数据版本…</span><a class="nav" href="index.html">今日比赛 →</a></div></div></header>
 <main class="wrap">
 <section class="card setup">
   <div class="step">01 / 本赛季统计</div><h2 class="section-title" id="current-title">2026-27 · 选择联赛与统计档位</h2>
   <div class="controls">
     <div class="field"><label for="league">联赛范围</label><select id="league"><option value="ALL">全部联赛</option></select></div>
-    <div class="field"><label for="model">统计档位</label><select id="model"><option value="ALL">全部</option><option value="S+">S+级·两步法</option><option value="S">S级</option><option value="A">A级</option><option value="B">B级</option></select></div>
+    <div class="field"><label for="model">统计档位</label><select id="model"><option value="ALL">全部</option><option value="S+">S+级·两步法</option><option value="A">A级·基础规则</option><option value="B">B级·基础规则</option></select></div>
   </div>
   <p class="hint" id="current-hint">统计与比赛明细均截至北京时间今日12点。按联赛或档位筛选后，下方数据同步变化。</p>
 </section>
@@ -41,9 +41,9 @@
   <p class="match-note" id="source-quality-note">正在读取统计档案…</p>
 </section>
 <section class="card">
-  <div class="step">03 / 五季融合回测</div><h2 class="section-title">2021-22—2025-26</h2><div class="backtest-meta" id="backtest-meta"></div>
-  <div class="table-scroll"><table class="rule-table backtest-table"><thead><tr><th>档位</th><th>2021-22</th><th>2022-23</th><th>2023-24</th><th>2024-25</th><th>2025-26</th><th>五季合计</th></tr></thead><tbody id="backtest-rows"></tbody></table></div>
-  <p class="hint" id="overlap-note"></p><div class="warning">历史回测不等于收益保证。S+为两步法，单独展示11季回测并累计本赛季成绩；S级包含磐石与双、三重体系确认。两步法数据不混入五季融合合计。</div>
+  <div class="step">03 / 两步法独立回测</div><h2 class="section-title">11季统一口径</h2><div class="backtest-meta" id="two-layer-meta"></div>
+  <p class="hint">两步法：先过“联赛＋机构盘档位＋方向”稳定区间，再过赛前本方排名优势 −10～+5；双方已赛不足3轮不判定，不设第三层赔率筛选。</p>
+  <div class="warning">历史回测不等于收益保证。本赛季统计不混入任何历史回测结果。</div>
 </section>
 <section class="card">
   <div class="step">04 / 具体比赛明细</div><h2 class="section-title" id="match-scope">全部联赛 · 全部</h2>
@@ -53,7 +53,7 @@
 </div>
 </main>
 <script>
-const $=id=>document.getElementById(id),GRADES=['S','A','B'],modelNames={ALL:'全部','S+':'S+级·两步法',S:'S级',A:'A级',B:'B级'};let DATA,BACKTEST;
+const $=id=>document.getElementById(id),modelNames={ALL:'全部','S+':'S+级·两步法',A:'A级·基础规则',B:'B级·基础规则'};let DATA,BACKTEST;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct=v=>v==null?'—':(100*v).toFixed(1)+'%';
 const roi=v=>v==null?'—':(100*v).toFixed(1)+'%';
@@ -61,12 +61,11 @@ const net=v=>(v>0?'+':'')+Number(v||0).toFixed(2);
 function summaryFor(grade){const league=$('league').value,current=BACKTEST.grades?.[grade]?.current;return grade==='ALL'?(league==='ALL'?BACKTEST.current:BACKTEST.current.by_league?.[league]):(league==='ALL'?current:current?.by_league?.[league])}
 function statsFrom(summary){return{netWins:summary?.net_wins??0,roi:summary?.roi??null,counts:{full_win:summary?.full_win||0,full_loss:summary?.full_loss||0,half_win:summary?.half_win||0,half_loss:summary?.half_loss||0}}}
 function currentMatches(){const league=$('league').value,grade=$('model').value,cutoff=String(BACKTEST.cutoff_utc||'').slice(0,10);return(BACKTEST.current.matches||[]).filter(m=>(grade==='ALL'||(m.level??m.grade)===grade)&&(league==='ALL'||(m.league_id??m.league)===league)&&(!cutoff||m.date<=cutoff))}
-function backtestCell(s){return`<td><b>${s?.n||0}注</b><br>${pct(s?.effective_win_rate)}<br><span class="net-value ${(s?.roi||0)>=0?'net-win':'net-loss'}">${roi(s?.roi)}</span></td>`}
-function renderBacktest(){const o=BACKTEST.overall;$('backtest-meta').innerHTML=`<span>磐石＋${BACKTEST.rules}条＋${BACKTEST.portfolio_combinations}组合</span><span>${o.n}注</span><span>等效胜率 ${pct(o.effective_win_rate)}</span><span>ROI ${roi(o.roi)}</span><span>净盈亏 ${net(o.unit_profit)}u</span>`;$('backtest-rows').innerHTML=GRADES.map(id=>`<tr><td><span class="rule-grade">${id}</span><span class="rule-name">${BACKTEST.grades[id].name}</span></td>${Object.values(BACKTEST.seasons).map(s=>backtestCell(s.grades[id])).join('')}${backtestCell(BACKTEST.grades[id].overall)}</tr>`).join('');const d=BACKTEST.double,t=BACKTEST.triple,tl=BACKTEST.two_layer;$('overlap-note').textContent=`双重确认 ${d.n} 注，等效胜率 ${pct(d.effective_win_rate)}、ROI ${roi(d.roi)}；三重确认 ${t.n} 注，等效胜率 ${pct(t.effective_win_rate)}、ROI ${roi(t.roi)}。同向合并，不重复结算。`+(tl?` 两步法S+独立11季回测：${tl.n}注，等效胜率 ${pct(tl.effective_win_rate)}、ROI ${roi(tl.roi)}，${tl.positive_seasons}/${tl.seasons}季盈利。`:'')}
-function gradeLabel(m){const grade=m.level??m.grade;if(grade==='S+')return m.two_layer||m.rule_name==='两步法'?'S+级·两步法':'S+级·两步法加成';if(grade!=='S')return grade+'级';if(Number(m.confirmation_count)>=3)return'S级·三重';if(Number(m.confirmation_count)===2)return'S级·双重';return'S级·磐石'}
+function renderTwoLayer(){const t=BACKTEST.two_layer;$('two-layer-meta').innerHTML=`<span>${t.n}注</span><span>等效胜率 ${pct(t.effective_win_rate)}</span><span>ROI ${roi(t.roi)}</span><span>${t.positive_seasons}/${t.seasons}季盈利</span>`}
+function gradeLabel(m){const grade=m.level??m.grade;if(grade==='S+')return m.confirmation_count>=2?'S+级·基础规则＋两步法':'S+级·两步法';return grade+'级·基础规则'}
 function matchHtml(m){const outcome=m.result??m.outcome,side=m.side??m.selection,profit=m.profit??m.unit_profit,rawLine=m.line??m.home_line,resultClass=['full_win','全赢'].includes(outcome)?'result-win':['full_loss','全输'].includes(outcome)?'result-loss':['half_win','half_loss','赢半','输半'].includes(outcome)?'result-half':'result-push',line=side==='home'?Number(rawLine):-Number(rawLine),resultName={full_win:'全赢',full_loss:'全输',half_win:'赢半',half_loss:'输半',push:'走盘'}[outcome]||outcome;return`<article class="match-item"><div class="match-top"><span>${esc(m.date.slice(5))} · ${esc(m.league_name)}</span><span class="match-grade">${gradeLabel(m)}</span></div><div class="match-teams"><span class="match-home">${esc(m.home)}</span><span class="match-vs">VS</span><span class="match-away">${esc(m.away)}</span></div><div class="match-score">实际比分 ${esc(m.score)}</div><div class="match-meta"><div><span>推荐方向</span><b>${side==='home'?'主队':'客队'} ${line>0?'+':''}${line}</b></div><div><span>赛果</span><b class="${resultClass}">${esc(resultName)}</b></div><div><span>单位盈亏</span><b class="${profit>0?'result-win':profit<0?'result-loss':'result-push'}">${net(profit)}</b></div></div></article>`}
 function render(){const grade=$('model').value,stats=statsFrom(summaryFor(grade)),keys=Object.keys(stats.counts);$('net-wins').textContent=(stats.netWins>0?'+':'')+stats.netWins;$('roi').textContent=roi(stats.roi);keys.forEach(key=>$(key.replaceAll('_','-')).textContent=stats.counts[key]);const scope=`${$('league').selectedOptions[0].textContent} · ${modelNames[grade]}`;$('scope-title').textContent=scope;$('match-scope').textContent=scope;const rows=currentMatches();$('match-list').innerHTML=rows.length?rows.map(matchHtml).join(''):'';$('no-matches').classList.toggle('hidden',rows.length>0)}
-async function init(){try{const[live,backtest]=await Promise.all([fetch('data/public_predictions.json?'+Date.now()),fetch('data/fusion_report.json?'+Date.now())]);if(!live.ok||!backtest.ok)throw new Error('统计数据暂时无法读取');DATA=await live.json();BACKTEST=await backtest.json();const names=BACKTEST.current.league_names||Object.fromEntries((BACKTEST.current.matches||[]).map(m=>[m.league_id??m.league,m.league_name]));$('league').innerHTML='<option value="ALL">全部联赛</option>'+Object.entries(names).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('');$('current-title').textContent=`2026-27 · ${BACKTEST.cutoff}`;$('current-hint').textContent=`两步法S+＋磐石＋${BACKTEST.rules}条＋${BACKTEST.portfolio_combinations}个正式组合，赔率≥2.10过滤。本赛季共${BACKTEST.current.n}场推荐，统计与明细截至${BACKTEST.cutoff}。`;$('cutoff').textContent=String(BACKTEST.cutoff).replace(/^\d{4}-/,'').replace('（北京时间）','');const quality=BACKTEST.data_quality||{};$('source-quality-note').textContent=`统一研究样本 ${quality.unified_rows??'—'} 场；同场同向只结算一次，反向冲突不推荐。各档盘路与具体明细使用同一截止时间和筛选条件。`;$('updated').textContent=`数据更新：${DATA.generated_at.replace('T',' ').replace('+00:00',' UTC')}`;$('content').classList.remove('hidden');render();renderBacktest()}catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block'}finally{$('loading').classList.add('hidden')}}
+async function init(){try{const[live,backtest]=await Promise.all([fetch('data/public_predictions.json?'+Date.now()),fetch('data/fusion_report.json?'+Date.now())]);if(!live.ok||!backtest.ok)throw new Error('统计数据暂时无法读取');DATA=await live.json();BACKTEST=await backtest.json();const names=BACKTEST.current.league_names||Object.fromEntries((BACKTEST.current.matches||[]).map(m=>[m.league_id??m.league,m.league_name]));$('league').innerHTML='<option value="ALL">全部联赛</option>'+Object.entries(names).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('');$('current-title').textContent=`2026-27 · ${BACKTEST.cutoff}`;$('current-hint').textContent=`只统计${BACKTEST.rules}条基础规则＋两步法S+，基础规则赔率≥2.10过滤。当前真实归档共${BACKTEST.current.n}场推荐，统计与明细截至${BACKTEST.cutoff}。`;$('cutoff').textContent=String(BACKTEST.cutoff).replace(/^\d{4}-/,'').replace('（北京时间）','');const quality=BACKTEST.data_quality||{};$('source-quality-note').textContent='真实赛前预测归档＋每日赛果；同场同向只结算一次，反向冲突不推荐。各档盘路与明细使用同一截止时间和筛选条件。';$('updated').textContent=`数据更新：${DATA.generated_at.replace('T',' ').replace('+00:00',' UTC')}`;$('content').classList.remove('hidden');render();renderTwoLayer()}catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block'}finally{$('loading').classList.add('hidden')}}
 $('league').addEventListener('change',render);$('model').addEventListener('change',render);init();
 </script>
 </body>

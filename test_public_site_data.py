@@ -157,6 +157,8 @@ class PatternSanitizeTests(unittest.TestCase):
         self.assertEqual(public["pattern_selection"]["status"], "candidate")
         self.assertNotIn("threshold", public["pattern_selection"])
         self.assertNotIn("threshold", public["league_gate"])
+        for key in ("n_all", "wr_all", "roi_all"):
+            self.assertNotIn(key, public["pattern_selection"])
 
 
 if __name__ == "__main__":

@@ -18,7 +18,6 @@ from zoneinfo import ZoneInfo
 from generate_data import TEAM_ZH, fetch_csv, standings
 from league_pattern import (PATTERN_VERSION, ODDS_FILTER_CAP, evaluate_pattern,
                               evaluate_two_layer, league_gate)
-from panshi import build_elo_maps, freeze_elo
 from odds_to_asian import convert as convert_asian_odds
 from model import Match, analyze, _poisson_matrix
 from recommendation_rules import (
@@ -1027,7 +1026,6 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
     archive.setdefault("version", 1)
     archive.setdefault("matches", {})
     leagues = {l["id"]: l for l in dataset["leagues"]}
-    elo_maps = build_elo_maps(dataset)
     for saved in archive["matches"].values():
         saved.pop("total_market", None)
         saved.pop("total_market_history", None)
@@ -1075,7 +1073,6 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
                 record.pop("model_errors", None)
                 populate_record_predictions(record, league)
         record["ranking"] = fixture["ranking"]
-        freeze_elo(record, fixture, elo_maps.get(fixture["league_id"], {}), now)
         if fixture.get("opening_1x2") and not record.get("opening_1x2") and datetime.fromisoformat(record["kickoff_utc"]) > now:
             record["opening_1x2"] = fixture["opening_1x2"]
         previous_require_real = bool(record.get("require_real_handicap"))
@@ -1399,6 +1396,9 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                 pattern["level"] = "S+"
                 pattern["two_layer"] = True
                 pattern["two_layer_rank_advantage"] = two_layer.get("rank_advantage")
+                pattern["rule_name"] = "35条基础规则＋两步法"
+                pattern["confirmation_count"] = 2
+                pattern["n_all"], pattern["wr_all"], pattern["roi_all"] = 2003, 0.5816, 0.1254
                 pattern["reason"] = (pattern.get("reason") or "") + f"｜两步法同向确认（排名优势{two_layer.get('rank_advantage'):+d}），升为S+。"
             else:
                 pattern["two_layer_conflict"] = True

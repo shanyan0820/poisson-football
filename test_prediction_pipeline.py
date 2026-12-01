@@ -732,8 +732,8 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("让球赢盘", html)
         self.assertIn("分析依据", html)
         self.assertIn("${esc(p.reason)}", html)
-        self.assertIn("S级·双重确认", html)
-        self.assertIn("S级·三重确认", html)
+        self.assertIn("S+级·基础规则＋两步法", html)
+        self.assertIn("S+级·两步法", html)
         self.assertIn("${referenceScoresHtml(r)}", html)
         self.assertNotIn("触发规则", html)
         self.assertNotIn("阈值", html)
@@ -784,7 +784,7 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("function summaryFor", predictions)
         self.assertIn("BACKTEST.current.by_league", predictions)
         self.assertNotIn("03 / 本赛季实跑", predictions)
-        self.assertIn("03 / 五季融合回测", predictions)
+        self.assertIn("03 / 两步法独立回测", predictions)
         self.assertIn("净胜场次", predictions)
         self.assertNotIn("准确率", predictions)
         self.assertNotIn('value="C"', predictions)
@@ -793,9 +793,8 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("推荐方向", predictions)
         self.assertIn("BACKTEST.current.matches", predictions)
         self.assertIn("overflow-y:auto", predictions)
-        self.assertIn("双、三重", predictions)
-        self.assertIn("table-layout:fixed", predictions)
-        self.assertIn("五季融合回测", predictions)
+        self.assertIn("两步法11季", predictions)
+        self.assertNotIn("五季融合回测", predictions)
         self.assertIn("data/public_predictions.json", predictions)
         self.assertIn("data/fusion_report.json", predictions)
         self.assertIn("by_source", research)
@@ -814,10 +813,10 @@ class LeaguePatternTests(unittest.TestCase):
         from league_pattern import league_gate
         self.assertEqual(league_gate("TEST")["status"], "paused")
         self.assertFalse(league_gate("TEST")["recommend_enabled"])
-        for league in ("D2", "E0", "I1", "USA"):
+        for league in ("D2", "E0", "I1"):
             self.assertEqual(league_gate(league)["status"], "active")
             self.assertTrue(league_gate(league)["pattern_enabled"])
-        for league in ("NOR", "JPN"):
+        for league in ("NOR", "JPN", "USA"):
             self.assertEqual(league_gate(league)["status"], "paused")
 
     def test_pattern_hit_and_miss(self):
@@ -842,13 +841,14 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertEqual(hit["confirmation_count"], 1)
         self.assertIn("基础规则支持", hit["reason"])
 
-    def test_double_system_confirmation_is_s(self):
+    def test_multiple_base_hits_remain_one_base_rule_bet(self):
         from league_pattern import evaluate_pattern
         hit = evaluate_pattern("I1", 1.4, 0)
         self.assertEqual(hit["status"], "candidate")
-        self.assertEqual(hit["level"], "S")
-        self.assertEqual(hit["confirmation_count"], 2)
-        self.assertIn("双重同向确认", hit["reason"])
+        self.assertEqual(hit["level"], "A")
+        self.assertEqual(hit["confirmation_count"], 1)
+        self.assertEqual(hit["rule_count"], 2)
+        self.assertIn("基础规则支持", hit["reason"])
 
     def test_pure_institution_rules_are_excluded(self):
         import json
@@ -856,6 +856,5 @@ class LeaguePatternTests(unittest.TestCase):
         rules = json.loads(Path(__file__).with_name("data").joinpath("fusion_rules.json").read_text())
         self.assertEqual(len(rules), 35)
         self.assertFalse(any(r["kind"] == "inst" for r in rules))
-        portfolios = json.loads(Path(__file__).with_name("data").joinpath("fusion_portfolio_rules.json").read_text())
-        self.assertEqual(len(portfolios), 7)
-        self.assertEqual(len({p["league"] for p in portfolios}), 7)
+        from league_pattern import PATTERN_VERSION
+        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-v10")
