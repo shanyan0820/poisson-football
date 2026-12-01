@@ -732,8 +732,8 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("让球赢盘", html)
         self.assertIn("分析依据", html)
         self.assertIn("${esc(p.reason)}", html)
-        self.assertIn("S+级·基础规则＋两步法", html)
         self.assertIn("S+级·两步法", html)
+        self.assertIn("级·两步法扩展", html)
         self.assertIn("${referenceScoresHtml(r)}", html)
         self.assertNotIn("触发规则", html)
         self.assertNotIn("阈值", html)
@@ -822,6 +822,17 @@ class LeaguePatternTests(unittest.TestCase):
             self.assertEqual(league_gate(league)["status"], "paused")
 
     def test_pattern_hit_and_miss(self):
+        import league_pattern
+        from league_pattern import evaluate_pattern
+        self.assertEqual(evaluate_pattern("D2", 0.30, 0.50)["status"], "skip",
+                         "基础规则已下线，线上不再由35条规则形成推荐。")
+        league_pattern.BASE_RULES_ENABLED = True
+        try:
+            self._legacy_base_rule_hit()
+        finally:
+            league_pattern.BASE_RULES_ENABLED = False
+
+    def _legacy_base_rule_hit(self):
         from league_pattern import evaluate_pattern
         hit = evaluate_pattern("D2", 0.30, 0.50)
         self.assertEqual(hit["status"], "candidate")
@@ -832,8 +843,13 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertEqual(evaluate_pattern("TEST", -0.30, -0.50)["status"], "skip")
 
     def test_big7_and_fixed_five_overlap_is_retained_without_auto_s(self):
+        import league_pattern
         from league_pattern import evaluate_pattern
-        hit = evaluate_pattern("E0", -0.70, -0.50)
+        league_pattern.BASE_RULES_ENABLED = True
+        try:
+            hit = evaluate_pattern("E0", -0.70, -0.50)
+        finally:
+            league_pattern.BASE_RULES_ENABLED = False
         self.assertEqual(hit["status"], "candidate")
         self.assertEqual(hit["side"], "away")
         self.assertEqual(hit["rule_count"], 2)
@@ -844,8 +860,13 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertIn("基础规则支持", hit["reason"])
 
     def test_multiple_base_hits_remain_one_base_rule_bet(self):
+        import league_pattern
         from league_pattern import evaluate_pattern
-        hit = evaluate_pattern("I1", 1.4, 0)
+        league_pattern.BASE_RULES_ENABLED = True
+        try:
+            hit = evaluate_pattern("I1", 1.4, 0)
+        finally:
+            league_pattern.BASE_RULES_ENABLED = False
         self.assertEqual(hit["status"], "candidate")
         self.assertEqual(hit["level"], "A")
         self.assertEqual(hit["confirmation_count"], 1)
@@ -859,4 +880,4 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertEqual(len(rules), 35)
         self.assertFalse(any(r["kind"] == "inst" for r in rules))
         from league_pattern import PATTERN_VERSION
-        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-ext-v12")
+        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-ext-v13")

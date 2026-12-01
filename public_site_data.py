@@ -320,6 +320,13 @@ def update_fusion_report(report, public_records, now):
     cutoff = latest_noon_cutoff(now)
     rule_version = report["version"]
     base_matches = [normalize_fusion_base_match(row) for row in report.get("current", {}).get("matches", [])]
+    # 2026-12-02 收敛：线上规则只保留两步法（含扩展）与磐石，纯35条基础规则的历史注单不再计入统计。
+    def _is_legacy_base_rule(row):
+        name = str(row.get("rule_name") or "")
+        if row.get("two_layer") or row.get("panshi_hit") or row.get("two_layer_ext"):
+            return False
+        return "基础规则" in name
+    base_matches = [row for row in base_matches if not _is_legacy_base_rule(row)]
     baseline_through = report.get("daily_current", {}).get("baseline_through")
     if not baseline_through:
         baseline_through = max((row["date"] for row in base_matches), default="")
@@ -375,7 +382,7 @@ def update_fusion_report(report, public_records, now):
         "version": "fusion-current-live-v1", "generated_at": now.astimezone(UTC).isoformat(timespec="seconds"),
         "source": "赛前冻结预测归档＋每日真实赛果", "season": "2026-27", "baseline_through": baseline_through,
         "season_matches": len(matches), "live_matches": len(live),
-        "note": "仅统计35条基础规则＋两步法S+；旧规则与旧五季统计不参与汇总。",
+        "note": "仅统计两步法（含17联赛扩展）与磐石；35条基础规则与旧五季统计不参与汇总。",
     }
     return report
 
@@ -393,7 +400,7 @@ def update_fusion_current_files(now=None):
             "rules": 35, "current": {"matches": []},
             "daily_current": {"baseline_through": ""},
             "grades": {grade: {"name": name} for grade, name in
-                       (("S+", "两步法＋磐石"), ("A", "两步法扩展A＋基础规则A"), ("B", "两步法扩展B＋基础规则B"))},
+                       (("S+", "两步法＋磐石"), ("A", "两步法扩展A"), ("B", "两步法扩展B"))},
         }
     report["version"] = PATTERN_VERSION
     report["panshi"] = {

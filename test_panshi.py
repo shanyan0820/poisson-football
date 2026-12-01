@@ -73,11 +73,13 @@ class PanshiMergeTests(unittest.TestCase):
         fake = {"id": "ZZ|away", "league": "ZZ", "kind": "model", "side": "away",
                 "params": {"m": -2.0}, "wr": 52.0, "n": 100, "roi": 1.0}
         league_pattern.BY_LEAGUE["ZZ"] = [fake]
+        league_pattern.BASE_RULES_ENABLED = True
         try:
             conflict = evaluate_pattern("ZZ", -1.3, -1.0, elo_difference=200.0,
                                         home_ev=.08, real_asian=True)
         finally:
             league_pattern.BY_LEAGUE.pop("ZZ", None)
+            league_pattern.BASE_RULES_ENABLED = False
         self.assertEqual(conflict["status"], "skip")
         self.assertTrue(conflict.get("panshi_hit"))
         self.assertIn("反向冲突", conflict["reason"])

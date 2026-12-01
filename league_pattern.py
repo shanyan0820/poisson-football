@@ -1,4 +1,4 @@
-"""35条基础规则＋两步法S+；同向一次结算，反向冲突不推荐。"""
+"""线上统一规则：两步法（含17联赛扩展）＋磐石；35条基础规则保留代码但不再参与推荐。"""
 from __future__ import annotations
 import json
 from pathlib import Path
@@ -12,7 +12,9 @@ try:
     RULES = [r for r in json.loads((ROOT / "data/fusion_rules.json").read_text(encoding="utf-8")) if r.get("kind") != "inst"]
 except (OSError, ValueError):
     RULES = []
-PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-ext-v12"
+PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-ext-v13"
+# 2026-12-02 收敛：线上最终只保留两步法（含扩展）与磐石，35条基础规则暂不参与命中。
+BASE_RULES_ENABLED = False
 ODDS_FILTER_CAP = 2.10
 
 TWO_LAYER_VERSION = "two-layer-v3"
@@ -69,7 +71,7 @@ def league_gate(league_id: str | None) -> dict:
     return {"league_id": league_id, "status": "active" if supported else "paused",
             "level": "S+/A/B", "recommend_enabled": supported,
             "pattern_enabled": supported, "t1_enabled": league_id in {"T1", "I1", "F2", "E0", "P1", "SP1"},
-            "reason": f"已接入{len(RULES)}条基础规则、两步法S+与磐石S+；同向一次结算，反向冲突不推荐。" if supported else "该联赛暂无已验证的统一规则，暂停推荐。"}
+            "reason": "已接入两步法（含17联赛扩展）与磐石；同向一次结算，反向冲突不推荐。" if supported else "该联赛暂无已验证的统一规则，暂停推荐。"}
 
 
 def _hit(rule, model, line):
@@ -103,7 +105,7 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                      ranking: dict | None = None) -> dict:
     base = {"rule_version": PATTERN_VERSION, "status": "skip", "league_id": league_id,
             "side": None, "line": None, "level": None, "reason": None, "matched": False,
-            "data_source": "35条基础规则＋两步法S+＋两步法扩展＋磐石S+"}
+            "data_source": "两步法S+＋两步法扩展＋磐石S+"}
     if model_handicap is None or institution_line is None:
         return {**base, "reason": "缺少模型盘口或可用盘口，无法判定统一规则。"}
     candidates = list(BY_LEAGUE.get(league_id or "", []))
@@ -111,7 +113,7 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
         candidates += BY_LEAGUE.get("BIG7", [])
     if league_id in FIVE:
         candidates += BY_LEAGUE.get("FIVE", [])
-    base_hits = [r for r in candidates if _hit(r, model_handicap, institution_line)]
+    base_hits = [r for r in candidates if _hit(r, model_handicap, institution_line)] if BASE_RULES_ENABLED else []
     ext = evaluate_two_layer_ext(league_id, institution_line, ranking)
     ext_side = ext["side"] if ext.get("status") == "candidate" else None
     panshi = evaluate_panshi(model_handicap, institution_line, home_ev,
@@ -137,7 +139,7 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                 "n_all": panshi["n_all"], "wr_all": panshi["wr_all"],
                 "roi_all": panshi["roi_all"], "reason": panshi["reason"]}
     if not base_hits and not ext_side:
-        return {**base, "reason": f"本场未触发{len(RULES)}条基础规则、两步法扩展或磐石。"}
+        return {**base, "reason": "本场未触发两步法、两步法扩展或磐石。"}
     base_sides = {r["side"] for r in base_hits}
     if len(base_sides) > 1:
         return {**base, "reason": "基础规则方向冲突，本场不推荐。", "rule_count": len(base_hits)}
