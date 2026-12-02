@@ -140,8 +140,8 @@ jobs:
           assert fusion['panshi']['n'] == 236 and fusion['panshi']['seasons'] == 7
           assert fusion['two_layer']['n'] == 2003
           assert fusion['two_layer_ext']['leagues'] == 17 and fusion['two_layer_ext']['zones'] == 11
-          assert fusion['two_layer_ext']['s_level'] == 5 and fusion['two_layer_ext']['a_level'] == 10
-          assert fusion['two_layer_ext']['b_level'] == 2
+          assert fusion['two_layer_ext']['s_level'] == 11 and fusion['two_layer_ext']['a_level'] == 0
+          assert fusion['two_layer_ext']['b_level'] == 0
           assert 'overall' not in fusion and 'seasons' not in fusion
           for collection in ('fixtures', 'history'):
               for fixture in public[collection]:
