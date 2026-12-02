@@ -44,6 +44,7 @@ PATTERN_FIELDS = (
     "n_all", "wr_all", "roi_all", "reason", "tracking_eligible", "handicap_source",
     "rule_count", "confirmation_count", "two_layer", "two_layer_rank_advantage",
     "panshi_hit", "two_layer_ext", "ext_level", "ext_rank_advantage",
+    "selection_source", "net_goal", "dual_confirm", "net_goal_conflict",
 )
 GATE_FIELDS = (
     "status", "level", "recommend_enabled", "pattern_enabled", "t1_enabled",
@@ -79,7 +80,8 @@ def sanitize_fixture(fixture):
     if fixture.get("pattern_selection") is not None:
         public["pattern_selection"] = pick(fixture["pattern_selection"], PATTERN_FIELDS)
         if not (public["pattern_selection"].get("two_layer")
-                or public["pattern_selection"].get("panshi_hit")):
+                or public["pattern_selection"].get("panshi_hit")
+                or public["pattern_selection"].get("selection_source") == "net_goal"):
             for key in ("n_all", "wr_all", "roi_all"):
                 public["pattern_selection"].pop(key, None)
     settlement = fixture.get("market_settlement") or {}
