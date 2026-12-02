@@ -423,6 +423,22 @@ def update_fusion_current_files(now=None):
         },
         "note": "扩展规则统一归入S级（与两步法同级），A级留给净胜球规则；占位与10条两步法重复的6条已合并；11季样本内口径，上线后按实盘滚动校验。",
     }
+    from league_pattern import NG_ZONES, NG_TOTAL, NG_MIN_PLAYED, NG_VERSION
+
+    report["net_goal"] = {
+        "name": "净胜球规则（A级）",
+        "version": NG_VERSION, "leagues": 16, "zones": len(NG_ZONES),
+        "min_played": NG_MIN_PLAYED, "seasons": NG_TOTAL["seasons"],
+        "total_n": NG_TOTAL["n"], "roi": NG_TOTAL["roi"],
+        "roi_old": NG_TOTAL["roi_old"], "roi_new": NG_TOTAL["roi_new"],
+        "effective_win_rate": NG_TOTAL["effective_win_rate"],
+        "positive_seasons": NG_TOTAL["positive_seasons"],
+        "rules": [{"name": z["name"], "n": z["n"], "roi": z["roi"],
+                   "roi_old": z["roi_old"], "roi_new": z["roi_new"]}
+                  for z in NG_ZONES.values()],
+        "note": "机构盘精确档位×赛季场均净胜球差分档，双方已赛≥10轮为前置；"
+                "净胜球差与排名优势相关性仅0.11，是独立维度，不与两步法合并计算成绩。",
+    }
     report["two_layer"] = {
         "name": "两步法（机构档稳定区间＋赛前排名过滤）",
         "seasons": 11, "n": 2003, "effective_win_rate": 0.5816,
