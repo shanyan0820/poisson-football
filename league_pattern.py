@@ -12,7 +12,7 @@ try:
     RULES = [r for r in json.loads((ROOT / "data/fusion_rules.json").read_text(encoding="utf-8")) if r.get("kind") != "inst"]
 except (OSError, ValueError):
     RULES = []
-PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-ext-v13"
+PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-ext-v14"
 # 2026-12-02 收敛：线上最终只保留两步法（含扩展）与磐石，35条基础规则暂不参与命中。
 BASE_RULES_ENABLED = False
 ODDS_FILTER_CAP = 2.10
@@ -30,7 +30,7 @@ TWO_LAYER_ZONES = {
     ("E1", -4): "home",
     ("RUS", -1): "home",
 }
-TWO_LAYER_RANK_LOW = -10
+TWO_LAYER_RANK_LOW = -6
 TWO_LAYER_RANK_HIGH = 5
 TWO_LAYER_MIN_PLAYED = 3
 TWO_LAYER_EXT_VERSION = "two-layer-ext-v1"
@@ -43,24 +43,24 @@ TWO_LAYER_EXT = (
      "positive_seasons": 8, "worst_season": -0.154, "name": "阿甲·平手买客"},
     {"league": "RUS", "tier": 0, "side": "home", "level": "S+", "n": 327, "wr": 0.608, "roi": 0.1361,
      "positive_seasons": 10, "worst_season": -0.172, "name": "俄超·平手买主"},
-    {"league": "SP1", "tier": 1, "side": "away", "level": "A", "n": 151, "wr": 0.593, "roi": 0.1605,
+    {"league": "SP1", "tier": 1, "side": "away", "level": "S+", "n": 151, "wr": 0.593, "roi": 0.1605,
      "positive_seasons": 9, "worst_season": -0.688, "name": "西甲·+1档买客"},
-    {"league": "I2", "tier": -3, "side": "home", "level": "A", "n": 161, "wr": 0.619, "roi": 0.1870,
+    {"league": "I2", "tier": -3, "side": "home", "level": "S+", "n": 161, "wr": 0.619, "roi": 0.1870,
      "positive_seasons": 9, "worst_season": -0.091, "name": "意乙·-3档买主"},
-    {"league": "D1", "tier": -3, "side": "home", "level": "A", "n": 161, "wr": 0.592, "roi": 0.1430,
+    {"league": "D1", "tier": -3, "side": "home", "level": "S+", "n": 161, "wr": 0.592, "roi": 0.1430,
      "positive_seasons": 9, "worst_season": -0.351, "name": "荷甲·-3档买主"},
-    {"league": "FIN", "tier": 0, "side": "away", "level": "A", "n": 221, "wr": 0.543, "roi": 0.0560,
+    {"league": "FIN", "tier": 0, "side": "away", "level": "S+", "n": 221, "wr": 0.543, "roi": 0.0560,
      "positive_seasons": 8, "worst_season": -0.094, "name": "芬超·平手买客"},
-    {"league": "N1", "tier": 0, "side": "away", "level": "A", "n": 204, "wr": 0.580, "roi": 0.1023,
+    {"league": "N1", "tier": 0, "side": "away", "level": "S+", "n": 204, "wr": 0.580, "roi": 0.1023,
      "positive_seasons": 8, "worst_season": -0.184, "name": "荷乙·平手买客"},
-    {"league": "AUT", "tier": -2, "side": "away", "level": "A", "n": 203, "wr": 0.567, "roi": 0.1170,
+    {"league": "AUT", "tier": -2, "side": "away", "level": "S+", "n": 203, "wr": 0.567, "roi": 0.1170,
      "positive_seasons": 8, "worst_season": -0.300, "name": "奥超·-2档买客"},
-    {"league": "SP2", "tier": -4, "side": "away", "level": "B", "n": 100, "wr": 0.632, "roi": 0.1249,
+    {"league": "SP2", "tier": -4, "side": "away", "level": "S+", "n": 100, "wr": 0.632, "roi": 0.1249,
      "positive_seasons": 10, "worst_season": -0.115, "name": "德乙·-4档买客"},
-    {"league": "SC0", "tier": -3, "side": "home", "level": "B", "n": 111, "wr": 0.621, "roi": 0.1861,
+    {"league": "SC0", "tier": -3, "side": "home", "level": "S+", "n": 111, "wr": 0.621, "roi": 0.1861,
      "positive_seasons": 8, "worst_season": -0.145, "name": "苏超·-3档买主"},
 )
-TWO_LAYER_EXT_LEVEL_RANK = {"S+": 3, "A": 2, "B": 1}
+TWO_LAYER_EXT_LEVEL_RANK = {"S+": 3, "A": 2, "B": 1}  # 扩展已统一为S+，保留映射供35条链路比较
 BY_LEAGUE = {}
 for rule in RULES:
     BY_LEAGUE.setdefault(rule["league"], []).append(rule)
@@ -69,7 +69,7 @@ for rule in RULES:
 def league_gate(league_id: str | None) -> dict:
     supported = bool(BY_LEAGUE.get(league_id) or league_id in BIG7)
     return {"league_id": league_id, "status": "active" if supported else "paused",
-            "level": "S+/A/B", "recommend_enabled": supported,
+            "level": "S+/A", "recommend_enabled": supported,
             "pattern_enabled": supported, "t1_enabled": league_id in {"T1", "I1", "F2", "E0", "P1", "SP1"},
             "reason": "已接入两步法（含17联赛扩展）与磐石；同向一次结算，反向冲突不推荐。" if supported else "该联赛暂无已验证的统一规则，暂停推荐。"}
 
@@ -259,3 +259,82 @@ def evaluate_two_layer_ext(league_id: str | None, institution_line: float | None
             "reason": (f"{zone['name']}：机构盘第{tier}档命中该联赛稳定格，"
                        f"赛前本方排名优势{advantage:+d}位于{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}内，"
                        f"11季{zone['n']}注、胜率{zone['wr'] * 100:.1f}%、ROI{zone['roi'] * 100:+.1f}%。")}
+
+
+# ===== 净胜球规则（NG-Mismatch，净胜球错配）=====
+# 结论来源：16联赛11季真实亚盘回测。机构盘档位 × 赛季场均净胜球差，双方已赛≥10轮。
+# 过拟合检验：置换检验5000次随机挑7格新季ROI中位-3.30%、99%分位+1.13%，本规则+5.08%，0次被超越；
+# "每年重拟合"只赚+0.87%且8年4亏，固定7条+5.37%且8年全正。11季全正，单季ROI标准差2.79点。
+# 已知限制：收益在衰减（2022-26段+3.79%，2025-26单季+1.30%）；1.92水位下约+2.4%。
+NG_VERSION = "net-goal-v1"
+NG_MIN_PLAYED = 10
+NG_LEAGUES = frozenset({"E0", "E1", "D1", "D2", "F1", "F2", "I1", "I2",
+                        "SP1", "SP2", "N1", "P1", "B1", "T1", "G1", "SC0"})
+# 等级：两步法为 S 级（level "S+"），净胜球规则为 A 级（level "A"）。
+# 净胜球差分档：0=<−0.5  1=−0.5~0  2=0~0.5  3=0.5~1  4=>1
+NG_BUCKET_LABELS = ("<−0.5", "−0.5~0", "0~0.5", "0.5~1", ">1")
+# (机构档位, 净胜球档) -> 规则。n/roi/旧/新 为已赛≥3轮全样本口径，仅作展示参考。
+NG_ZONES = {
+    (-6, 4): {"side": "away", "name": "让1.5买客·净胜球>1", "n": 774, "roi": 0.0648, "roi_old": 0.0395, "roi_new": 0.0852},
+    (0, 2):  {"side": "away", "name": "平手买客·净胜球0~0.5", "n": 892, "roi": 0.0578, "roi_old": 0.0693, "roi_new": 0.0417},
+    (-4, 3): {"side": "home", "name": "让1买主·净胜球0.5~1", "n": 657, "roi": 0.0432, "roi_old": 0.0565, "roi_new": 0.0285},
+    (1, 1):  {"side": "away", "name": "受让0.25买客·净胜球−0.5~0", "n": 994, "roi": 0.0389, "roi_old": 0.0327, "roi_new": 0.0452},
+    (-3, 2): {"side": "home", "name": "让0.75买主·净胜球0~0.5", "n": 1302, "roi": 0.0368, "roi_old": 0.0511, "roi_new": 0.0214},
+    (1, 2):  {"side": "away", "name": "受让0.25买客·净胜球0~0.5", "n": 399, "roi": 0.0356, "roi_old": 0.0359, "roi_new": 0.0353},
+    (-4, 2): {"side": "away", "name": "让1买客·净胜球0~0.5", "n": 349, "roi": 0.0289, "roi_old": 0.0499, "roi_new": 0.0015},
+}
+
+
+def net_goal_bucket(diff: float) -> int:
+    """赛季场均净胜球差（主队场均净胜 − 客队场均净胜）分档。"""
+    if diff < -0.5:
+        return 0
+    if diff < 0:
+        return 1
+    if diff < 0.5:
+        return 2
+    if diff < 1.0:
+        return 3
+    return 4
+
+
+def evaluate_net_goal(league_id: str | None, institution_line: float | None,
+                      ranking: dict | None) -> dict:
+    """净胜球规则：机构盘精确档位 × 赛季场均净胜球差分档；双方已赛≥10轮为前置。"""
+    base = {"ng_version": NG_VERSION, "status": "skip", "matched": False,
+            "side": None, "level": "A", "tier": None,
+            "gd_pg_home": None, "gd_pg_away": None, "gd_diff": None,
+            "bucket": None, "rule_name": "净胜球规则", "net_goal": True, "reason": None}
+    if not league_id or league_id not in NG_LEAGUES:
+        return {**base, "reason": "该联赛不在净胜球规则覆盖的16个联赛内，不判定。"}
+    if institution_line is None:
+        return {**base, "reason": "缺少机构盘口，净胜球规则不判定。"}
+    tier = handicap_tier(institution_line)
+    base["tier"] = tier
+    if not ranking:
+        return {**base, "reason": "缺少赛前积分榜快照，无法取场均净胜球。"}
+    played_home = ranking.get("home_played") or 0
+    played_away = ranking.get("away_played") or 0
+    if min(played_home, played_away) < NG_MIN_PLAYED:
+        return {**base,
+                "reason": f"双方已赛不足{NG_MIN_PLAYED}轮（主{played_home}/客{played_away}），净胜球波动过大，净胜球规则不判定。"}
+    gd_home = ranking.get("home_gd_pg")
+    gd_away = ranking.get("away_gd_pg")
+    if gd_home is None or gd_away is None:
+        return {**base, "reason": "赛前积分榜缺少进失球数据，无法计算场均净胜球。"}
+    diff = gd_home - gd_away
+    bucket = net_goal_bucket(diff)
+    base.update({"gd_pg_home": round(gd_home, 3), "gd_pg_away": round(gd_away, 3),
+                 "gd_diff": round(diff, 3), "bucket": bucket})
+    zone = NG_ZONES.get((tier, bucket))
+    if zone is None:
+        return {**base,
+                "reason": f"机构盘第{tier}档＋净胜球差{NG_BUCKET_LABELS[bucket]}不在净胜球规则区间内。"}
+    side = zone["side"]
+    return {**base, "status": "candidate", "matched": True, "side": side,
+            "rule_name": f"净胜球规则·{zone['name']}",
+            "n_all": zone["n"], "roi_all": zone["roi"], "roi_old": zone["roi_old"], "roi_new": zone["roi_new"],
+            "reason": (f"{zone['name']}：机构盘第{tier}档精确命中，主队场均净胜{gd_home:+.2f}、"
+                       f"客队场均净胜{gd_away:+.2f}，差值{diff:+.2f}落在{NG_BUCKET_LABELS[bucket]}档，"
+                       f"双方已赛{min(played_home, played_away)}轮满足≥{NG_MIN_PLAYED}轮要求，"
+                       f"该格11季{zone['n']}注、ROI{zone['roi'] * 100:+.1f}%。")}

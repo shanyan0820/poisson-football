@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from generate_data import TEAM_ZH, fetch_csv, standings
 from panshi import build_elo_maps, freeze_elo
 from league_pattern import (PATTERN_VERSION, ODDS_FILTER_CAP, evaluate_pattern,
-                              evaluate_two_layer, league_gate)
+                              evaluate_two_layer, evaluate_net_goal, league_gate)
 from odds_to_asian import convert as convert_asian_odds
 from model import Match, analyze, _poisson_matrix
 from recommendation_rules import (
@@ -379,6 +379,9 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
     rank_market = signed_difference / (team_count - 1) * 2.0
     home_season_ppg = home["points"] / home["played"] if home["played"] else None
     away_season_ppg = away["points"] / away["played"] if away["played"] else None
+    # 赛季场均净胜球（净胜球规则用）；只统计开球日期前的已结束比赛
+    home_gd_pg = (home["gf"] - home["ga"]) / home["played"] if home["played"] else None
+    away_gd_pg = (away["gf"] - away["ga"]) / away["played"] if away["played"] else None
     home_recent_ppg, away_recent_ppg = recent_ppg(fixture["home_source"]), recent_ppg(fixture["away_source"])
     season_market = (-(home_season_ppg - away_season_ppg) * 2 / 3
                      if home_season_ppg is not None and away_season_ppg is not None else None)
@@ -393,6 +396,7 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
             "signed_rank_difference": signed_difference,
             "rank_market": rank_market, "season_market": season_market, "recent6_market": recent_market,
             "home_season_ppg": home_season_ppg, "away_season_ppg": away_season_ppg,
+            "home_gd_pg": home_gd_pg, "away_gd_pg": away_gd_pg,
             "home_recent6_ppg": home_recent_ppg, "away_recent6_ppg": away_recent_ppg,
             "seven_match_eligible": eligible, "market_handicap": market_handicap}
 
@@ -1438,6 +1442,39 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                            "n_all": 2003, "wr_all": 0.5816, "roi_all": 0.1254,
                            "panshi_hit": False,
                            "reason": two_layer.get("reason")}
+                result["pattern_selection"] = pattern
+    # 净胜球规则（NG-Mismatch）：独立评估，不与两步法合并计算成绩
+    net_goal = evaluate_net_goal(record.get("league_id"), institution_line, record.get("ranking"))
+    result["net_goal_selection"] = net_goal
+    if not real_handicap_required and net_goal.get("status") == "candidate":
+        ng_side = net_goal["side"]
+        two_ok = two_layer.get("status") == "candidate"
+        if pattern.get("status") == "candidate":
+            if pattern.get("side") == ng_side:
+                pattern["net_goal"] = True
+                pattern["dual_confirm"] = bool(two_ok)
+                if two_ok:
+                    pattern["reason"] = (pattern.get("reason") or "") + "｜净胜球规则同向确认（两条独立逻辑同时成立）。"
+            else:
+                # 冲突：保留原推荐方向，只做标记。11季实测反向冲突41注，按两步法方向+20.9%、按净胜球方向−32.2%。
+                pattern["net_goal_conflict"] = True
+                pattern["net_goal_reason"] = net_goal.get("reason")
+        elif not two_ok:
+            ng_odds = market_side_odds(selection_market, ng_side)
+            if ng_odds is None and handicap:
+                ng_odds = (handicap.get(f"{ng_side}_metrics") or {}).get("odds")
+            if ng_odds is not None:
+                pattern = {**pattern, "status": "candidate", "matched": True,
+                           "side": ng_side, "level": "A", "odds": ng_odds,
+                           "selection_source": "net_goal",
+                           "rule_name": net_goal.get("rule_name"), "net_goal": True,
+                           "line": institution_line if ng_side == "home" else -institution_line,
+                           "institution_line": institution_line,
+                           "handicap_source": handicap_source,
+                           "rule_ids": [], "rule_count": 0, "confirmation_count": 0,
+                           "n_all": net_goal.get("n_all"), "roi_all": net_goal.get("roi_all"),
+                           "panshi_hit": False, "two_layer": False, "dual_confirm": False,
+                           "reason": net_goal.get("reason")}
                 result["pattern_selection"] = pattern
     derived_recommendation = choose_recommendation(handicap, record.get("ranking"), rules)
     if real_handicap_required:

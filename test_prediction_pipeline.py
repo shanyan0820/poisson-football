@@ -630,6 +630,21 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(before["market_version"], "points_form20")
         self.assertGreaterEqual(min(before["home_played"], before["away_played"]), 7)
 
+    def test_ranking_snapshot_exports_per_game_goal_difference(self):
+        """净胜球规则取场均净胜球，必须与赛前积分榜口径一致。"""
+        from generate_data import standings
+        snap = ranking_snapshot(self.fixture, self.league)
+        self.assertIsNotNone(snap.get("home_gd_pg"))
+        self.assertIsNotNone(snap.get("away_gd_pg"))
+        kickoff = datetime.fromisoformat(self.fixture["kickoff_beijing"]).date().isoformat()
+        prior = [{"home": m["home_source"], "away": m["away_source"],
+                  "home_goals": m["home_goals"], "away_goals": m["away_goals"]}
+                 for m in self.league["matches"] if m["date"] < kickoff]
+        table = {t["id"]: t for t in standings(prior)}
+        for side in ("home", "away"):
+            team = table[self.fixture[f"{side}_source"]]
+            self.assertAlmostEqual(snap[f"{side}_gd_pg"], (team["gf"] - team["ga"]) / team["played"])
+
     def test_espn_final_score_settles_without_rewriting_frozen_prediction(self):
         archive = update_prediction_archive({"version": 1, "matches": {}}, [self.fixture], self.dataset, self.now)
         key = next(iter(archive["matches"]))
@@ -880,4 +895,4 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertEqual(len(rules), 35)
         self.assertFalse(any(r["kind"] == "inst" for r in rules))
         from league_pattern import PATTERN_VERSION
-        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-ext-v13")
+        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-ext-v14")

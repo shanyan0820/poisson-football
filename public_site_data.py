@@ -353,6 +353,7 @@ def update_fusion_report(report, public_records, now):
     report["cutoff"] = cutoff.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M") + "（北京时间）"
     report["grades"] = dict(report["grades"])
     report["grades"].setdefault("S+", {"name": "两步法", "overall": None})
+    report["grades"].setdefault("A", {"name": "净胜球", "overall": None})
     for grade in ("S+", "A", "B"):
         grade_rows = [row for row in matches if row.get("level") == grade]
         grade_leagues = defaultdict(list)
@@ -400,7 +401,7 @@ def update_fusion_current_files(now=None):
             "rules": 35, "current": {"matches": []},
             "daily_current": {"baseline_through": ""},
             "grades": {grade: {"name": name} for grade, name in
-                       (("S+", "两步法＋磐石"), ("A", "两步法扩展A"), ("B", "两步法扩展B"))},
+                       (("S+", "两步法"), ("A", "净胜球"), ("B", "未启用"))},
         }
     report["version"] = PATTERN_VERSION
     report["panshi"] = {
@@ -412,15 +413,13 @@ def update_fusion_current_files(now=None):
     report["two_layer_ext"] = {
         "name": "两步法扩展（17联赛稳定格＋赛前排名过滤）",
         "version": "two-layer-ext-v1", "leagues": 17, "zones": 11,
-        "s_level": 5, "a_level": 10, "b_level": 2,
+        "s_level": 11, "a_level": 0, "b_level": 0,
         "total_n": 4098, "effective_win_rate": 0.5789, "roi": 0.1103,
         "positive_seasons": 11, "seasons": 11,
         "by_level": {
-            "S+": {"zones": 5, "n": 1928, "roi": 0.0895, "positive_seasons": 10},
-            "A": {"zones": 10, "n": 1959, "roi": 0.1256, "positive_seasons": 11},
-            "B": {"zones": 2, "n": 211, "roi": 0.1571, "positive_seasons": 10},
+            "S+": {"zones": 11, "n": 4098, "roi": 0.1103, "positive_seasons": 11},
         },
-        "note": "17个联赛按样本量分S/A/B三级，占位与10条两步法重复的6条已合并；11季样本内口径，上线后按实盘滚动校验。",
+        "note": "扩展规则统一归入S级（与两步法同级），A级留给净胜球规则；占位与10条两步法重复的6条已合并；11季样本内口径，上线后按实盘滚动校验。",
     }
     report["two_layer"] = {
         "name": "两步法（机构档稳定区间＋赛前排名过滤）",
