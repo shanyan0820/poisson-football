@@ -51,13 +51,6 @@ class TwoLayerExtensionTests(unittest.TestCase):
         self.assertTrue(pattern["two_layer_ext"])
         self.assertIn("两步法扩展", pattern["rule_name"])
 
-    def test_pattern_conflict_with_panshi_skips(self):
-        pattern = evaluate_pattern("SP2", -1.2, -1.0, elo_difference=200.0,
-                                   home_ev=0.10, real_asian=True,
-                                   ranking=ranking(home_rank=8, away_rank=12))
-        self.assertEqual(pattern["status"], "skip")
-        self.assertTrue(pattern.get("two_layer_ext"))
-
     def test_extension_ignores_odds_cap(self):
         from prediction_pipeline import ODDS_FILTER_CAP
         pattern = evaluate_pattern("SC0", -0.7, -0.75, ranking=ranking(home_rank=3, away_rank=6))

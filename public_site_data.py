@@ -354,9 +354,8 @@ def update_fusion_report(report, public_records, now):
     report["cutoff_utc"] = cutoff.isoformat(timespec="seconds")
     report["cutoff"] = cutoff.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M") + "（北京时间）"
     report["grades"] = dict(report["grades"])
-    report["grades"].setdefault("S+", {"name": "两步法", "overall": None})
-    report["grades"].setdefault("A", {"name": "净胜球", "overall": None})
-    for grade in ("S+", "A", "B"):
+    report["grades"] = {"S+": {"name": "双层筛选模型"}, "A": {"name": "净胜球错配模型"}}
+    for grade in ("S+", "A"):
         grade_rows = [row for row in matches if row.get("level") == grade]
         grade_leagues = defaultdict(list)
         for row in grade_rows:
@@ -365,27 +364,17 @@ def update_fusion_report(report, public_records, now):
         report["grades"][grade]["current"] = fusion_summary(grade_rows)
         report["grades"][grade]["current"]["by_league"] = {
             league_id: fusion_summary(rows) for league_id, rows in sorted(grade_leagues.items())}
-    for grade in ("S+", "A", "B"):
-        grade_rows = [row for row in matches if row.get("level") == grade]
-        report["grades"][grade]["current"]["by_source"] = {
-            "panshi": fusion_summary([row for row in grade_rows if row.get("panshi_hit")]),
-            "two_layer": fusion_summary([row for row in grade_rows if row.get("two_layer")
-                                         and not row.get("panshi_hit")]),
-            "two_layer_ext": fusion_summary([row for row in grade_rows if row.get("two_layer_ext")]),
-        }
-    ext_rows = [row for row in matches if row.get("two_layer_ext")]
-    ext_leagues = defaultdict(list)
-    for row in ext_rows:
-        ext_leagues[row["league_id"]].append(row)
-    report.setdefault("two_layer_ext", {})
-    report["two_layer_ext"]["current"] = fusion_summary(ext_rows)
-    report["two_layer_ext"]["current"]["by_league"] = {
-        league_id: fusion_summary(rows) for league_id, rows in sorted(ext_leagues.items())}
+    report["grades"]["S+"]["current"]["by_source"] = {
+        "two_layer": fusion_summary([row for row in matches if row.get("level") == "S+"]),
+    }
+    report["grades"]["A"]["current"]["by_source"] = {
+        "net_goal": fusion_summary([row for row in matches if row.get("level") == "A"]),
+    }
     report["daily_current"] = {
         "version": "fusion-current-live-v1", "generated_at": now.astimezone(UTC).isoformat(timespec="seconds"),
         "source": "赛前冻结预测归档＋每日真实赛果", "season": "2026-27", "baseline_through": baseline_through,
         "season_matches": len(matches), "live_matches": len(live),
-        "note": "仅统计两步法（含17联赛扩展）与磐石；35条基础规则与旧五季统计不参与汇总。",
+        "note": "仅统计双层筛选模型与净胜球错配模型两套规则。",
     }
     return report
 
@@ -403,31 +392,24 @@ def update_fusion_current_files(now=None):
             "rules": 35, "current": {"matches": []},
             "daily_current": {"baseline_through": ""},
             "grades": {grade: {"name": name} for grade, name in
-                       (("S+", "两步法"), ("A", "净胜球"), ("B", "未启用"))},
+                       (("S+", "双层筛选模型"), ("A", "净胜球错配模型"))},
         }
     report["version"] = PATTERN_VERSION
-    report["panshi"] = {
-        "name": "磐石（强主四重确认）",
-        "seasons": 7, "n": 236, "effective_win_rate": 0.5949,
-        "roi": 0.1506, "positive_seasons": 7,
-        "note": "磐石独立7季回测（2020-21缺数据，未纳入）；只做模型盘口≤-1.0的强主盘，与两步法几乎不重叠。",
-    }
-    report["two_layer_ext"] = {
-        "name": "两步法扩展（17联赛稳定格＋赛前排名过滤）",
-        "version": "two-layer-ext-v1", "leagues": 17, "zones": 11,
-        "s_level": 11, "a_level": 0, "b_level": 0,
-        "total_n": 4098, "effective_win_rate": 0.5789, "roi": 0.1103,
-        "positive_seasons": 11, "seasons": 11,
-        "by_level": {
-            "S+": {"zones": 11, "n": 4098, "roi": 0.1103, "positive_seasons": 11},
-        },
-        "note": "扩展规则统一归入S级（与两步法同级），A级留给净胜球规则；占位与10条两步法重复的6条已合并；11季样本内口径，上线后按实盘滚动校验。",
-    }
-    from league_pattern import NG_ZONES, NG_TOTAL, NG_MIN_PLAYED, NG_VERSION
+    from league_pattern import (NG_ZONES, NG_TOTAL, NG_MIN_PLAYED, NG_VERSION,
+                                TL_TOTAL, TL_SEASONS, NG_SEASONS,
+                                TWO_LAYER_NAME, NG_NAME)
 
+    report.pop("panshi", None)
+    report.pop("two_layer_ext", None)
+    report["two_layer"] = {
+        "name": TWO_LAYER_NAME, "seasons": TL_TOTAL["seasons"], "n": TL_TOTAL["n"],
+        "effective_win_rate": TL_TOTAL["wr"], "roi": TL_TOTAL["roi"],
+        "roi_old": TL_TOTAL["roi_old"], "roi_new": TL_TOTAL["roi_new"],
+        "positive_seasons": TL_TOTAL["positive_seasons"],
+        "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in TL_SEASONS],
+    }
     report["net_goal"] = {
-        "name": "净胜球规则（A级）",
-        "version": NG_VERSION, "leagues": 16, "zones": len(NG_ZONES),
+        "name": NG_NAME, "version": NG_VERSION, "leagues": 16, "zones": len(NG_ZONES),
         "min_played": NG_MIN_PLAYED, "seasons": NG_TOTAL["seasons"],
         "total_n": NG_TOTAL["n"], "roi": NG_TOTAL["roi"],
         "roi_old": NG_TOTAL["roi_old"], "roi_new": NG_TOTAL["roi_new"],
@@ -436,14 +418,7 @@ def update_fusion_current_files(now=None):
         "rules": [{"name": z["name"], "n": z["n"], "roi": z["roi"],
                    "roi_old": z["roi_old"], "roi_new": z["roi_new"]}
                   for z in NG_ZONES.values()],
-        "note": "机构盘精确档位×赛季场均净胜球差分档，双方已赛≥10轮为前置；"
-                "净胜球差与排名优势相关性仅0.11，是独立维度，不与两步法合并计算成绩。",
-    }
-    report["two_layer"] = {
-        "name": "两步法（机构档稳定区间＋赛前排名过滤）",
-        "seasons": 11, "n": 2003, "effective_win_rate": 0.5816,
-        "roi": 0.1254, "positive_seasons": 11,
-        "note": "两步法独立11季回测；本赛季S+按同一口径单独累计。",
+        "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in NG_SEASONS],
     }
     frozen_matches = dedupe_fixture_records(list(archive.get("matches", {}).values()))
     records = [public_record(record, predictions.get("featured_model_id", "stable"), now)

@@ -15,7 +15,18 @@ except (OSError, ValueError):
 PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-ext-v14"
 # 2026-12-02 收敛：线上最终只保留两步法（含扩展）与磐石，35条基础规则暂不参与命中。
 BASE_RULES_ENABLED = False
+PANSHI_ENABLED = False          # 线上只保留两步法与净胜球两套规则
 ODDS_FILTER_CAP = 2.10
+
+# ===== 两套线上规则的正式名称与合并汇总（16联赛11季真实亚盘口径）=====
+TWO_LAYER_NAME = "双层筛选模型"
+NG_NAME = "净胜球错配模型"
+TL_TOTAL = {"n": 3884, "wr": 0.5795, "roi": 0.1134, "roi_old": 0.1302, "roi_new": 0.0979,
+            "positive_seasons": 11, "seasons": 11, "leagues": 19}
+TL_SEASONS = (("2021-22", 399, 0.1310), ("2022-23", 403, 0.0474), ("2023-24", 446, 0.0466),
+              ("2024-25", 388, 0.1361), ("2025-26", 378, 0.1383))
+NG_SEASONS = (("2021-22", 466, 0.0901), ("2022-23", 498, 0.0120), ("2023-24", 444, 0.0481),
+              ("2024-25", 466, 0.0619), ("2025-26", 442, 0.0049))
 
 TWO_LAYER_VERSION = "two-layer-v3"
 TWO_LAYER_ZONES = {
@@ -105,7 +116,7 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                      ranking: dict | None = None) -> dict:
     base = {"rule_version": PATTERN_VERSION, "status": "skip", "league_id": league_id,
             "side": None, "line": None, "level": None, "reason": None, "matched": False,
-            "data_source": "两步法S+＋两步法扩展＋磐石S+"}
+            "data_source": "双层筛选模型"+"＋"+"净胜球错配模型"}
     if model_handicap is None or institution_line is None:
         return {**base, "reason": "缺少模型盘口或可用盘口，无法判定统一规则。"}
     candidates = list(BY_LEAGUE.get(league_id or "", []))
@@ -116,8 +127,8 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
     base_hits = [r for r in candidates if _hit(r, model_handicap, institution_line)] if BASE_RULES_ENABLED else []
     ext = evaluate_two_layer_ext(league_id, institution_line, ranking)
     ext_side = ext["side"] if ext.get("status") == "candidate" else None
-    panshi = evaluate_panshi(model_handicap, institution_line, home_ev,
-                             elo_difference, real_asian)
+    panshi = (evaluate_panshi(model_handicap, institution_line, home_ev,
+                              elo_difference, real_asian) if PANSHI_ENABLED else None)
     if panshi:
         if base_hits and {r["side"] for r in base_hits} != {"home"}:
             return {**base, "status": "skip", "matched": True, "panshi_hit": True,

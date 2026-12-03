@@ -18,7 +18,8 @@ from zoneinfo import ZoneInfo
 from generate_data import TEAM_ZH, fetch_csv, standings
 from panshi import build_elo_maps, freeze_elo
 from league_pattern import (PATTERN_VERSION, ODDS_FILTER_CAP, evaluate_pattern,
-                              evaluate_two_layer, evaluate_net_goal, league_gate)
+                              evaluate_two_layer, evaluate_two_layer_ext, evaluate_net_goal,
+                              league_gate, TWO_LAYER_NAME, NG_NAME, TL_TOTAL)
 from odds_to_asian import convert as convert_asian_odds
 from model import Match, analyze, _poisson_matrix
 from recommendation_rules import (
@@ -1370,102 +1371,70 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
         institution_line, handicap_source = None, "asian"
         if handicap:
             institution_line, handicap_source = handicap.get("market_line"), "model"
-    result["pattern_selection"] = evaluate_pattern(
-        record.get("league_id"), model_line, institution_line,
-        elo_difference=record.get("elo_difference"),
-        home_ev=(handicap.get("home_metrics") or {}).get("ev") if handicap else None,
-        real_asian=bool(asian_complete),
-        ranking=record.get("ranking"),
-    )
-    pattern = result["pattern_selection"]
-    pattern["handicap_source"] = handicap_source
-    pattern["institution_line"] = institution_line
-    if real_handicap_required and pattern.get("status") in ("candidate", "observe"):
-        pattern = {**pattern, "status": "skip", "odds": None,
-                   "reason": "ESPN补源没有真实亚盘赔率，只展示赛程和模型概率，不生成盘口推荐。"}
-        result["pattern_selection"] = pattern
-    if pattern.get("status") in ("candidate", "observe"):
-        side = pattern["side"]
-        side_odds = market_side_odds(selection_market, side)
-        if side_odds is None and handicap:
-            side_odds = (handicap.get(f"{side}_metrics") or {}).get("odds")
-        pattern["odds"] = side_odds
-        if side_odds is None and pattern.get("status") == "candidate":
-            pattern["status"] = "skip"
-            pattern["reason"] = "本场没有可用的真实盘口赔率或等效水位，不输出推荐。"
-        if (pattern.get("status") == "candidate" and side_odds is not None
-                and not pattern.get("panshi_hit") and not pattern.get("two_layer_ext")
-                and side_odds >= ODDS_FILTER_CAP):
-            pattern["status"] = "skip"
-            pattern["odds_blocked"] = True
-            pattern["blocked_odds"] = side_odds
-            pattern["reason"] = f"本方赔率{side_odds:.2f}≥{ODDS_FILTER_CAP}，11季该区间ROI为负，按赔率上限过滤，本场不做。"
+    # ===== 规则一：双层筛选模型（机构盘档位 + 赛前排名，主区间与扩展区间合并为同一套）=====
     two_layer = evaluate_two_layer(record.get("league_id"), institution_line, record.get("ranking"))
+    ext = evaluate_two_layer_ext(record.get("league_id"), institution_line, record.get("ranking"))
     result["two_layer_selection"] = two_layer
-    if two_layer.get("status") == "candidate" and not real_handicap_required:
-        tl_side = two_layer["side"]
-        if pattern.get("status") == "candidate":
-            if pattern.get("side") == tl_side and pattern.get("panshi_hit"):
-                pattern["two_layer"] = True
-                pattern["two_layer_rank_advantage"] = two_layer.get("rank_advantage")
-                pattern["rule_name"] = "磐石＋两步法"
-                pattern["confirmation_count"] = 5
-                pattern["reason"] = (pattern.get("reason") or "") + f"｜两步法同向确认（排名优势{two_layer.get('rank_advantage'):+d}），磐石与两步法同时成立。"
-            elif pattern.get("side") == tl_side:
-                pattern["level"] = "S+"
-                pattern["two_layer"] = True
-                pattern["two_layer_rank_advantage"] = two_layer.get("rank_advantage")
-                if pattern.get("two_layer_ext"):
-                    pattern["rule_name"] = "两步法扩展＋两步法"
-                    pattern["confirmation_count"] = 3
-                else:
-                    pattern["rule_name"] = "35条基础规则＋两步法"
-                    pattern["confirmation_count"] = 2
-                    pattern["n_all"], pattern["wr_all"], pattern["roi_all"] = 2003, 0.5816, 0.1254
-                pattern["reason"] = (pattern.get("reason") or "") + f"｜两步法同向确认（排名优势{two_layer.get('rank_advantage'):+d}），升为S+。"
+    result["two_layer_ext_selection"] = ext
+    tl_side = two_layer["side"] if two_layer.get("status") == "candidate" else None
+    ext_side = ext["side"] if ext.get("status") == "candidate" else None
+    pattern = {"rule_version": PATTERN_VERSION, "status": "skip", "matched": False,
+               "side": None, "line": None, "level": None, "rule_name": None,
+               "odds": None, "institution_line": institution_line,
+               "handicap_source": handicap_source, "two_layer": False,
+               "two_layer_ext": False, "panshi_hit": False, "rule_ids": [],
+               "rule_count": 0, "confirmation_count": 0,
+               "n_all": None, "wr_all": None, "roi_all": None, "reason": None}
+    if real_handicap_required:
+        pattern["reason"] = "ESPN补源没有真实亚盘赔率，只展示赛程和模型概率，不生成盘口推荐。"
+    elif tl_side and ext_side and tl_side != ext_side:
+        pattern.update({"matched": True, "reason": "主区间与扩展区间指向相反，本场不做。"})
+    else:
+        side = tl_side or ext_side
+        if side:
+            odds = market_side_odds(selection_market, side)
+            if odds is None and handicap:
+                odds = (handicap.get(f"{side}_metrics") or {}).get("odds")
+            if odds is None:
+                pattern.update({"matched": True,
+                                "reason": "本场没有可用的真实盘口赔率或等效水位，不输出推荐。"})
             else:
-                pattern["two_layer_conflict"] = True
-                pattern["two_layer_reason"] = two_layer.get("reason")
-        else:
-            tl_odds = market_side_odds(selection_market, tl_side)
-            if tl_odds is None and handicap:
-                tl_odds = (handicap.get(f"{tl_side}_metrics") or {}).get("odds")
-            if tl_odds is not None:
-                pattern = {**pattern, "status": "candidate", "matched": True,
-                           "side": tl_side, "level": "S+", "odds": tl_odds,
-                           "rule_name": "两步法", "two_layer": True,
-                           "two_layer_rank_advantage": two_layer.get("rank_advantage"),
-                           "line": institution_line if tl_side == "home" else -institution_line,
-                           "institution_line": institution_line,
-                           "handicap_source": handicap_source,
-                           "rule_ids": [], "rule_count": 0, "confirmation_count": 0,
-                           "n_all": 2003, "wr_all": 0.5816, "roi_all": 0.1254,
-                           "panshi_hit": False,
-                           "reason": two_layer.get("reason")}
-                result["pattern_selection"] = pattern
-    # 净胜球规则（NG-Mismatch）：独立评估，不与两步法合并计算成绩
+                src = two_layer if tl_side else ext
+                pattern.update({
+                    "status": "candidate", "matched": True, "side": side,
+                    "level": "S+", "rule_name": TWO_LAYER_NAME,
+                    "two_layer": bool(tl_side), "two_layer_ext": bool(ext_side),
+                    "two_layer_rank_advantage": src.get("rank_advantage"),
+                    "line": institution_line if side == "home" else -institution_line,
+                    "odds": odds,
+                    "n_all": TL_TOTAL["n"] if tl_side else src.get("n_all"),
+                    "wr_all": TL_TOTAL["wr"] if tl_side else src.get("wr_all"),
+                    "roi_all": TL_TOTAL["roi"] if tl_side else src.get("roi_all"),
+                    "confirmation_count": 2 if (tl_side and ext_side) else 1,
+                    "reason": src.get("reason"),
+                })
+    result["pattern_selection"] = pattern
+    # ===== 规则二：净胜球错配模型（独立计算，绝不与双层筛选模型合并成绩）=====
     net_goal = evaluate_net_goal(record.get("league_id"), institution_line, record.get("ranking"))
     result["net_goal_selection"] = net_goal
     if not real_handicap_required and net_goal.get("status") == "candidate":
         ng_side = net_goal["side"]
-        two_ok = two_layer.get("status") == "candidate"
         if pattern.get("status") == "candidate":
             if pattern.get("side") == ng_side:
                 pattern["net_goal"] = True
-                pattern["dual_confirm"] = bool(two_ok)
-                if two_ok:
-                    pattern["reason"] = (pattern.get("reason") or "") + "｜净胜球规则同向确认（两条独立逻辑同时成立）。"
+                pattern["dual_confirm"] = True
+                pattern["reason"] = (pattern.get("reason") or "") + "｜净胜球错配模型同向确认。"
             else:
-                # 冲突：保留原推荐方向，只做标记。11季实测反向冲突41注，按两步法方向+20.9%、按净胜球方向−32.2%。
+                # 冲突：保留双层筛选模型方向，只做标记。
                 pattern["net_goal_conflict"] = True
                 pattern["net_goal_reason"] = net_goal.get("reason")
-        elif not two_ok:
+        else:
             ng_odds = market_side_odds(selection_market, ng_side)
             if ng_odds is None and handicap:
                 ng_odds = (handicap.get(f"{ng_side}_metrics") or {}).get("odds")
             if ng_odds is not None:
-                pattern = {**pattern, "status": "candidate", "matched": True,
-                           "side": ng_side, "level": "A", "odds": ng_odds,
+                pattern = {"rule_version": PATTERN_VERSION, "status": "candidate",
+                           "matched": True, "side": ng_side, "level": "A", "odds": ng_odds,
                            "selection_source": "net_goal",
                            "rule_name": net_goal.get("rule_name"), "net_goal": True,
                            "line": institution_line if ng_side == "home" else -institution_line,
@@ -1473,7 +1442,8 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                            "handicap_source": handicap_source,
                            "rule_ids": [], "rule_count": 0, "confirmation_count": 0,
                            "n_all": net_goal.get("n_all"), "roi_all": net_goal.get("roi_all"),
-                           "panshi_hit": False, "two_layer": False, "dual_confirm": False,
+                           "panshi_hit": False, "two_layer": False, "two_layer_ext": False,
+                           "dual_confirm": False,
                            "reason": net_goal.get("reason")}
                 result["pattern_selection"] = pattern
     derived_recommendation = choose_recommendation(handicap, record.get("ranking"), rules)
