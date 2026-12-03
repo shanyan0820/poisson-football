@@ -57,6 +57,7 @@
     </div>
   </div>
   <p class="hint" id="season-cutoff">—</p>
+  <p class="hint">两套模型各自独立统计，不合并、不加权。同一场比赛若两套模型都选中，各算一注，分别列在两行里。</p>
   <p class="match-note" id="source-quality-note">正在读取统计档案…</p>
 </section>
 <section class="card">
@@ -69,6 +70,7 @@
 </section>
 <section class="card">
   <div class="step">04 / 具体比赛明细</div><h2 class="section-title" id="match-scope">全部联赛 · 全部</h2>
+  <p class="hint" style="margin:0 0 4px">每张卡片右上角标注由哪套模型选出。</p>
   <div class="match-scroll" id="match-list"></div><div class="empty hidden" id="no-matches">当前筛选条件下暂无已结算推荐。</div>
 </section>
 <p class="footer">老杨足球实验室 · 数据复盘与概率研究，不构成投注建议</p>
@@ -95,7 +97,7 @@ function blockStats(id,rows){const s=summarize(rows);const p=$(id+'-profit');p.t
 function render(){const all=allRows(),lg=$('league').value,rows=filterRows(),m=$('model').value;
  const leagueName=$('league').selectedOptions[0].textContent;
  $('scope-title').textContent=leagueName;$('match-scope').textContent=`${leagueName} · ${modelNames[m]}`;
- $('season-cutoff').textContent=`${SEASON.season||''} 开季至今 · 已结算 ${all.length} 注 · 截至 ${SEASON.cutoff||''}（北京时间）`;
+ $('season-cutoff').textContent=`统计范围：${SEASON.season||''} 开季至今（截至 ${SEASON.cutoff||''}），逐场按真实盘口与真实水位结算；走盘不计盈亏。`;
  blockStats('tl',all.filter(r=>r.level==='S+'&&(lg==='ALL'||r.league_id===lg)));
  blockStats('ng',all.filter(r=>r.level==='A'&&(lg==='ALL'||r.league_id===lg)));
  $('match-list').innerHTML=rows.length?rows.map(matchHtml).join(''):'';$('no-matches').classList.toggle('hidden',rows.length>0)}
