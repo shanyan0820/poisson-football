@@ -12,6 +12,8 @@ on:
       - public_site_data.py
       - test_prediction_pipeline.py
       - test_two_layer_ext.py
+      - season_backtest.py
+      - test_season_backtest.py
       - data/fusion_report.json
       - .github/workflows/deploy-pages.yml
   schedule:
@@ -56,6 +58,10 @@ jobs:
         run: python public_site_data.py --predictions data/predictions.json --public-output data/public_predictions.json
       - name: Update full-season fusion results through latest noon
         run: python public_site_data.py --update-fusion-current
+      - name: Backtest current season from season start to today
+        run: |
+          python season_backtest.py --write
+          python -m unittest test_season_backtest -v
       - name: Validate model inputs
         run: |
           python - <<'PY'
@@ -152,6 +158,19 @@ jobs:
               for forbidden in ('rule_id', 'threshold', '盘口规则与验证口径', '15条精确', 'exact15_backtest', 'data/predictions.json'):
                   assert forbidden not in page, (page_name, forbidden)
           assert 'handicap-source' not in Path('predictions.html').read_text(encoding='utf-8')
+          season = json.loads(Path('data/season_backtest_2627.json').read_text(encoding='utf-8'))
+          assert season['season'] == '2026-27' and season['matches'] > 3000 and season['no_line'] == 0
+          assert set(season['detail']) == {'S+', 'A'}
+          for level, block in (('S+', season['two_layer']), ('A', season['net_goal'])):
+              rows = season['detail'][level]
+              assert len(rows) == block['n'], level
+              assert abs(sum(r['profit'] for r in rows) - block['unit_profit']) < 0.02, level
+              assert all(r['date'] >= '2026-07-01' and r['date'] <= season['cutoff'] for r in rows)
+              assert all(r['level'] == level for r in rows)
+          assert all(r['source'] == 'two_layer' for r in season['detail']['S+'])
+          assert all(r['source'] == 'net_goal' for r in season['detail']['A'])
+          assert 'data/season_backtest_2627.json' in Path('predictions.html').read_text(encoding='utf-8')
+          print(f"Current season backtest: S+ {season['two_layer']['n']} bets ROI {season['two_layer']['roi']:.4f}; A {season['net_goal']['n']} bets ROI {season['net_goal']['roi']:.4f}; through {season['cutoff']}.")
           print('Public prediction and backtest datasets are presentation-safe.')
           PY
       - name: Persist immutable prediction archive
@@ -169,7 +188,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html predictions.html _site/
-          cp data/leagues.json data/public_predictions.json data/fusion_report.json _site/data/
+          cp data/leagues.json data/public_predictions.json data/fusion_report.json data/season_backtest_2627.json _site/data/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
