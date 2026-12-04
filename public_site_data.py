@@ -354,7 +354,7 @@ def update_fusion_report(report, public_records, now):
     report["cutoff_utc"] = cutoff.isoformat(timespec="seconds")
     report["cutoff"] = cutoff.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M") + "（北京时间）"
     report["grades"] = dict(report["grades"])
-    report["grades"] = {"S+": {"name": "双层筛选模型"}, "A": {"name": "净胜球错配模型"}}
+    report["grades"] = {"S+": {"name": "双层筛选模型"}, "A": {"name": "强队状态模型"}}
     for grade in ("S+", "A"):
         grade_rows = [row for row in matches if row.get("level") == grade]
         grade_leagues = defaultdict(list)
@@ -368,13 +368,13 @@ def update_fusion_report(report, public_records, now):
         "two_layer": fusion_summary([row for row in matches if row.get("level") == "S+"]),
     }
     report["grades"]["A"]["current"]["by_source"] = {
-        "net_goal": fusion_summary([row for row in matches if row.get("level") == "A"]),
+        "strict": fusion_summary([row for row in matches if row.get("level") == "A"]),
     }
     report["daily_current"] = {
         "version": "fusion-current-live-v1", "generated_at": now.astimezone(UTC).isoformat(timespec="seconds"),
         "source": "赛前冻结预测归档＋每日真实赛果", "season": "2026-27", "baseline_through": baseline_through,
         "season_matches": len(matches), "live_matches": len(live),
-        "note": "仅统计双层筛选模型与净胜球错配模型两套规则。",
+        "note": "仅统计双层筛选模型与强队状态模型两套规则。",
     }
     return report
 
@@ -392,12 +392,12 @@ def update_fusion_current_files(now=None):
             "rules": 35, "current": {"matches": []},
             "daily_current": {"baseline_through": ""},
             "grades": {grade: {"name": name} for grade, name in
-                       (("S+", "双层筛选模型"), ("A", "净胜球错配模型"))},
+                       (("S+", "双层筛选模型"), ("A", "强队状态模型"))},
         }
     report["version"] = PATTERN_VERSION
     from league_pattern import (NG_ZONES, NG_TOTAL, NG_MIN_PLAYED, NG_VERSION,
                                 TL_TOTAL, TL_SEASONS, NG_SEASONS,
-                                TWO_LAYER_NAME, NG_NAME)
+                                TWO_LAYER_NAME, STRICT_STATE_TOTAL, STRICT_STATE_SEASONS)
 
     report.pop("panshi", None)
     report.pop("two_layer_ext", None)
@@ -409,15 +409,13 @@ def update_fusion_current_files(now=None):
         "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in TL_SEASONS],
     }
     report["net_goal"] = {
-        "name": NG_NAME, "version": NG_VERSION, "leagues": 16, "zones": len(NG_ZONES),
-        "min_played": NG_MIN_PLAYED, "seasons": NG_TOTAL["seasons"],
-        "total_n": NG_TOTAL["n"], "roi": NG_TOTAL["roi"],
-        "roi_old": NG_TOTAL["roi_old"], "roi_new": NG_TOTAL["roi_new"],
-        "effective_win_rate": NG_TOTAL["effective_win_rate"],
-        "positive_seasons": NG_TOTAL["positive_seasons"],
-        "rules": [{"name": z["name"], "n": z["n"], "roi": z["roi"],
-                   "roi_old": z["roi_old"], "roi_new": z["roi_new"]}
-                  for z in NG_ZONES.values()],
+        "name": "强队状态模型", "version": "strict-state-v1", "leagues": 16,
+        "seasons": STRICT_STATE_TOTAL["seasons"],
+        "total_n": STRICT_STATE_TOTAL["n"], "roi": STRICT_STATE_TOTAL["roi"],
+        "effective_win_rate": STRICT_STATE_TOTAL["wr"],
+        "positive_seasons": STRICT_STATE_TOTAL["positive_seasons"],
+        "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in STRICT_STATE_SEASONS],
+        "rules": [],
         "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in NG_SEASONS],
     }
     frozen_matches = dedupe_fixture_records(list(archive.get("matches", {}).values()))

@@ -360,7 +360,8 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
             "market_version": "points_form20"}
     if not home or not away or team_count <= 1:
         return {**base, "home_rank": None, "away_rank": None, "rank_difference": None,
-                "rank_ratio": None, "rank_category": "unknown", "market_handicap": None}
+                "rank_ratio": None, "rank_category": "unknown", "market_handicap": None,
+                "home_w3": None, "away_w3": None}
 
     def recent_ppg(team: str) -> float | None:
         rows = [m for m in prior if team in (m["home"], m["away"])][-6:]
@@ -373,6 +374,20 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
             conceded = match["away_goals"] if is_home else match["home_goals"]
             points += 3 if scored > conceded else 1 if scored == conceded else 0
         return points / len(rows)
+
+    def recent_w3(team: str) -> float | None:
+        """近3场胜率（平局计0，分母为实际场数），与强队状态规则口径一致。"""
+        rows = [m for m in prior if team in (m["home"], m["away"])][-3:]
+        if not rows:
+            return None
+        wins = 0
+        for match in rows:
+            is_home = match["home"] == team
+            scored = match["home_goals"] if is_home else match["away_goals"]
+            conceded = match["away_goals"] if is_home else match["home_goals"]
+            if scored > conceded:
+                wins += 1
+        return wins / len(rows)
 
     difference = abs(home["rank"] - away["rank"])
     ratio = difference / team_count
@@ -399,7 +414,9 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
             "home_season_ppg": home_season_ppg, "away_season_ppg": away_season_ppg,
             "home_gd_pg": home_gd_pg, "away_gd_pg": away_gd_pg,
             "home_recent6_ppg": home_recent_ppg, "away_recent6_ppg": away_recent_ppg,
-            "seven_match_eligible": eligible, "market_handicap": market_handicap}
+            "seven_match_eligible": eligible, "market_handicap": market_handicap,
+            "home_w3": recent_w3(fixture["home_source"]),
+            "away_w3": recent_w3(fixture["away_source"])}
 
 
 def parse_asian_handicap(row: dict) -> dict | None:

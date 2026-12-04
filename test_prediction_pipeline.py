@@ -812,9 +812,9 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("推荐方向", predictions)
         self.assertIn("SEASON?.detail", predictions)
         self.assertIn("overflow-y:auto", predictions)
-        self.assertIn("近五个赛季逐季表现", predictions)
+        self.assertIn("近七个赛季逐季表现", predictions)
         self.assertIn("双层筛选模型（S）", predictions)
-        self.assertIn("净胜球错配模型（A）", predictions)
+        self.assertIn("强队状态模型（A）", predictions)
         self.assertIn('value="TL"', predictions)
         self.assertIn('value="NG"', predictions)
         self.assertNotIn("两步法", predictions)
@@ -903,4 +903,4 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertEqual(len(rules), 35)
         self.assertFalse(any(r["kind"] == "inst" for r in rules))
         from league_pattern import PATTERN_VERSION
-        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-panshi-ext-v14")
+        self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-ext-strict-v16")

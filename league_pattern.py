@@ -12,7 +12,7 @@ try:
     RULES = [r for r in json.loads((ROOT / "data/fusion_rules.json").read_text(encoding="utf-8")) if r.get("kind") != "inst"]
 except (OSError, ValueError):
     RULES = []
-PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-panshi-ext-v14"
+PATTERN_VERSION = f"fusion-base{len(RULES)}-two-layer-ext-strict-v16"
 # 2026-12-02 收敛：线上最终只保留两步法（含扩展）与磐石，35条基础规则暂不参与命中。
 BASE_RULES_ENABLED = False
 PANSHI_ENABLED = False          # 线上只保留两步法与净胜球两套规则
@@ -21,16 +21,16 @@ ODDS_FILTER_CAP = 2.10
 # ===== 两套线上规则的正式名称与合并汇总（16联赛11季真实亚盘口径）=====
 TWO_LAYER_NAME = "双层筛选模型"
 NG_NAME = "净胜球错配模型"
-TL_TOTAL = {"n": 3884, "wr": 0.5795, "roi": 0.1134, "roi_old": 0.1302, "roi_new": 0.0979,
-            "positive_seasons": 11, "seasons": 11, "leagues": 19}
-TL_SEASONS = (("2021-22", 399, 0.1310), ("2022-23", 403, 0.0474), ("2023-24", 446, 0.0466),
-              ("2024-25", 388, 0.1361), ("2025-26", 378, 0.1383))
+TL_TOTAL = {"n": 1344, "wr": 0.4970, "roi": 0.0507, "roi_old": 0.0468, "roi_new": 0.0507,
+            "positive_seasons": 6, "seasons": 7, "leagues": 8}
+TL_SEASONS = (("2019-20", 143, 0.0576), ("2020-21", 204, 0.0437), ("2021-22", 209, 0.0957),
+              ("2022-23", 190, -0.0001), ("2023-24", 248, 0.0275), ("2024-25", 197, 0.0448),
+              ("2025-26", 153, 0.1006))
 NG_SEASONS = (("2021-22", 466, 0.0901), ("2022-23", 498, 0.0120), ("2023-24", 444, 0.0481),
               ("2024-25", 466, 0.0619), ("2025-26", 442, 0.0049))
 
 TWO_LAYER_VERSION = "two-layer-v3"
 TWO_LAYER_ZONES = {
-    ("MEX", 1): "home",
     ("T1", -1): "home",
     ("F2", -3): "home",
     ("SP1", -4): "home",
@@ -39,37 +39,20 @@ TWO_LAYER_ZONES = {
     ("G1", -1): "away",
     ("F1", 1): "away",
     ("E1", -4): "home",
-    ("RUS", -1): "home",
 }
-TWO_LAYER_RANK_LOW = -6
+TWO_LAYER_RANK_LOW = -999
 TWO_LAYER_RANK_HIGH = 5
 TWO_LAYER_MIN_PLAYED = 3
 TWO_LAYER_EXT_VERSION = "two-layer-ext-v1"
-TWO_LAYER_EXT_LEAGUES = 17
+TWO_LAYER_EXT_LEAGUES = 3
 TWO_LAYER_EXT = (
-    # 17个联赛各取样本量最大的一组稳定格（与上面10条重复的T1/G1/F2/B1/I1/MEX已合并，不重复判定）
-    {"league": "POL", "tier": 0, "side": "home", "level": "S+", "n": 441, "wr": 0.536, "roi": 0.0438,
-     "positive_seasons": 8, "worst_season": -0.049, "name": "波超·平手买主"},
-    {"league": "ARG", "tier": 0, "side": "away", "level": "S+", "n": 355, "wr": 0.548, "roi": 0.0710,
-     "positive_seasons": 8, "worst_season": -0.154, "name": "阿甲·平手买客"},
-    {"league": "RUS", "tier": 0, "side": "home", "level": "S+", "n": 327, "wr": 0.608, "roi": 0.1361,
-     "positive_seasons": 10, "worst_season": -0.172, "name": "俄超·平手买主"},
-    {"league": "SP1", "tier": 1, "side": "away", "level": "S+", "n": 151, "wr": 0.593, "roi": 0.1605,
-     "positive_seasons": 9, "worst_season": -0.688, "name": "西甲·+1档买客"},
-    {"league": "I2", "tier": -3, "side": "home", "level": "S+", "n": 161, "wr": 0.619, "roi": 0.1870,
-     "positive_seasons": 9, "worst_season": -0.091, "name": "意乙·-3档买主"},
-    {"league": "D1", "tier": -3, "side": "home", "level": "S+", "n": 161, "wr": 0.592, "roi": 0.1430,
-     "positive_seasons": 9, "worst_season": -0.351, "name": "荷甲·-3档买主"},
-    {"league": "FIN", "tier": 0, "side": "away", "level": "S+", "n": 221, "wr": 0.543, "roi": 0.0560,
-     "positive_seasons": 8, "worst_season": -0.094, "name": "芬超·平手买客"},
-    {"league": "N1", "tier": 0, "side": "away", "level": "S+", "n": 204, "wr": 0.580, "roi": 0.1023,
-     "positive_seasons": 8, "worst_season": -0.184, "name": "荷乙·平手买客"},
-    {"league": "AUT", "tier": -2, "side": "away", "level": "S+", "n": 203, "wr": 0.567, "roi": 0.1170,
-     "positive_seasons": 8, "worst_season": -0.300, "name": "奥超·-2档买客"},
-    {"league": "SP2", "tier": -4, "side": "away", "level": "S+", "n": 100, "wr": 0.632, "roi": 0.1249,
-     "positive_seasons": 10, "worst_season": -0.115, "name": "德乙·-4档买客"},
-    {"league": "SC0", "tier": -3, "side": "home", "level": "S+", "n": 111, "wr": 0.621, "roi": 0.1861,
-     "positive_seasons": 8, "worst_season": -0.145, "name": "苏超·-3档买主"},
+    # 7季16联赛真实亚盘口径；三条均经留一与剔除最好一季检验
+    {"league": "SP1", "tier": 1, "side": "away", "level": "S+", "n": 118, "wr": 0.559, "roi": 0.0497,
+     "positive_seasons": 3, "worst_season": -0.118, "name": "西甲·+1档买客"},
+    {"league": "I2", "tier": -3, "side": "home", "level": "S+", "n": 112, "wr": 0.589, "roi": 0.0814,
+     "positive_seasons": 6, "worst_season": -0.121, "name": "意乙·-3档买主"},
+    {"league": "SC0", "tier": -3, "side": "home", "level": "S+", "n": 94, "wr": 0.596, "roi": 0.0821,
+     "positive_seasons": 4, "worst_season": -0.150, "name": "苏超·-3档买主"},
 )
 TWO_LAYER_EXT_LEVEL_RANK = {"S+": 3, "A": 2, "B": 1}  # 扩展已统一为S+，保留映射供35条链路比较
 BY_LEAGUE = {}
@@ -110,13 +93,41 @@ def _professional_reason(side, level, base_hits):
     return f"{basis}，{direction}方向获得35条基础规则支持，列为{level}级推荐。"
 
 
+STRICT_STATE_NAME = "强队状态模型"
+STRICT_STATE_TOTAL = {"n": 310, "wr": 0.5806, "roi": 0.1684, "positive_seasons": 7, "seasons": 7}
+STRICT_STATE_SEASONS = (("2019-20", 46, 0.0117), ("2020-21", 41, 0.3404), ("2021-22", 39, 0.1303),
+                        ("2022-23", 56, 0.1137), ("2023-24", 56, 0.1129), ("2024-25", 29, 0.3845),
+                        ("2025-26", 43, 0.2041))
+STRICT_STATE_MIN_PLAYED = 3
+
+
+def evaluate_strict_state(ranking: dict | None) -> str | None:
+    """强队状态规则：主队排名前3 且 主队近3场全胜 且 客队近3场全负 → 买客。
+
+    7季16联赛 310注 ROI+16.84% t=3.44 逐季7/7正；状态门槛单调（主近3胜率 1.0→19.8%、0.33→6.2%）。
+    """
+    if not ranking:
+        return None
+    w3h, w3a = ranking.get("home_w3"), ranking.get("away_w3")
+    rank_home = ranking.get("home_rank")
+    played_home = ranking.get("home_played") or 0
+    played_away = ranking.get("away_played") or 0
+    if w3h is None or w3a is None or rank_home is None:
+        return None
+    if min(played_home, played_away) < STRICT_STATE_MIN_PLAYED:
+        return None
+    if w3h >= 0.999 and w3a <= 0.001 and rank_home <= 3:
+        return "away"
+    return None
+
+
 def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                      institution_line: float | None, elo_difference: float | None = None,
                      home_ev: float | None = None, real_asian: bool = False,
                      ranking: dict | None = None) -> dict:
     base = {"rule_version": PATTERN_VERSION, "status": "skip", "league_id": league_id,
             "side": None, "line": None, "level": None, "reason": None, "matched": False,
-            "data_source": "双层筛选模型"+"＋"+"净胜球错配模型"}
+            "data_source": "双层筛选模型＋强队状态模型"}
     if model_handicap is None or institution_line is None:
         return {**base, "reason": "缺少模型盘口或可用盘口，无法判定统一规则。"}
     candidates = list(BY_LEAGUE.get(league_id or "", []))
@@ -127,6 +138,7 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
     base_hits = [r for r in candidates if _hit(r, model_handicap, institution_line)] if BASE_RULES_ENABLED else []
     ext = evaluate_two_layer_ext(league_id, institution_line, ranking)
     ext_side = ext["side"] if ext.get("status") == "candidate" else None
+    strict_side = evaluate_strict_state(ranking)
     panshi = (evaluate_panshi(model_handicap, institution_line, home_ev,
                               elo_difference, real_asian) if PANSHI_ENABLED else None)
     if panshi:
@@ -149,8 +161,8 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                 "elo_difference": elo_difference, "home_ev": home_ev,
                 "n_all": panshi["n_all"], "wr_all": panshi["wr_all"],
                 "roi_all": panshi["roi_all"], "reason": panshi["reason"]}
-    if not base_hits and not ext_side:
-        return {**base, "reason": "本场未触发两步法、两步法扩展或磐石。"}
+    if not base_hits and not ext_side and not strict_side:
+        return {**base, "reason": "本场未触发两步法、两步法扩展、强队状态或磐石。"}
     base_sides = {r["side"] for r in base_hits}
     if len(base_sides) > 1:
         return {**base, "reason": "基础规则方向冲突，本场不推荐。", "rule_count": len(base_hits)}
@@ -159,6 +171,29 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                 "two_layer_ext": True, "ext_conflict": True,
                 "reason": "基础规则与两步法扩展方向相反，按反向冲突处理，本场不推荐。"}
     if not base_hits:
+        cand = []
+        if ext_side:
+            cand.append(("ext", ext_side))
+        if strict_side:
+            cand.append(("strict", strict_side))
+        if len({s for _, s in cand}) > 1:
+            return {**base, "status": "skip", "matched": True,
+                    "ext_conflict": True, "strict_conflict": True,
+                    "reason": "两步法扩展与强队状态规则方向相反，按反向冲突处理，本场不推荐。"}
+        tag, side = cand[0]
+        if tag == "strict":
+            return {**base, "status": "candidate", "matched": True, "side": side,
+                    "line": institution_line if side == "home" else -institution_line,
+                    "institution_line": institution_line, "level": "S+",
+                    "rule_name": STRICT_STATE_NAME, "rule_id": STRICT_STATE_NAME,
+                    "rule_count": 0, "rule_ids": [], "confirmation_count": 1,
+                    "panshi_hit": False, "two_layer_ext": False, "strict_state": True,
+                    "n_all": STRICT_STATE_TOTAL["n"], "wr_all": STRICT_STATE_TOTAL["wr"],
+                    "roi_all": STRICT_STATE_TOTAL["roi"],
+                    "reason": (f"主队赛前排名第{ranking.get('home_rank')}位且近3场全胜"
+                               f"（近3胜率{ranking.get('home_w3'):.0%}），"
+                               f"客队近3场全负（近3胜率{ranking.get('away_w3'):.0%}），"
+                               f"强队状态极端占优，按模型买客队。")}
         return {**base, "status": "candidate", "matched": True, "side": ext_side,
                 "line": institution_line if ext_side == "home" else -institution_line,
                 "institution_line": institution_line, "level": ext["level"],
@@ -202,11 +237,11 @@ def handicap_tier(line: float | None) -> int | None:
 
 def evaluate_two_layer(league_id: str | None, institution_line: float | None,
                        ranking: dict | None) -> dict:
-    """两步法：①联赛机构档稳定区间 ②赛前排名优势 −10~+5；双方已赛≥3轮为排名有效性前置。"""
+    """两步法：①联赛机构档稳定区间 ②赛前排名优势上限+5；双方已赛≥3轮为排名有效性前置。"""
     base = {"two_layer_version": TWO_LAYER_VERSION, "status": "skip", "side": None,
             "tier": None, "rank_advantage": None, "rank_diff": None,
             "level": None, "reason": None, "matched": False,
-            "scope": "10个联赛固定档位区间＋赛前排名过滤"}
+            "scope": "8个联赛固定档位区间＋赛前排名上限过滤"}
     if not league_id or institution_line is None:
         return {**base, "reason": "缺少联赛标识或机构盘口，两步法不判定。"}
     tier = handicap_tier(institution_line)
@@ -230,14 +265,14 @@ def evaluate_two_layer(league_id: str | None, institution_line: float | None,
     base.update({"side": side, "rank_diff": rank_diff, "rank_advantage": advantage,
                  "home_rank": home_rank, "away_rank": away_rank})
     if not (TWO_LAYER_RANK_LOW <= advantage <= TWO_LAYER_RANK_HIGH):
-        return {**base, "reason": f"本方排名优势{advantage:+d}超出{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}区间，第二步不过。"}
+        return {**base, "reason": f"本方排名优势{advantage:+d}超出上限{TWO_LAYER_RANK_HIGH}，第二步不过。"}
     return {**base, "status": "candidate", "matched": True, "level": "S+",
-            "reason": f"机构盘第{tier}档落在{league_id}稳定区间，赛前排名优势{advantage:+d}位于{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}内，两步法通过。"}
+            "reason": f"机构盘第{tier}档落在{league_id}稳定区间，赛前排名优势{advantage:+d}不超过上限{TWO_LAYER_RANK_HIGH}，两步法通过。"}
 
 
 def evaluate_two_layer_ext(league_id: str | None, institution_line: float | None,
                            ranking: dict | None = None) -> dict:
-    """两步法扩展：17个联赛各自的机构档稳定格＋赛前排名优势 −10~+5；不设赔率第三层。"""
+    """两步法扩展：3个联赛各自的机构档稳定格＋赛前排名优势上限+5；不设下限、不设赔率第三层。"""
     base = {"ext_version": TWO_LAYER_EXT_VERSION, "status": "skip", "matched": False,
             "side": None, "level": None, "tier": None, "rank_advantage": None,
             "two_layer_ext": True, "rule_name": "两步法扩展", "reason": None}
@@ -262,13 +297,13 @@ def evaluate_two_layer_ext(league_id: str | None, institution_line: float | None
     base.update({"rank_diff": rank_diff, "rank_advantage": advantage,
                  "home_rank": home_rank, "away_rank": away_rank})
     if not (TWO_LAYER_RANK_LOW <= advantage <= TWO_LAYER_RANK_HIGH):
-        return {**base, "reason": f"本方排名优势{advantage:+d}超出{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}区间，扩展第二步不过。"}
+        return {**base, "reason": f"本方排名优势{advantage:+d}超出上限{TWO_LAYER_RANK_HIGH}，扩展第二步不过。"}
     return {**base, "status": "candidate", "matched": True, "level": zone["level"],
             "rule_name": f"两步法扩展·{zone['name']}",
             "n_all": zone["n"], "wr_all": zone["wr"], "roi_all": zone["roi"],
             "positive_seasons": zone["positive_seasons"], "worst_season": zone["worst_season"],
             "reason": (f"{zone['name']}：机构盘第{tier}档命中该联赛稳定格，"
-                       f"赛前本方排名优势{advantage:+d}位于{TWO_LAYER_RANK_LOW}~{TWO_LAYER_RANK_HIGH}内，"
+                       f"赛前本方排名优势{advantage:+d}不超过上限{TWO_LAYER_RANK_HIGH}，"
                        f"11季{zone['n']}注、胜率{zone['wr'] * 100:.1f}%、ROI{zone['roi'] * 100:+.1f}%。")}
 
 
@@ -282,6 +317,8 @@ NG_MIN_PLAYED = 10
 NG_LEAGUES = frozenset({"E0", "E1", "D1", "D2", "F1", "F2", "I1", "I2",
                         "SP1", "SP2", "N1", "P1", "B1", "T1", "G1", "SC0"})
 # 等级：两步法为 S 级（level "S+"），净胜球规则为 A 级（level "A"）。
+# 净胜球规则：2026-12-05 关闭（独占价值 +0.50%、t=0.36，判为噪声）
+NG_ENABLED = False
 # 净胜球差分档：0=<−0.5  1=−0.5~0  2=0~0.5  3=0.5~1  4=>1
 NG_BUCKET_LABELS = ("<−0.5", "−0.5~0", "0~0.5", "0.5~1", ">1")
 # (机构档位, 净胜球档) -> 规则。n/roi/旧/新 为已赛≥NG_MIN_PLAYED(10)轮口径，与线上执行门槛一致。
@@ -318,6 +355,8 @@ def evaluate_net_goal(league_id: str | None, institution_line: float | None,
             "side": None, "level": "A", "tier": None,
             "gd_pg_home": None, "gd_pg_away": None, "gd_diff": None,
             "bucket": None, "rule_name": "净胜球规则", "net_goal": True, "reason": None}
+    if not NG_ENABLED:
+        return {**base, "reason": "净胜球规则已下线（独占价值不足，判为噪声）。"}
     if not league_id or league_id not in NG_LEAGUES:
         return {**base, "reason": "该联赛不在净胜球规则覆盖的16个联赛内，不判定。"}
     if institution_line is None:

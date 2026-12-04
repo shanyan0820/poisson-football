@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from league_pattern import (
-    evaluate_net_goal,
+    evaluate_strict_state,
     evaluate_two_layer,
     evaluate_two_layer_ext,
 )
@@ -163,6 +163,14 @@ def settle(margin: float) -> tuple[str, float]:
     return "full_loss", -1.0
 
 
+def _w3(t: dict) -> float | None:
+    """近3场胜率（平局计0，分母为实际场数）。"""
+    r = (t.get("recent") or [])[-3:]
+    if not r:
+        return None
+    return sum(1 for x in r if x) / len(r)
+
+
 def build_standings(rows: list[dict]) -> list[dict]:
     """逐场前生成赛前积分榜快照（只含截至上一场的赛果）。"""
     table: dict[str, dict] = {}
@@ -171,7 +179,7 @@ def build_standings(rows: list[dict]) -> list[dict]:
         snap = {}
         for side in ("home", "away"):
             team = m[side]
-            t = table.setdefault(team, {"pts": 0, "gf": 0, "ga": 0, "pl": 0})
+            t = table.setdefault(team, {"pts": 0, "gf": 0, "ga": 0, "pl": 0, "recent": []})
             snap[side] = dict(t)
         ordered = sorted(table.items(),
                          key=lambda kv: (-kv[1]["pts"], -(kv[1]["gf"] - kv[1]["ga"]), -kv[1]["gf"], kv[0]))
@@ -183,12 +191,14 @@ def build_standings(rows: list[dict]) -> list[dict]:
             "home_gd_pg": (snap["home"]["gf"] - snap["home"]["ga"]) / snap["home"]["pl"] if snap["home"]["pl"] else 0.0,
             "away_gd_pg": (snap["away"]["gf"] - snap["away"]["ga"]) / snap["away"]["pl"] if snap["away"]["pl"] else 0.0,
             "n_tab": n_tab,
+            "home_w3": _w3(snap["home"]), "away_w3": _w3(snap["away"]),
         })
         for side, gf, ga in (("home", m["home_goals"], m["away_goals"]),
                              ("away", m["away_goals"], m["home_goals"])):
             t = table[m[side]]
             t["pl"] += 1
             t["gf"] += gf
+            t.setdefault("recent", []).append(gf > ga)
             t["ga"] += ga
             t["pts"] += 3 if gf > ga else (1 if gf == ga else 0)
     return snapshots
@@ -271,17 +281,17 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
                     "level": "S+", "source": "two_layer",
                     "line_source": m.get("line_source", "ah"),
                 })
-            ng = evaluate_net_goal(lid, m["line"], ranking)
-            if ng.get("status") == "candidate":
-                res, profit = settle_side(ng["side"], m["line"], m["home_goals"], m["away_goals"],
+            ng_side = evaluate_strict_state(ranking)
+            if ng_side:
+                res, profit = settle_side(ng_side, m["line"], m["home_goals"], m["away_goals"],
                                           m.get("home_odds"), m.get("away_odds"))
                 picks["A"].append({
                     "date": m["date"], "league_id": lid, "league_name": names.get(lid, lid),
                     "home": src_map.get((lid, m["home"]), m["home"]),
                     "away": src_map.get((lid, m["away"]), m["away"]),
                     "score": f"{m['home_goals']}-{m['away_goals']}",
-                    "line": m["line"], "side": ng["side"], "result": res, "profit": round(profit, 4),
-                    "level": "A", "source": "net_goal", "rule_name": ng.get("rule_name"),
+                    "line": m["line"], "side": ng_side, "result": res, "profit": round(profit, 4),
+                    "level": "A", "source": "strict", "rule_name": "强队状态模型",
                     "line_source": m.get("line_source", "ah"),
                 })
         if verbose:
