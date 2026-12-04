@@ -143,7 +143,7 @@ jobs:
           assert fusion['public_schema'] == 'unified-rules-current-v2'
           assert fusion['version'] == PATTERN_VERSION
           assert set(fusion['grades']) == {'S+', 'A'}
-          assert fusion['two_layer']['n'] == 3884 and fusion['two_layer']['seasons'] == 11
+          assert fusion['two_layer']['n'] == 1344 and fusion['two_layer']['seasons'] == 7
           assert 'overall' not in fusion and 'seasons' not in fusion
           for collection in ('fixtures', 'history'):
               for fixture in public[collection]:
@@ -168,7 +168,7 @@ jobs:
               assert all(r['date'] >= '2026-07-01' and r['date'] <= season['cutoff'] for r in rows)
               assert all(r['level'] == level for r in rows)
           assert all(r['source'] == 'two_layer' for r in season['detail']['S+'])
-          assert all(r['source'] == 'net_goal' for r in season['detail']['A'])
+          assert all(r['source'] == 'strict' for r in season['detail']['A'])
           assert 'data/season_backtest_2627.json' in Path('predictions.html').read_text(encoding='utf-8')
           print(f"Current season backtest: S+ {season['two_layer']['n']} bets ROI {season['two_layer']['roi']:.4f}; A {season['net_goal']['n']} bets ROI {season['net_goal']['roi']:.4f}; through {season['cutoff']}.")
           print('Public prediction and backtest datasets are presentation-safe.')
