@@ -35,11 +35,11 @@ class SeasonBacktestTest(unittest.TestCase):
     def test_two_rules_stay_separate(self):
         rows = self.d["detail"]["S+"] + self.d["detail"]["A"]
         self.assertTrue(any(r["source"] == "two_layer" for r in rows))
-        self.assertTrue(any(r["source"] == "net_goal" for r in rows))
+        self.assertTrue(any(r["source"] == "strict" for r in rows))
         for r in self.d["detail"]["S+"]:
             self.assertEqual(r["source"], "two_layer")
         for r in self.d["detail"]["A"]:
-            self.assertEqual(r["source"], "net_goal")
+            self.assertEqual(r["source"], "strict")
 
 
 if __name__ == "__main__":
