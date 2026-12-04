@@ -416,7 +416,6 @@ def update_fusion_current_files(now=None):
         "positive_seasons": STRICT_STATE_TOTAL["positive_seasons"],
         "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in STRICT_STATE_SEASONS],
         "rules": [],
-        "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in NG_SEASONS],
     }
     frozen_matches = dedupe_fixture_records(list(archive.get("matches", {}).values()))
     records = [public_record(record, predictions.get("featured_model_id", "stable"), now)
