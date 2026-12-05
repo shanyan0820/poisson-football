@@ -149,7 +149,7 @@ jobs:
               for fixture in public[collection]:
                   pattern = fixture.get('pattern_selection', {})
                   assert pattern.get('rule_version') == PATTERN_VERSION
-                  assert pattern.get('level') in (None, 'S+', 'A', 'B')
+                  assert pattern.get('level') in (None, 'S+', 'A', 'B', 'L')
           assert set(public['market_tracking']['grades']) == {'S', 'A', 'B'}
           for forbidden in ('rule_id', 'threshold', 'rule_evaluations', 'rule_definitions', 'exact-15-lines', 'handicap_analysis', 'elo_difference', 'home_ev'):
               assert forbidden not in public_text, forbidden
@@ -160,17 +160,16 @@ jobs:
           assert 'handicap-source' not in Path('predictions.html').read_text(encoding='utf-8')
           season = json.loads(Path('data/season_backtest_2627.json').read_text(encoding='utf-8'))
           assert season['season'] == '2026-27' and season['matches'] > 3000 and season['no_line'] == 0
-          assert set(season['detail']) == {'S+', 'A'}
-          for level, block in (('S+', season['two_layer']), ('A', season['net_goal'])):
-              rows = season['detail'][level]
-              assert len(rows) == block['n'], level
-              assert abs(sum(r['profit'] for r in rows) - block['unit_profit']) < 0.02, level
-              assert all(r['date'] >= '2026-07-01' and r['date'] <= season['cutoff'] for r in rows)
-              assert all(r['level'] == level for r in rows)
-          assert all(r['source'] == 'two_layer' for r in season['detail']['S+'])
-          assert all(r['source'] == 'strict' for r in season['detail']['A'])
+          assert isinstance(season['detail'], list) and 'pool' in season
+          rows = season['detail']
+          assert len(rows) == season['pool']['n']
+          assert abs(sum(r['profit'] for r in rows) - season['pool']['unit_profit']) < 0.02
+          assert all(r['date'] >= '2026-07-01' and r['date'] <= season['cutoff'] for r in rows)
+          dedupe = [(r['date'], r['league_id'], r['home'], r['away']) for r in rows]
+          assert len(dedupe) == len(set(dedupe))
+          assert all(isinstance(r.get('sources'), list) and r['sources'] for r in rows)
           assert 'data/season_backtest_2627.json' in Path('predictions.html').read_text(encoding='utf-8')
-          print(f"Current season backtest: S+ {season['two_layer']['n']} bets ROI {season['two_layer']['roi']:.4f}; A {season['net_goal']['n']} bets ROI {season['net_goal']['roi']:.4f}; through {season['cutoff']}.")
+          print(f"Current season pool: {season['pool']['n']} bets ROI {season['pool']['roi']:.4f}; through {season['cutoff']}.")
           print('Public prediction and backtest datasets are presentation-safe.')
           PY
       - name: Persist immutable prediction archive
