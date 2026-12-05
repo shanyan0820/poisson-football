@@ -1490,11 +1490,11 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                 pattern["league_specific"] = True
                 pattern["league_specific_rule"] = league_specific.get("rule")
                 pattern["confirmation_count"] = (pattern.get("confirmation_count") or 0) + 1
-                pattern["reason"] = (pattern.get("reason") or "") + "｜联赛专属规律同向确认。"
+                pattern["reason"] = (pattern.get("reason") or "") + "｜同向确认。"
             else:
                 pattern = {**pattern, "status": "skip", "matched": True,
                            "league_specific_conflict": True,
-                           "reason": "联赛专属规律与现有规则方向相反，按反向冲突剔除，本场不做。"}
+                           "reason": "方向冲突，本场不做。"}
         else:
             ls_odds = market_side_odds(selection_market, ls_side)
             if ls_odds is None and handicap:

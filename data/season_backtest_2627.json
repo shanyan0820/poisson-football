@@ -1,9 +1,9 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4054,
+ "matches": 4069,
  "cutoff": "2026-12-03",
- "data_through": "2026-12-03",
+ "data_through": "2026-12-04",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
@@ -32,7 +32,7 @@
    "result": "full_win",
    "profit": 1.13,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -48,7 +48,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -64,7 +64,7 @@
    "result": "full_win",
    "profit": 0.82,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -80,7 +80,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -96,7 +96,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -112,7 +112,7 @@
    "result": "half_win",
    "profit": 0.48,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -128,7 +128,7 @@
    "result": "full_win",
    "profit": 0.98,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -144,7 +144,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -160,7 +160,7 @@
    "result": "full_win",
    "profit": 0.77,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -176,7 +176,7 @@
    "result": "full_win",
    "profit": 0.99,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -192,7 +192,7 @@
    "result": "full_win",
    "profit": 0.97,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -208,7 +208,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -224,7 +224,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -240,7 +240,7 @@
    "result": "full_win",
    "profit": 0.94,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -256,7 +256,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -272,7 +272,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -288,7 +288,7 @@
    "result": "full_win",
    "profit": 1.0,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -304,7 +304,7 @@
    "result": "full_win",
    "profit": 0.88,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -320,7 +320,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -336,7 +336,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -352,8 +352,8 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "双层筛选模型",
-    "意甲受让买客"
+    "主规律",
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -369,7 +369,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -385,7 +385,7 @@
    "result": "full_win",
    "profit": 0.88,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -401,7 +401,7 @@
    "result": "full_win",
    "profit": 1.05,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -417,7 +417,7 @@
    "result": "half_win",
    "profit": 0.38,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -433,7 +433,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -449,7 +449,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -465,7 +465,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -481,7 +481,7 @@
    "result": "full_win",
    "profit": 0.92,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -497,7 +497,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -513,7 +513,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -529,7 +529,7 @@
    "result": "full_win",
    "profit": 0.91,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -545,7 +545,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -561,7 +561,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -577,7 +577,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -593,7 +593,7 @@
    "result": "full_win",
    "profit": 0.86,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -609,7 +609,7 @@
    "result": "full_win",
    "profit": 0.88,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -625,7 +625,7 @@
    "result": "half_win",
    "profit": 0.43,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -641,7 +641,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -657,7 +657,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -673,8 +673,8 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型",
-    "意甲受让买客"
+    "主规律",
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -690,7 +690,7 @@
    "result": "full_win",
    "profit": 0.74,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -706,7 +706,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -722,7 +722,7 @@
    "result": "full_win",
    "profit": 0.73,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -738,7 +738,7 @@
    "result": "half_win",
    "profit": 0.445,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -754,7 +754,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -770,7 +770,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -786,7 +786,7 @@
    "result": "full_win",
    "profit": 0.92,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -802,7 +802,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -818,8 +818,8 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型",
-    "意甲受让买客"
+    "主规律",
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -835,7 +835,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -851,7 +851,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -867,7 +867,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -883,7 +883,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -899,7 +899,7 @@
    "result": "full_win",
    "profit": 0.87,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -915,7 +915,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -931,7 +931,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -947,7 +947,7 @@
    "result": "half_win",
    "profit": 0.415,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -963,7 +963,7 @@
    "result": "full_win",
    "profit": 0.97,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -979,7 +979,7 @@
    "result": "full_win",
    "profit": 0.88,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -995,7 +995,7 @@
    "result": "half_win",
    "profit": 0.48,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1011,7 +1011,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1027,7 +1027,7 @@
    "result": "half_win",
    "profit": 0.435,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1043,7 +1043,7 @@
    "result": "full_win",
    "profit": 0.98,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1059,7 +1059,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1075,7 +1075,7 @@
    "result": "half_win",
    "profit": 0.445,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -1091,7 +1091,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -1107,7 +1107,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1123,7 +1123,7 @@
    "result": "full_win",
    "profit": 1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1139,8 +1139,8 @@
    "result": "full_win",
    "profit": 1.05,
    "sources": [
-    "双层筛选模型",
-    "意甲受让买客"
+    "主规律",
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1156,7 +1156,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1172,7 +1172,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1188,8 +1188,8 @@
    "result": "full_win",
    "profit": 1.04,
    "sources": [
-    "双层筛选模型",
-    "意甲受让买客"
+    "主规律",
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1205,7 +1205,7 @@
    "result": "full_win",
    "profit": 1.01,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -1221,7 +1221,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1237,7 +1237,7 @@
    "result": "full_win",
    "profit": 0.87,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -1253,7 +1253,7 @@
    "result": "full_win",
    "profit": 0.96,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1269,7 +1269,7 @@
    "result": "full_win",
    "profit": 0.96,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1285,7 +1285,7 @@
    "result": "full_win",
    "profit": 0.82,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1301,7 +1301,7 @@
    "result": "full_win",
    "profit": 0.98,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1317,7 +1317,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1333,7 +1333,7 @@
    "result": "full_win",
    "profit": 0.85,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1349,7 +1349,7 @@
    "result": "full_win",
    "profit": 0.86,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1365,7 +1365,7 @@
    "result": "full_win",
    "profit": 1.02,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1381,7 +1381,7 @@
    "result": "full_win",
    "profit": 0.91,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1397,7 +1397,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1413,7 +1413,7 @@
    "result": "full_win",
    "profit": 0.92,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1429,7 +1429,7 @@
    "result": "full_win",
    "profit": 0.85,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1445,7 +1445,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1461,7 +1461,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1477,7 +1477,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1493,7 +1493,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1509,7 +1509,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1525,7 +1525,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1541,7 +1541,7 @@
    "result": "full_win",
    "profit": 0.85,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1557,7 +1557,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -1573,7 +1573,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -1589,7 +1589,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1605,7 +1605,7 @@
    "result": "half_win",
    "profit": 0.395,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -1621,8 +1621,8 @@
    "result": "full_win",
    "profit": 0.96,
    "sources": [
-    "双层筛选模型",
-    "意甲受让买客"
+    "主规律",
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1638,7 +1638,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -1654,7 +1654,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -1670,7 +1670,7 @@
    "result": "half_win",
    "profit": 0.425,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1686,8 +1686,8 @@
    "result": "full_win",
    "profit": 0.98,
    "sources": [
-    "双层筛选模型",
-    "意甲受让买客"
+    "主规律",
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1703,7 +1703,7 @@
    "result": "full_win",
    "profit": 0.86,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1719,7 +1719,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -1735,7 +1735,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -1751,7 +1751,7 @@
    "result": "full_win",
    "profit": 1.07,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -1767,7 +1767,7 @@
    "result": "full_win",
    "profit": 0.82,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1783,7 +1783,7 @@
    "result": "full_win",
    "profit": 0.96,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -1799,7 +1799,7 @@
    "result": "full_win",
    "profit": 0.79,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1815,7 +1815,7 @@
    "result": "full_win",
    "profit": 0.93,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1831,7 +1831,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1847,7 +1847,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1863,7 +1863,7 @@
    "result": "full_win",
    "profit": 0.77,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1879,7 +1879,7 @@
    "result": "full_win",
    "profit": 1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1895,7 +1895,7 @@
    "result": "full_win",
    "profit": 1.04,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -1911,7 +1911,7 @@
    "result": "full_win",
    "profit": 0.8,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1927,7 +1927,7 @@
    "result": "full_win",
    "profit": 0.92,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1943,7 +1943,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1959,7 +1959,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -1975,7 +1975,7 @@
    "result": "full_win",
    "profit": 0.79,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1991,7 +1991,7 @@
    "result": "half_win",
    "profit": 0.505,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -2007,7 +2007,7 @@
    "result": "full_win",
    "profit": 0.81,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -2023,7 +2023,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -2039,7 +2039,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -2055,7 +2055,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -2071,7 +2071,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -2087,7 +2087,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2103,7 +2103,7 @@
    "result": "full_win",
    "profit": 0.7,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -2119,7 +2119,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2135,7 +2135,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -2151,7 +2151,7 @@
    "result": "half_win",
    "profit": 0.385,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -2167,7 +2167,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -2183,7 +2183,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2199,7 +2199,7 @@
    "result": "full_win",
    "profit": 0.79,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -2215,7 +2215,7 @@
    "result": "full_win",
    "profit": 0.88,
    "sources": [
-    "双层筛选模型"
+    "主规律"
    ],
    "line_source": "ah"
   },
@@ -2231,7 +2231,7 @@
    "result": "full_win",
    "profit": 0.82,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2247,7 +2247,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "odds"
   },
@@ -2263,7 +2263,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "两步法扩展"
+    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -2279,7 +2279,7 @@
    "result": "full_win",
    "profit": 0.88,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -2295,7 +2295,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2311,8 +2311,8 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "双层筛选模型",
-    "意甲受让买客"
+    "主规律",
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2328,7 +2328,7 @@
    "result": "half_loss",
    "profit": -0.5,
    "sources": [
-    "强队状态模型"
+    "辅规律"
    ],
    "line_source": "ah"
   },
@@ -2344,7 +2344,7 @@
    "result": "half_win",
    "profit": 0.425,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2360,7 +2360,7 @@
    "result": "full_win",
    "profit": 0.81,
    "sources": [
-    "意甲受让买客"
+    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2376,7 +2376,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -2392,7 +2392,7 @@
    "result": "push",
    "profit": 0.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -2408,7 +2408,7 @@
    "result": "full_win",
    "profit": 0.92,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -2424,7 +2424,7 @@
    "result": "full_loss",
    "profit": -1.0,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   },
@@ -2440,7 +2440,7 @@
    "result": "full_win",
    "profit": 0.86,
    "sources": [
-    "英超状态差买客"
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   }

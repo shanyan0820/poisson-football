@@ -44,8 +44,8 @@ class SeasonBacktestTest(unittest.TestCase):
     def test_pool_merges_all_rules(self):
         rows = self.d["detail"]
         flat = [s for r in rows for s in r["sources"]]
-        self.assertTrue(any("双层筛选" in s for s in flat))
-        self.assertTrue(any("强队状态" in s for s in flat))
+        self.assertTrue(any("主规律" in s for s in flat))
+        self.assertTrue(any("辅规律" in s for s in flat))
 
 
 if __name__ == "__main__":
