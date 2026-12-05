@@ -140,7 +140,7 @@ def evaluate_league_specific(league_id: str | None, institution_line: float | No
         return None
     if league_id == "I1":
         if institution_line is not None and institution_line >= 0.25:
-            return {"side": "away", "rule": "italy_home_underdog_away",
+            return {"side": "away", "rule": "italy_home_underdog_away", "rule_name": "意甲受让买客",
                     "level": "L", "line": institution_line,
                     "reason": f"意甲主队受让{institution_line:+.2f}，历史该形态买客865注ROI+6.56%，买客队。"}
         return None
@@ -153,7 +153,7 @@ def evaluate_league_specific(league_id: str | None, institution_line: float | No
             return None
         diff = h5 - a5
         if 3 <= diff <= 7:
-            return {"side": "away", "rule": "epl_form_gap_away",
+            return {"side": "away", "rule": "epl_form_gap_away", "rule_name": "英超状态差买客",
                     "level": "L", "line": institution_line, "form_gap": diff,
                     "reason": f"英超主队近5场积分领先{diff}分（3~7区间），历史该形态买客560注ROI+11.3%，买客队。"}
         return None

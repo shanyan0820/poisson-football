@@ -1503,7 +1503,7 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                 pattern = {"rule_version": PATTERN_VERSION, "status": "candidate", "matched": True,
                            "side": ls_side, "level": "L", "odds": ls_odds,
                            "selection_source": "league_specific",
-                           "rule_name": league_specific.get("rule"),
+                           "rule_name": league_specific.get("rule_name"),
                            "league_specific": True,
                            "line": institution_line if ls_side == "home" else -institution_line,
                            "institution_line": institution_line,

@@ -277,7 +277,7 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
                 sides.setdefault(ng_side, []).append("强队状态模型")
             ls = evaluate_league_specific(lid, m["line"], ranking)
             if ls:
-                sides.setdefault(ls["side"], []).append(ls.get("rule") or "联赛专属")
+                sides.setdefault(ls["side"], []).append(ls.get("rule_name") or "联赛专属规律")
             if len(sides) == 1:
                 pick_side = next(iter(sides))
                 res, profit = settle_side(pick_side, m["line"], m["home_goals"], m["away_goals"],
