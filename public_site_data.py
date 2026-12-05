@@ -45,6 +45,7 @@ PATTERN_FIELDS = (
     "rule_count", "confirmation_count", "two_layer", "two_layer_rank_advantage",
     "panshi_hit", "two_layer_ext", "ext_level", "ext_rank_advantage",
     "selection_source", "net_goal", "dual_confirm", "net_goal_conflict",
+    "league_specific", "league_specific_rule", "league_specific_conflict",
 )
 GATE_FIELDS = (
     "status", "level", "recommend_enabled", "pattern_enabled", "t1_enabled",
@@ -374,7 +375,7 @@ def update_fusion_report(report, public_records, now):
         "version": "fusion-current-live-v1", "generated_at": now.astimezone(UTC).isoformat(timespec="seconds"),
         "source": "赛前冻结预测归档＋每日真实赛果", "season": "2026-27", "baseline_through": baseline_through,
         "season_matches": len(matches), "live_matches": len(live),
-        "note": "仅统计双层筛选模型与强队状态模型两套规则。",
+        "note": "全部规则命中合并成一个池统计：同场同向只算一注，反向剔除。",
     }
     return report
 
@@ -397,6 +398,7 @@ def update_fusion_current_files(now=None):
     report["version"] = PATTERN_VERSION
     from league_pattern import (NG_ZONES, NG_TOTAL, NG_MIN_PLAYED, NG_VERSION,
                                 TL_TOTAL, TL_SEASONS, NG_SEASONS,
+                                POOL_TOTAL, POOL_SEASONS,
                                 TWO_LAYER_NAME, STRICT_STATE_TOTAL, STRICT_STATE_SEASONS)
 
     report.pop("panshi", None)
@@ -416,6 +418,12 @@ def update_fusion_current_files(now=None):
         "positive_seasons": STRICT_STATE_TOTAL["positive_seasons"],
         "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in STRICT_STATE_SEASONS],
         "rules": [],
+    }
+    report["pool"] = {
+        "name": "全部规则合并池", "seasons": POOL_TOTAL["seasons"], "total_n": POOL_TOTAL["n"],
+        "roi": POOL_TOTAL["roi"], "effective_win_rate": POOL_TOTAL["wr"],
+        "positive_seasons": POOL_TOTAL["positive_seasons"],
+        "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in POOL_SEASONS],
     }
     frozen_matches = dedupe_fixture_records(list(archive.get("matches", {}).values()))
     records = [public_record(record, predictions.get("featured_model_id", "stable"), now)

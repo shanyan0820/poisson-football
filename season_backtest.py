@@ -19,6 +19,7 @@ from league_pattern import (
     evaluate_strict_state,
     evaluate_two_layer,
     evaluate_two_layer_ext,
+    evaluate_league_specific,
 )
 
 from odds_to_asian import convert
@@ -192,6 +193,8 @@ def build_standings(rows: list[dict]) -> list[dict]:
             "away_gd_pg": (snap["away"]["gf"] - snap["away"]["ga"]) / snap["away"]["pl"] if snap["away"]["pl"] else 0.0,
             "n_tab": n_tab,
             "home_w3": _w3(snap["home"]), "away_w3": _w3(snap["away"]),
+            "home_pts5": (sum(snap["home"]["pts_seq"][-5:]) if len(snap["home"].get("pts_seq", [])) >= 5 else None),
+            "away_pts5": (sum(snap["away"]["pts_seq"][-5:]) if len(snap["away"].get("pts_seq", [])) >= 5 else None),
         })
         for side, gf, ga in (("home", m["home_goals"], m["away_goals"]),
                              ("away", m["away_goals"], m["home_goals"])):
@@ -199,6 +202,7 @@ def build_standings(rows: list[dict]) -> list[dict]:
             t["pl"] += 1
             t["gf"] += gf
             t.setdefault("recent", []).append(gf > ga)
+            t.setdefault("pts_seq", []).append(3 if gf > ga else (1 if gf == ga else 0))
             t["ga"] += ga
             t["pts"] += 3 if gf > ga else (1 if gf == ga else 0)
     return snapshots
@@ -238,7 +242,8 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
     except Exception:
         pass
 
-    picks = {"S+": [], "A": []}
+    picks = []
+    conflicts = 0
     no_line = 0
     total_matches = 0
     all_last = ""
@@ -260,44 +265,36 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
                 no_line += 1
                 continue
             ranking = snap
+            sides: dict[str, list[str]] = {}
             tl = evaluate_two_layer(lid, m["line"], ranking)
+            if tl.get("status") == "candidate":
+                sides.setdefault(tl["side"], []).append("双层筛选模型")
             ext = evaluate_two_layer_ext(lid, m["line"], ranking)
-            tl_hit = tl.get("status") == "candidate"
-            ext_hit = ext.get("status") == "candidate"
-            pick_side = None
-            if tl_hit and ext_hit:
-                pick_side = tl["side"] if tl["side"] == ext["side"] else None
-            elif tl_hit:
-                pick_side = tl["side"]
-            elif ext_hit:
-                pick_side = ext["side"]
-            if pick_side:
+            if ext.get("status") == "candidate":
+                sides.setdefault(ext["side"], []).append("两步法扩展")
+            ng_side = evaluate_strict_state(ranking)
+            if ng_side:
+                sides.setdefault(ng_side, []).append("强队状态模型")
+            ls = evaluate_league_specific(lid, m["line"], ranking)
+            if ls:
+                sides.setdefault(ls["side"], []).append(ls.get("rule") or "联赛专属")
+            if len(sides) == 1:
+                pick_side = next(iter(sides))
                 res, profit = settle_side(pick_side, m["line"], m["home_goals"], m["away_goals"],
                                           m.get("home_odds"), m.get("away_odds"))
-                picks["S+"].append({
+                picks.append({
                     "date": m["date"], "league_id": lid, "league_name": names.get(lid, lid),
                     "home": src_map.get((lid, m["home"]), m["home"]),
                     "away": src_map.get((lid, m["away"]), m["away"]),
                     "score": f"{m['home_goals']}-{m['away_goals']}",
                     "line": m["line"], "side": pick_side, "result": res, "profit": round(profit, 4),
-                    "level": "S+", "source": "two_layer",
+                    "sources": sides[pick_side],
                     "line_source": m.get("line_source", "ah"),
                 })
-            ng_side = evaluate_strict_state(ranking)
-            if ng_side:
-                res, profit = settle_side(ng_side, m["line"], m["home_goals"], m["away_goals"],
-                                          m.get("home_odds"), m.get("away_odds"))
-                picks["A"].append({
-                    "date": m["date"], "league_id": lid, "league_name": names.get(lid, lid),
-                    "home": src_map.get((lid, m["home"]), m["home"]),
-                    "away": src_map.get((lid, m["away"]), m["away"]),
-                    "score": f"{m['home_goals']}-{m['away_goals']}",
-                    "line": m["line"], "side": ng_side, "result": res, "profit": round(profit, 4),
-                    "level": "A", "source": "strict", "rule_name": "强队状态模型",
-                    "line_source": m.get("line_source", "ah"),
-                })
+            elif len(sides) > 1:
+                conflicts += 1
         if verbose:
-            print(f"  {lid}: {len(rows)} 场累计 S+ {len(picks['S+'])} / A {len(picks['A'])}")
+            print(f"  {lid}: {len(rows)} 场累计 {len(picks)} 注（冲突剔除 {conflicts}）")
 
     def summary(items):
         if not items:
@@ -312,14 +309,13 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
                 "roi": round(profit / n, 4), "win_eq": round(win_eq / n, 4),
                 "counts": counts}
 
-    picks["S+"].sort(key=lambda x: (x["date"], x["league_id"]))
-    picks["A"].sort(key=lambda x: (x["date"], x["league_id"]))
-    last = max([i["date"] for i in picks["S+"] + picks["A"]], default="")
+    picks.sort(key=lambda x: (x["date"], x["league_id"]))
+    last = max([i["date"] for i in picks], default="")
     return {"season": "2026-27", "fallback_odds": ODDS, "matches": total_matches, "cutoff": last,
             "data_through": all_last,
-            "no_line": no_line, "two_layer": summary(picks["S+"]),
-            "net_goal": summary(picks["A"]),
-            "detail": {"S+": picks["S+"], "A": picks["A"]}}
+            "no_line": no_line, "conflicts": conflicts,
+            "pool": summary(picks),
+            "detail": picks}
 
 
 if __name__ == "__main__":
@@ -336,7 +332,6 @@ if __name__ == "__main__":
     if args.write:
         (DATA / "season_backtest_2627.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({k: v for k, v in out.items() if k != "detail"}, ensure_ascii=False, indent=1))
-    for lv in ("S+", "A"):
-        print(f"--- {lv} 前5场 ---")
-        for it in out["detail"][lv][:5]:
-            print(" ", it)
+    print("--- 前5场 ---")
+    for it in out["detail"][:5]:
+        print(" ", it)

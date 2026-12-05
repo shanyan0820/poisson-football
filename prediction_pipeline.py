@@ -19,6 +19,7 @@ from generate_data import TEAM_ZH, fetch_csv, standings
 from panshi import build_elo_maps, freeze_elo
 from league_pattern import (PATTERN_VERSION, ODDS_FILTER_CAP, evaluate_pattern,
                               evaluate_two_layer, evaluate_two_layer_ext, evaluate_net_goal,
+                              evaluate_league_specific,
                               league_gate, TWO_LAYER_NAME, NG_NAME, TL_TOTAL)
 from odds_to_asian import convert as convert_asian_odds
 from model import Match, analyze, _poisson_matrix
@@ -403,6 +404,19 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
                      if home_season_ppg is not None and away_season_ppg is not None else None)
     recent_market = (-(home_recent_ppg - away_recent_ppg) * 2 / 3
                      if home_recent_ppg is not None and away_recent_ppg is not None else None)
+    def recent_pts(team: str, count: int) -> int | None:
+        """近N场总积分（联赛专属规律用，N=5）；不足N场返回None，不补造。"""
+        rows = [m for m in prior if team in (m["home"], m["away"])][-count:]
+        if len(rows) < count:
+            return None
+        points = 0
+        for match in rows:
+            is_home = match["home"] == team
+            scored = match["home_goals"] if is_home else match["away_goals"]
+            conceded = match["away_goals"] if is_home else match["home_goals"]
+            points += 3 if scored > conceded else 1 if scored == conceded else 0
+        return points
+
     eligible = home["played"] >= 7 and away["played"] >= 7
     market_handicap = .8 * season_market + .2 * recent_market if eligible and recent_market is not None else None
     return {**base, "home_rank": home["rank"], "away_rank": away["rank"],
@@ -416,7 +430,9 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
             "home_recent6_ppg": home_recent_ppg, "away_recent6_ppg": away_recent_ppg,
             "seven_match_eligible": eligible, "market_handicap": market_handicap,
             "home_w3": recent_w3(fixture["home_source"]),
-            "away_w3": recent_w3(fixture["away_source"])}
+            "away_w3": recent_w3(fixture["away_source"]),
+            "home_pts5": recent_pts(fixture["home_source"], 5),
+            "away_pts5": recent_pts(fixture["away_source"], 5)}
 
 
 def parse_asian_handicap(row: dict) -> dict | None:
@@ -1463,6 +1479,42 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                            "dual_confirm": False,
                            "reason": net_goal.get("reason")}
                 result["pattern_selection"] = pattern
+    # ===== 规则三：联赛专属规律（英超近5场积分差、意甲主队受让），与现有规则同向确认、反向剔除 =====
+    league_specific = evaluate_league_specific(record.get("league_id"), institution_line,
+                                               record.get("ranking"))
+    result["league_specific_selection"] = league_specific
+    if not real_handicap_required and league_specific:
+        ls_side = league_specific["side"]
+        if pattern.get("status") == "candidate":
+            if pattern.get("side") == ls_side:
+                pattern["league_specific"] = True
+                pattern["league_specific_rule"] = league_specific.get("rule")
+                pattern["confirmation_count"] = (pattern.get("confirmation_count") or 0) + 1
+                pattern["reason"] = (pattern.get("reason") or "") + "｜联赛专属规律同向确认。"
+            else:
+                pattern = {**pattern, "status": "skip", "matched": True,
+                           "league_specific_conflict": True,
+                           "reason": "联赛专属规律与现有规则方向相反，按反向冲突剔除，本场不做。"}
+        else:
+            ls_odds = market_side_odds(selection_market, ls_side)
+            if ls_odds is None and handicap:
+                ls_odds = (handicap.get(f"{ls_side}_metrics") or {}).get("odds")
+            if ls_odds is not None:
+                pattern = {"rule_version": PATTERN_VERSION, "status": "candidate", "matched": True,
+                           "side": ls_side, "level": "L", "odds": ls_odds,
+                           "selection_source": "league_specific",
+                           "rule_name": league_specific.get("rule"),
+                           "league_specific": True,
+                           "line": institution_line if ls_side == "home" else -institution_line,
+                           "institution_line": institution_line,
+                           "handicap_source": handicap_source,
+                           "rule_ids": [], "rule_count": 0, "confirmation_count": 1,
+                           "n_all": 865 if record.get("league_id") == "I1" else 560,
+                           "roi_all": 0.0656 if record.get("league_id") == "I1" else 0.113,
+                           "panshi_hit": False, "two_layer": False, "two_layer_ext": False,
+                           "dual_confirm": False,
+                           "reason": league_specific.get("reason")}
+        result["pattern_selection"] = pattern
     derived_recommendation = choose_recommendation(handicap, record.get("ranking"), rules)
     if real_handicap_required:
         derived_recommendation = {**derived_recommendation, "status": "skip", "candidate_count": 0,

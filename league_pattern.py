@@ -28,6 +28,12 @@ TL_SEASONS = (("2019-20", 143, 0.0576), ("2020-21", 204, 0.0437), ("2021-22", 20
               ("2025-26", 153, 0.1006))
 NG_SEASONS = (("2021-22", 466, 0.0901), ("2022-23", 498, 0.0120), ("2023-24", 444, 0.0481),
               ("2024-25", 466, 0.0619), ("2025-26", 442, 0.0049))
+# 全部规则合并池（双层+扩展+强队状态+联赛专属两条），同场同向只算一注，反向剔除
+POOL_TOTAL = {"n": 3238, "wr": 0.4844, "roi": 0.0767, "positive_seasons": 7, "seasons": 7,
+              "leagues": 16, "conflicts": 0}
+POOL_SEASONS = (("2019-20", 398, 0.0519), ("2020-21", 490, 0.0834), ("2021-22", 485, 0.0923),
+                ("2022-23", 464, 0.0339), ("2023-24", 533, 0.0573), ("2024-25", 469, 0.1119),
+                ("2025-26", 399, 0.1088))
 
 TWO_LAYER_VERSION = "two-layer-v3"
 TWO_LAYER_ZONES = {
@@ -118,6 +124,39 @@ def evaluate_strict_state(ranking: dict | None) -> str | None:
         return None
     if w3h >= 0.999 and w3a <= 0.001 and rank_home <= 3:
         return "away"
+    return None
+
+
+def evaluate_league_specific(league_id: str | None, institution_line: float | None,
+                             ranking: dict | None = None) -> dict | None:
+    """联赛专属规律（非盘口档为基础，按联赛单独设定，不做统一直盘档）。
+
+    E0：主队近5场积分−客队近5场积分 ∈ [3,7] → 买客。7季560注 ROI+11.3% t=2.99 逐季7/7正，
+        状态差0~2/1~4/2~6/3~7/4~8/5~9/6~10 连续单调；换成16联赛同条件合计−1.21%，英超独有。
+    I1：主队受让（institution_line≥0.25）→ 买客。7季865注 ROI+6.56% 逐季6/7正，
+        四档受0.25/0.5/0.75/1+全正；机制为意甲买主长期被高估（买主全盘−8.59% t=−5.11）。
+    """
+    if not league_id:
+        return None
+    if league_id == "I1":
+        if institution_line is not None and institution_line >= 0.25:
+            return {"side": "away", "rule": "italy_home_underdog_away",
+                    "level": "L", "line": institution_line,
+                    "reason": f"意甲主队受让{institution_line:+.2f}，历史该形态买客865注ROI+6.56%，买客队。"}
+        return None
+    if league_id == "E0":
+        if not ranking:
+            return None
+        h5 = ranking.get("home_pts5")
+        a5 = ranking.get("away_pts5")
+        if h5 is None or a5 is None:
+            return None
+        diff = h5 - a5
+        if 3 <= diff <= 7:
+            return {"side": "away", "rule": "epl_form_gap_away",
+                    "level": "L", "line": institution_line, "form_gap": diff,
+                    "reason": f"英超主队近5场积分领先{diff}分（3~7区间），历史该形态买客560注ROI+11.3%，买客队。"}
+        return None
     return None
 
 

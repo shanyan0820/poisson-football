@@ -16,30 +16,36 @@ class SeasonBacktestTest(unittest.TestCase):
         self.assertGreater(d["matches"], 3000)
         self.assertEqual(d["no_line"], 0)
         self.assertRegex(d["cutoff"], r"^2026-\d\d-\d\d$")
-        self.assertEqual(set(d["detail"]), {"S+", "A"})
+        self.assertIsInstance(d["detail"], list)
+        self.assertIn("pool", d)
+        self.assertNotIn("two_layer", d)
+        self.assertNotIn("net_goal", d)
 
     def test_detail_consistent_with_summary(self):
-        for level, block in (("S+", self.d["two_layer"]), ("A", self.d["net_goal"])):
-            rows = self.d["detail"][level]
-            self.assertEqual(len(rows), block["n"], level)
-            self.assertAlmostEqual(sum(r["profit"] for r in rows), block["unit_profit"], places=2)
-            for r in rows:
-                self.assertEqual(r["level"], level)
-                self.assertGreaterEqual(r["date"], "2026-07-01")
-                self.assertLessEqual(r["date"], self.d["cutoff"])
-                self.assertIn(r["side"], ("home", "away"))
-                self.assertIn(r["result"], ("full_win", "half_win", "push", "half_loss", "full_loss"))
-                self.assertLessEqual(r["profit"], 2.5)
-                self.assertGreaterEqual(r["profit"], -1)
+        d = self.d
+        rows = d["detail"]
+        block = d["pool"]
+        self.assertEqual(len(rows), block["n"])
+        self.assertAlmostEqual(sum(r["profit"] for r in rows), block["unit_profit"], delta=0.006)
+        keys = set()
+        for r in rows:
+            self.assertGreaterEqual(r["date"], "2026-07-01")
+            self.assertLessEqual(r["date"], d["cutoff"])
+            self.assertIn(r["side"], ("home", "away"))
+            self.assertIn(r["result"], ("full_win", "half_win", "push", "half_loss", "full_loss"))
+            self.assertLessEqual(r["profit"], 2.5)
+            self.assertGreaterEqual(r["profit"], -1)
+            self.assertIsInstance(r["sources"], list)
+            self.assertTrue(r["sources"])
+            # 同一场比赛只出现一次（池内去重）
+            self.assertNotIn((r["date"], r["league_id"], r["home"], r["away"]), keys)
+            keys.add((r["date"], r["league_id"], r["home"], r["away"]))
 
-    def test_two_rules_stay_separate(self):
-        rows = self.d["detail"]["S+"] + self.d["detail"]["A"]
-        self.assertTrue(any(r["source"] == "two_layer" for r in rows))
-        self.assertTrue(any(r["source"] == "strict" for r in rows))
-        for r in self.d["detail"]["S+"]:
-            self.assertEqual(r["source"], "two_layer")
-        for r in self.d["detail"]["A"]:
-            self.assertEqual(r["source"], "strict")
+    def test_pool_merges_all_rules(self):
+        rows = self.d["detail"]
+        flat = [s for r in rows for s in r["sources"]]
+        self.assertTrue(any("双层筛选" in s for s in flat))
+        self.assertTrue(any("强队状态" in s for s in flat))
 
 
 if __name__ == "__main__":
