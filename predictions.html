@@ -36,7 +36,7 @@
     <div class="field"><label for="league">联赛范围</label><select id="league"><option value="ALL">全部联赛</option></select></div>
     <div class="field"><label for="model">统计档位</label><select id="model"><option value="ALL">全部</option><option value="TL">双层筛选模型</option><option value="NG">强队状态模型</option></select></div>
   </div>
-  <p class="hint" id="current-hint">统计与比赛明细均截至北京时间今日12点。按联赛或档位筛选后，下方数据同步变化。</p>
+  <p class="hint" id="current-hint">统计与比赛明细每日中午更新，含全部已结算推荐。按联赛或档位筛选后，下方数据同步变化。</p>
 </section>
 <div class="loading" id="loading">正在汇总本赛季盘路…</div><div class="error" id="error"></div>
 <div id="content" class="hidden">
@@ -97,14 +97,14 @@ function blockStats(id,rows){const s=summarize(rows);const p=$(id+'-profit');p.t
 function render(){const all=allRows(),lg=$('league').value,rows=filterRows(),m=$('model').value;
  const leagueName=$('league').selectedOptions[0].textContent;
  $('scope-title').textContent=leagueName;$('match-scope').textContent=`${leagueName} · ${modelNames[m]}`;
- $('season-cutoff').textContent=`统计范围：${SEASON.season||''} 开季至今（截至 ${SEASON.cutoff||''}），逐场按真实盘口与真实水位结算；走盘不计盈亏。`;
+ $('season-cutoff').textContent=`统计范围：${SEASON.season||''} 开季至今（数据更新至 ${SEASON.data_through||SEASON.cutoff||''}，推荐明细最后一场 ${SEASON.cutoff||''}），逐场按真实盘口与真实水位结算；走盘不计盈亏。`;
  blockStats('tl',all.filter(r=>r.level==='S+'&&(lg==='ALL'||r.league_id===lg)));
  blockStats('ng',all.filter(r=>r.level==='A'&&(lg==='ALL'||r.league_id===lg)));
  $('match-list').innerHTML=rows.length?rows.map(matchHtml).join(''):'';$('no-matches').classList.toggle('hidden',rows.length>0)}
 async function init(){try{const[live,backtest,season]=await Promise.all([fetch('data/public_predictions.json?'+Date.now()),fetch('data/fusion_report.json?'+Date.now()),fetch('data/season_backtest_2627.json?'+Date.now())]);if(!live.ok||!backtest.ok||!season.ok)throw new Error('统计数据暂时无法读取');DATA=await live.json();BACKTEST=await backtest.json();SEASON=await season.json();
  const names={};allRows().forEach(r=>{names[r.league_id]=r.league_name});
  $('league').innerHTML='<option value="ALL">全部联赛</option>'+Object.entries(names).sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'zh-CN')).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('');
- $('current-title').textContent=`${SEASON.season||'2026-27'} · ${SEASON.cutoff||''}`;
+ $('current-title').textContent=`${SEASON.season||'2026-27'} · 更新至 ${SEASON.data_through||SEASON.cutoff||''}`;
  $('current-hint').textContent=`本赛季开季至今全部已结算推荐，共 ${allRows().length} 注；统计与明细使用同一批比赛、同一套筛选。`;
  $('source-quality-note').textContent='真实赛果＋真实机构收盘盘口，固定水位按各场真实赔率结算；同场同向只结算一次，反向冲突不推荐。各档盘路与明细使用同一数据源。';
  $('updated').textContent=`数据更新：${DATA.generated_at.replace('T',' ').replace('+00:00',' UTC')}`;

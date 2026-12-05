@@ -241,6 +241,7 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
     picks = {"S+": [], "A": []}
     no_line = 0
     total_matches = 0
+    all_last = ""
     for lid in league_ids:
         try:
             text = fetch(lid)
@@ -252,6 +253,7 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
         if not rows:
             continue
         total_matches += len(rows)
+        all_last = max(all_last, max(r["date"] for r in rows))
         snaps = build_standings(rows)
         for m, snap in zip(rows, snaps):
             if m["line"] is None:
@@ -314,6 +316,7 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
     picks["A"].sort(key=lambda x: (x["date"], x["league_id"]))
     last = max([i["date"] for i in picks["S+"] + picks["A"]], default="")
     return {"season": "2026-27", "fallback_odds": ODDS, "matches": total_matches, "cutoff": last,
+            "data_through": all_last,
             "no_line": no_line, "two_layer": summary(picks["S+"]),
             "net_goal": summary(picks["A"]),
             "detail": {"S+": picks["S+"], "A": picks["A"]}}
