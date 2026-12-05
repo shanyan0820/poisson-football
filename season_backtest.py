@@ -268,16 +268,16 @@ def run(league_ids: list[str], verbose: bool = True) -> dict:
             sides: dict[str, list[str]] = {}
             tl = evaluate_two_layer(lid, m["line"], ranking)
             if tl.get("status") == "candidate":
-                sides.setdefault(tl["side"], []).append("双层筛选模型")
+                sides.setdefault(tl["side"], []).append("主规律")
             ext = evaluate_two_layer_ext(lid, m["line"], ranking)
             if ext.get("status") == "candidate":
-                sides.setdefault(ext["side"], []).append("两步法扩展")
+                sides.setdefault(ext["side"], []).append("扩展确认")
             ng_side = evaluate_strict_state(ranking)
             if ng_side:
-                sides.setdefault(ng_side, []).append("强队状态模型")
+                sides.setdefault(ng_side, []).append("辅规律")
             ls = evaluate_league_specific(lid, m["line"], ranking)
             if ls:
-                sides.setdefault(ls["side"], []).append(ls.get("rule_name") or "联赛专属规律")
+                sides.setdefault(ls["side"], []).append(ls.get("rule_name") or "联赛规律")
             if len(sides) == 1:
                 pick_side = next(iter(sides))
                 res, profit = settle_side(pick_side, m["line"], m["home_goals"], m["away_goals"],

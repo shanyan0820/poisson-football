@@ -712,9 +712,9 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("模型盘口", html)
         self.assertIn("机构盘口", html)
         self.assertIn("Market Signal Model", html)
-        self.assertIn('<option value="RECOMMENDED">全部推荐</option>', html)
-        self.assertIn('<option value="TL">双层筛选模型</option>', html)
-        self.assertIn('<option value="NG">强队状态模型</option>', html)
+        self.assertIn('<option value="RECOMMENDED">推荐比赛</option>', html)
+        self.assertNotIn('<option value="TL">', html)
+        self.assertNotIn('<option value="NG">', html)
         self.assertIn("status==='RECOMMENDED'", html)
         self.assertNotIn('value="SIGNAL"', html)
         self.assertIn("grid-template-columns:repeat(3,minmax(0,1fr))", html)
@@ -749,8 +749,8 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("让球赢盘", html)
         self.assertIn("分析依据", html)
         self.assertIn("${esc(p.reason)}", html)
-        self.assertIn("双层筛选模型", html)
-        self.assertIn("强队状态模型", html)
+        self.assertIn("'主规律'", html)
+        self.assertIn("'辅规律'", html)
         self.assertNotIn("两步法", html)
         self.assertNotIn("磐石", html)
         self.assertIn("${referenceScoresHtml(r)}", html)
@@ -879,7 +879,7 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertIn("F05_AWAY", hit["rule_ids"])
         self.assertNotEqual(hit["level"], "S")
         self.assertEqual(hit["confirmation_count"], 1)
-        self.assertIn("基础规则支持", hit["reason"])
+        self.assertIn("模型评分达标", hit["reason"])
 
     def test_multiple_base_hits_remain_one_base_rule_bet(self):
         import league_pattern
@@ -893,7 +893,7 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertEqual(hit["level"], "A")
         self.assertEqual(hit["confirmation_count"], 1)
         self.assertEqual(hit["rule_count"], 2)
-        self.assertIn("基础规则支持", hit["reason"])
+        self.assertIn("模型评分达标", hit["reason"])
 
     def test_pure_institution_rules_are_excluded(self):
         import json

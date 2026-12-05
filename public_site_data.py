@@ -80,6 +80,9 @@ def sanitize_fixture(fixture):
         public["league_gate"] = pick(fixture["league_gate"], GATE_FIELDS)
     if fixture.get("pattern_selection") is not None:
         public["pattern_selection"] = pick(fixture["pattern_selection"], PATTERN_FIELDS)
+        # 页面只展示中性依据，不暴露具体档位、排名差等内部参数。
+        if public["pattern_selection"].get("reason"):
+            public["pattern_selection"]["reason"] = "模型结构匹配，方向已确定。"
         if not (public["pattern_selection"].get("two_layer")
                 or public["pattern_selection"].get("panshi_hit")
                 or public["pattern_selection"].get("selection_source") == "net_goal"):
@@ -355,7 +358,7 @@ def update_fusion_report(report, public_records, now):
     report["cutoff_utc"] = cutoff.isoformat(timespec="seconds")
     report["cutoff"] = cutoff.astimezone(BEIJING).strftime("%Y-%m-%d %H:%M") + "（北京时间）"
     report["grades"] = dict(report["grades"])
-    report["grades"] = {"S+": {"name": "双层筛选模型"}, "A": {"name": "强队状态模型"}}
+    report["grades"] = {"S+": {"name": "主规律"}, "A": {"name": "辅规律"}}
     for grade in ("S+", "A"):
         grade_rows = [row for row in matches if row.get("level") == grade]
         grade_leagues = defaultdict(list)
@@ -393,7 +396,7 @@ def update_fusion_current_files(now=None):
             "rules": 35, "current": {"matches": []},
             "daily_current": {"baseline_through": ""},
             "grades": {grade: {"name": name} for grade, name in
-                       (("S+", "双层筛选模型"), ("A", "强队状态模型"))},
+                       (("S+", "主规律"), ("A", "辅规律"))},
         }
     report["version"] = PATTERN_VERSION
     from league_pattern import (NG_ZONES, NG_TOTAL, NG_MIN_PLAYED, NG_VERSION,
@@ -411,7 +414,7 @@ def update_fusion_current_files(now=None):
         "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in TL_SEASONS],
     }
     report["net_goal"] = {
-        "name": "强队状态模型", "version": "strict-state-v1", "leagues": 16,
+        "name": "辅规律", "version": "strict-state-v1", "leagues": 16,
         "seasons": STRICT_STATE_TOTAL["seasons"],
         "total_n": STRICT_STATE_TOTAL["n"], "roi": STRICT_STATE_TOTAL["roi"],
         "effective_win_rate": STRICT_STATE_TOTAL["wr"],
@@ -422,6 +425,7 @@ def update_fusion_current_files(now=None):
     report["pool"] = {
         "name": "全部规则合并池", "seasons": POOL_TOTAL["seasons"], "total_n": POOL_TOTAL["n"],
         "roi": POOL_TOTAL["roi"], "effective_win_rate": POOL_TOTAL["wr"],
+        "no_loss_rate": POOL_TOTAL.get("no_loss_rate"), "expect": POOL_TOTAL.get("expect"),
         "positive_seasons": POOL_TOTAL["positive_seasons"],
         "seasons_detail": [{"season": x[0], "n": x[1], "roi": x[2]} for x in POOL_SEASONS],
     }

@@ -87,7 +87,7 @@ class StrictStateTests(unittest.TestCase):
         self.assertEqual(pattern["status"], "candidate")
         self.assertEqual(pattern["side"], "away")
         self.assertTrue(pattern["strict_state"])
-        self.assertEqual(pattern["rule_name"], "强队状态模型")
+        self.assertEqual(pattern["rule_name"], "辅规律")
 
 
 if __name__ == "__main__":

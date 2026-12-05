@@ -19,7 +19,7 @@ PANSHI_ENABLED = False          # 线上只保留两步法与净胜球两套规�
 ODDS_FILTER_CAP = 2.10
 
 # ===== 两套线上规则的正式名称与合并汇总（16联赛11季真实亚盘口径）=====
-TWO_LAYER_NAME = "双层筛选模型"
+TWO_LAYER_NAME = "主规律"
 NG_NAME = "净胜球错配模型"
 TL_TOTAL = {"n": 1344, "wr": 0.4970, "roi": 0.0507, "roi_old": 0.0468, "roi_new": 0.0507,
             "positive_seasons": 6, "seasons": 7, "leagues": 8}
@@ -30,7 +30,8 @@ NG_SEASONS = (("2021-22", 466, 0.0901), ("2022-23", 498, 0.0120), ("2023-24", 44
               ("2024-25", 466, 0.0619), ("2025-26", 442, 0.0049))
 # 全部规则合并池（双层+扩展+强队状态+联赛专属两条），同场同向只算一注，反向剔除
 POOL_TOTAL = {"n": 3238, "wr": 0.4844, "roi": 0.0767, "positive_seasons": 7, "seasons": 7,
-              "leagues": 16, "conflicts": 0}
+              "leagues": 16, "conflicts": 0,
+              "no_loss_rate": 0.5791, "expect": 0.0767}
 POOL_SEASONS = (("2019-20", 398, 0.0519), ("2020-21", 490, 0.0834), ("2021-22", 485, 0.0923),
                 ("2022-23", 464, 0.0339), ("2023-24", 533, 0.0573), ("2024-25", 469, 0.1119),
                 ("2025-26", 399, 0.1088))
@@ -96,10 +97,10 @@ def _professional_reason(side, level, base_hits):
         basis = "模型强弱关系与机构定价出现同向偏离"
     else:
         basis = "模型盘口与关键盘口阈值完成匹配"
-    return f"{basis}，{direction}方向获得35条基础规则支持，列为{level}级推荐。"
+    return f"{basis}，{direction}方向模型评分达标。"
 
 
-STRICT_STATE_NAME = "强队状态模型"
+STRICT_STATE_NAME = "辅规律"
 STRICT_STATE_TOTAL = {"n": 310, "wr": 0.5806, "roi": 0.1684, "positive_seasons": 7, "seasons": 7}
 STRICT_STATE_SEASONS = (("2019-20", 46, 0.0117), ("2020-21", 41, 0.3404), ("2021-22", 39, 0.1303),
                         ("2022-23", 56, 0.1137), ("2023-24", 56, 0.1129), ("2024-25", 29, 0.3845),
@@ -140,9 +141,9 @@ def evaluate_league_specific(league_id: str | None, institution_line: float | No
         return None
     if league_id == "I1":
         if institution_line is not None and institution_line >= 0.25:
-            return {"side": "away", "rule": "italy_home_underdog_away", "rule_name": "意甲受让买客",
+            return {"side": "away", "rule": "italy_home_underdog_away", "rule_name": "联赛规律Ⅰ",
                     "level": "L", "line": institution_line,
-                    "reason": f"意甲主队受让{institution_line:+.2f}，历史该形态买客865注ROI+6.56%，买客队。"}
+                    "reason": "联赛形态匹配，方向为客队。"}
         return None
     if league_id == "E0":
         if not ranking:
@@ -153,9 +154,9 @@ def evaluate_league_specific(league_id: str | None, institution_line: float | No
             return None
         diff = h5 - a5
         if 3 <= diff <= 7:
-            return {"side": "away", "rule": "epl_form_gap_away", "rule_name": "英超状态差买客",
+            return {"side": "away", "rule": "epl_form_gap_away", "rule_name": "联赛规律Ⅱ",
                     "level": "L", "line": institution_line, "form_gap": diff,
-                    "reason": f"英超主队近5场积分领先{diff}分（3~7区间），历史该形态买客560注ROI+11.3%，买客队。"}
+                    "reason": "联赛形态匹配，方向为客队。"}
         return None
     return None
 
@@ -166,7 +167,7 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
                      ranking: dict | None = None) -> dict:
     base = {"rule_version": PATTERN_VERSION, "status": "skip", "league_id": league_id,
             "side": None, "line": None, "level": None, "reason": None, "matched": False,
-            "data_source": "双层筛选模型＋强队状态模型"}
+            "data_source": "主规律＋辅规律"}
     if model_handicap is None or institution_line is None:
         return {**base, "reason": "缺少模型盘口或可用盘口，无法判定统一规则。"}
     candidates = list(BY_LEAGUE.get(league_id or "", []))
@@ -245,14 +246,14 @@ def evaluate_pattern(league_id: str | None, model_handicap: float | None,
     side = next(iter(base_sides))
     level = "A" if max(r["wr"] for r in base_hits) >= 55 else "B"
     top = max(base_hits, key=lambda r: (r["wr"], r["n"]))
-    n_all, wr_all, roi_all, rule_name = top["n"], top["wr"] / 100, top["roi"] / 100, "35条基础规则"
+    n_all, wr_all, roi_all, rule_name = top["n"], top["wr"] / 100, top["roi"] / 100, "主规律"
     rule_ids = [r["id"] for r in base_hits]
     confirmation = 1
     extra = {"two_layer_ext": False}
     if ext_side:
         if TWO_LAYER_EXT_LEVEL_RANK[ext["level"]] > TWO_LAYER_EXT_LEVEL_RANK[level]:
             level = ext["level"]
-        rule_name = "35条基础规则＋两步法扩展"
+        rule_name = "主规律＋扩展"
         confirmation = 2
         extra = {"two_layer_ext": True, "ext_level": ext["level"],
                  "ext_rank_advantage": ext.get("rank_advantage"),
@@ -314,7 +315,7 @@ def evaluate_two_layer_ext(league_id: str | None, institution_line: float | None
     """两步法扩展：3个联赛各自的机构档稳定格＋赛前排名优势上限+5；不设下限、不设赔率第三层。"""
     base = {"ext_version": TWO_LAYER_EXT_VERSION, "status": "skip", "matched": False,
             "side": None, "level": None, "tier": None, "rank_advantage": None,
-            "two_layer_ext": True, "rule_name": "两步法扩展", "reason": None}
+            "two_layer_ext": True, "rule_name": "扩展确认", "reason": None}
     if not league_id or institution_line is None:
         return {**base, "reason": "缺少联赛标识或机构盘口，两步法扩展不判定。"}
     tier = int(round(institution_line * 4))
@@ -338,7 +339,7 @@ def evaluate_two_layer_ext(league_id: str | None, institution_line: float | None
     if not (TWO_LAYER_RANK_LOW <= advantage <= TWO_LAYER_RANK_HIGH):
         return {**base, "reason": f"本方排名优势{advantage:+d}超出上限{TWO_LAYER_RANK_HIGH}，扩展第二步不过。"}
     return {**base, "status": "candidate", "matched": True, "level": zone["level"],
-            "rule_name": f"两步法扩展·{zone['name']}",
+            "rule_name": "扩展确认",
             "n_all": zone["n"], "wr_all": zone["wr"], "roi_all": zone["roi"],
             "positive_seasons": zone["positive_seasons"], "worst_season": zone["worst_season"],
             "reason": (f"{zone['name']}：机构盘第{tier}档命中该联赛稳定格，"
