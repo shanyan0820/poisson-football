@@ -72,14 +72,17 @@ def pick(source, fields):
 
 def sanitize_fixture(fixture):
     public = pick(fixture, FIXTURE_FIELDS)
-    if fixture.get("recommendation_selection") is not None:
-        public["recommendation_selection"] = pick(
-            fixture["recommendation_selection"], SELECTION_FIELDS
-        )
+    # 旧规则推荐已全部下线：概率、预期进球和盘口继续公开，
+    # 但旧 recommendation / pattern 的候选状态不再外发。
+    # 新推荐只来自 data/asian_water.json，由页面单独读取。
+    public["recommendation_selection"] = None
     if fixture.get("league_gate") is not None:
         public["league_gate"] = pick(fixture["league_gate"], GATE_FIELDS)
     if fixture.get("pattern_selection") is not None:
         public["pattern_selection"] = pick(fixture["pattern_selection"], PATTERN_FIELDS)
+        public["pattern_selection"]["status"] = "disabled"
+        public["pattern_selection"]["matched"] = False
+        public["pattern_selection"]["side"] = None
         # 页面只展示中性依据，不暴露具体档位、排名差等内部参数。
         if public["pattern_selection"].get("reason"):
             public["pattern_selection"]["reason"] = "模型结构匹配，方向已确定。"

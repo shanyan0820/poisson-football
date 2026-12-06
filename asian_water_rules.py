@@ -1,0 +1,225 @@
+"""亚盘初盘水位差规则（五步法）—— 站点推荐引擎
+
+替代原有 38 条融合 / 15 条精确线 / S-A-B-C 分级体系，唯一推荐来源。
+
+口径（与《上线锁定》《上线验收》完全一致）：
+    步1 只做让球盘（盘口 != 0），平手盘不做
+    步2 水位 = 十进制赔率 - 1；水位差 = 让球方水位 - 受让方水位（带符号）
+    步3 0.20 <= |水位差| <= 0.40，买水位低的一方
+    步4 主队让球 -> 盘口 != 0.75；客队让球 -> 盘口 >= 0.75
+    步5 下注方上一场联赛距今 <= 3 天 -> 不做
+
+三条铁律：
+    1. 上层只决定做不做，绝不改方向
+    2. 只用初盘（平博单家），不用即时盘
+    3. 赢盘率必须扣走盘：(全赢 + 赢半/2) / (全赢 + 赢半/2 + 全输 + 输半/2)
+
+成绩（15 联赛 · 7 季 · 平博初盘 · 扣走盘）：
+    0.20 起  5,824 场  54.66%  七季 7/7  最低季 51.64%
+    0.25 起  3,350 场  56.64%  七季 7/7  最低季 53.78%
+
+土超（T1）观察不推：照常采集，不出方向。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+# ---------------------------------------------------------------- 冻结参数
+
+LO = 0.20                 # 底座下限（改这里即全局生效）
+HI = 0.40                 # 底座上限
+EPS = 1e-9                # 浮点容差：大量场次水位差恰为 0.20，实为 0.19999999999999998
+REST_MAX = 3              # 下注方休息 <= 3 天不做
+
+# 观察不推：照常采集与展示，但不输出方向
+WATCH_ONLY = {'T1': '土超'}
+
+# 允许出推荐的联赛（15 个）。不在此表内一律不出方向。
+LEAGUES = {
+    'E0': '英超', 'E1': '英冠',
+    'SP1': '西甲', 'SP2': '西乙',
+    'I1': '意甲', 'I2': '意乙',
+    'D1': '德甲', 'D2': '德乙',
+    'F1': '法甲', 'F2': '法乙',
+    'N1': '荷甲', 'P1': '葡超',
+    'B1': '比甲', 'SC0': '苏超', 'G1': '希腊超',
+}
+
+STAGE_TEXT = {
+    'ok': '满足五步条件',
+    'no_line': '平手盘，不做',
+    'no_odds': '无平博初盘，不做',
+    'out_of_band': f'水位差不在 {LO:.2f}~{HI:.2f}，不做',
+    'line_branch': '盘口分支不符，不做',
+    'rest': f'下注方休息 ≤{REST_MAX} 天，不做',
+    'watch_only': '观察联赛，不出方向',
+    'league': '不在推荐联赛范围',
+}
+
+
+# ---------------------------------------------------------------- 核心判定
+
+def water(hk_odds: float) -> float:
+    """十进制赔率 -> 香港盘水位"""
+    return float(hk_odds) - 1.0
+
+
+def spread(line: float, home_water: float, away_water: float) -> float:
+    """水位差 = 让球方水位 - 受让方水位
+
+    line < 0 主队让球，line > 0 客队让球。
+    负值 -> 让球方水位更低 -> 买让球方；正值 -> 受让方更低 -> 买受让方。
+    """
+    hf = line < 0
+    fav = home_water if hf else away_water
+    dog = away_water if hf else home_water
+    return round(fav - dog, 4)
+
+
+def line_ok(line: float) -> bool:
+    """步4：主让剔 0.75，客让只做 >= 0.75"""
+    if line < 0:
+        return abs(abs(line) - 0.75) > EPS
+    return abs(line) >= 0.75 - EPS
+
+
+@dataclass(frozen=True)
+class Verdict:
+    status: str           # ok / no_line / ... 见 STAGE_TEXT
+    side: str | None      # 'home' | 'away' | None
+    line: float | None
+    spread: float | None
+    buy_water: float | None
+    other_water: float | None
+    reason: str
+
+    @property
+    def ok(self) -> bool:
+        return self.status == 'ok'
+
+
+def judge(league: str, line: float, home_odds: float, away_odds: float,
+          rest_days: int | None) -> Verdict:
+    """五步判定，顺序执行，任一步不过即不做。
+
+    line       : 主队视角盘口（负=主让，正=客让）
+    home_odds  : 主队十进制赔率（如 1.81）
+    away_odds  : 客队十进制赔率
+    rest_days  : 下注方上一场联赛距今天数；None 表示未知（放行）
+    """
+    if league in WATCH_ONLY:
+        return Verdict('watch_only', None, line, None, None, None,
+                       STAGE_TEXT['watch_only'])
+    if league not in LEAGUES:
+        return Verdict('league', None, line, None, None, None,
+                       STAGE_TEXT['league'])
+    if abs(line) < EPS:
+        return Verdict('no_line', None, line, None, None, None, STAGE_TEXT['no_line'])
+
+    hw, aw = water(home_odds), water(away_odds)
+    if hw <= 0 or aw <= 0:
+        return Verdict('no_odds', None, line, None, None, None, STAGE_TEXT['no_odds'])
+
+    sp = spread(line, hw, aw)
+
+    # 步3
+    if not (LO - EPS <= abs(sp) <= HI + EPS):
+        return Verdict('out_of_band', None, line, sp, None, None, STAGE_TEXT['out_of_band'])
+
+    # 步4
+    if not line_ok(line):
+        return Verdict('line_branch', None, line, sp, None, None, STAGE_TEXT['line_branch'])
+
+    # 方向：买水位低的一方（只看两边水位，不经让方/受让方二次映射）
+    buy_home = hw < aw
+    if abs(hw - aw) < EPS:            # 两边等水，理论上不会落在区间内
+        return Verdict('out_of_band', None, line, sp, None, None, STAGE_TEXT['out_of_band'])
+
+    # 步5：只看下注方休息
+    if rest_days is not None and rest_days <= REST_MAX:
+        return Verdict('rest', None, line, sp, None, None, STAGE_TEXT['rest'])
+
+    side = 'home' if buy_home else 'away'
+    return Verdict('ok', side, line, sp,
+                   hw if buy_home else aw,
+                   aw if buy_home else hw,
+                   STAGE_TEXT['ok'])
+
+
+# ---------------------------------------------------------------- 结算
+
+def settle_home(margin: float) -> float:
+    """主队让球盘结算。margin = 主队净胜球 + 主队视角盘口"""
+    if margin >= 0.5 - EPS:
+        return 1.0
+    if margin >= 0.25 - EPS:
+        return 0.5
+    if margin > -0.25 + EPS:
+        return 0.0
+    if margin > -0.5 + EPS:
+        return -0.5
+    return -1.0
+
+
+def settle(verdict: Verdict, home_goals: int, away_goals: int) -> float | None:
+    """按推荐方向结算；未推荐返回 None。整球盘不会出现 ±0.5。"""
+    if not verdict.ok:
+        return None
+    sh = settle_home(home_goals - away_goals + verdict.line)
+    return sh if verdict.side == 'home' else -sh
+
+
+def cover_rate(units) -> tuple[float, int, float]:
+    """扣走盘赢盘率。返回 (赢盘率%, 有效场次, 净胜)"""
+    w = sum(1.0 for u in units if u >= 1) + 0.5 * sum(1 for u in units if abs(u - 0.5) < EPS)
+    l = sum(1.0 for u in units if u <= -1) + 0.5 * sum(1 for u in units if abs(u + 0.5) < EPS)
+    n = int(w + l)
+    return (100.0 * w / n if n else 0.0), n, w - l
+
+
+# ---------------------------------------------------------------- 自检
+
+def _self_test() -> None:
+    # 浮点边界：0.20 恰好落在边界（主让，主队水位更低 -> 买主队）
+    v = judge('E0', -0.5, 1.61, 1.81, 10)
+    assert v.status == 'ok' and v.side == 'home', v
+    assert abs(v.spread + 0.20) < 1e-9
+    # 同样盘口，客队水位更低 -> 买客队（方向只跟水位走，不跟让球方走）
+    v = judge('E0', -0.5, 1.81, 1.61, 10)
+    assert v.status == 'ok' and v.side == 'away', v
+
+    # 客让方向：客队水位更低 -> 买客队
+    v = judge('N1', 0.75, 1.83, 1.61, 6)
+    assert v.status == 'ok' and v.side == 'away', v
+
+    # 客让 0.5 被盘口分支否掉
+    assert judge('E0', 0.5, 1.80, 1.60, 8).status == 'line_branch'
+    # 主让 0.75 被否掉
+    assert judge('E0', -0.75, 1.80, 1.60, 8).status == 'line_branch'
+    # 平手盘
+    assert judge('E0', 0.0, 1.90, 1.90, 8).status == 'no_line'
+    # 区间外
+    assert judge('E0', -0.5, 1.70, 1.60, 8).status == 'out_of_band'
+    # 休息 3 天
+    assert judge('E0', -0.5, 1.61, 1.81, 3).status == 'rest'
+    # 土超
+    assert judge('T1', -0.5, 1.61, 1.81, 8).status == 'watch_only'
+
+    # 结算：整球盘无半赢半输
+    for hg in range(0, 5):
+        for ag in range(0, 5):
+            r = settle_home(hg - ag - 1.0)
+            assert abs(abs(r) - 0.5) > 1e-9, (hg, ag, r)
+
+    # 结算方向：主队投注与客队投注互为相反数
+    v = judge('E0', -0.5, 1.61, 1.81, 8)
+    assert v.side == 'home'
+    assert settle(v, 1, 1) == -1.0        # 主让0.5打平 -> 输
+    assert settle(v, 2, 1) == 1.0         # 主让0.5赢1球 -> 赢
+    v2 = judge('E0', -0.5, 1.81, 1.61, 8)
+    assert settle(v2, 1, 1) == 1.0 and settle(v2, 2, 1) == -1.0
+    print('自检通过')
+
+
+if __name__ == '__main__':
+    _self_test()

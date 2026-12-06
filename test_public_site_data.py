@@ -66,10 +66,8 @@ class PublicSiteDataTests(unittest.TestCase):
         serialized = json.dumps(public, ensure_ascii=False)
         for forbidden in ("rule_id", "rule_name", "threshold", "reason", "rule_evaluations", "handicap_analysis"):
             self.assertNotIn(forbidden, serialized)
-        selection = public["fixtures"][0]["recommendation_selection"]
-        self.assertEqual(selection["side"], "away")
-        self.assertEqual(selection["grade"], "A")
-        self.assertEqual(selection["odds"], 1.9)
+        # 旧规则推荐已下线，公开数据不得再出现候选方向。
+        self.assertIsNone(public["fixtures"][0]["recommendation_selection"])
         self.assertEqual(public["fixtures"][0]["market_settlement"]["recommendation"]["result"], "full_win")
         self.assertNotIn("private", json.dumps(public["models"]))
 
@@ -154,7 +152,7 @@ class PatternSanitizeTests(unittest.TestCase):
                                   "reason": "ok"},
         }
         public = sanitize_fixture(fixture)
-        self.assertEqual(public["pattern_selection"]["status"], "candidate")
+        self.assertEqual(public["pattern_selection"]["status"], "disabled")
         self.assertNotIn("threshold", public["pattern_selection"])
         self.assertNotIn("threshold", public["league_gate"])
         for key in ("n_all", "wr_all", "roi_all"):

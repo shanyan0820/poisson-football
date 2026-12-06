@@ -726,7 +726,8 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("排名与差值明细", html)
         self.assertNotIn("consensus_type", html)
         self.assertNotIn("${line(p.line)}", html)
-        self.assertIn('<span class="rec-direction">${p.side===\'home\'?\'主队\':\'客队\'}</span>', html)
+        self.assertIn('const side=p.side===\'home\'?\'主队\':\'客队\'', html)
+        self.assertIn('水位差推荐', html)
         self.assertNotIn("featured_class", html)
 
     def test_mobile_page_has_symmetric_metrics_and_direction_consistent_scores(self):
@@ -748,9 +749,13 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("受让赢盘", html)
         self.assertNotIn("让球赢盘", html)
         self.assertIn("分析依据", html)
-        self.assertIn("${esc(p.reason)}", html)
-        self.assertIn("'主规律'", html)
-        self.assertIn("'辅规律'", html)
+        self.assertIn("平博初盘水位差 0.20~0.40", html)
+        self.assertIn("p.buy_water.toFixed(2)", html)
+        # 同联赛同开球时间有多场时禁止按时间兜底，避免推荐串到别的比赛。
+        self.assertIn("recordTimes[k]===1", html)
+        self.assertIn("used.add", html)
+        self.assertNotIn("'主规律'", html)
+        self.assertNotIn("'辅规律'", html)
         self.assertNotIn("两步法", html)
         self.assertNotIn("磐石", html)
         self.assertIn("${referenceScoresHtml(r)}", html)

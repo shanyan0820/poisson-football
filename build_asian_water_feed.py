@@ -1,0 +1,103 @@
+"""把采集器产出的 locked_open.csv 转成站点可直接读取的 JSON。
+
+用法：
+    python3 build_asian_water_feed.py \
+        --lock locked_open.csv --out /tmp/pf/data/asian_water.json
+
+输出结构（站点 index.html 直接消费）：
+{
+  "version": "asian-water-v1",
+  "lo": 0.20, "hi": 0.40,
+  "generated_at": "2026-12-06T18:40:00+08:00",
+  "stats": {"total": 55, "recommended": 6, "watch_only": 5},
+  "backtest": {"n": 5824, "rate": 54.66, "seasons": "7/7", "low": 51.64},
+  "items": [
+     {"league":"N1","league_cn":"荷甲","kickoff":"12-06 21:30",
+      "home":"前进之鹰","away":"特温特","line":1.25,"spread":0.21,
+      "side":"home","buy_water":0.81,"other_water":1.02,"rest":8}
+  ],
+  "watch": [{"league":"T1","home":"...","away":"...","spread":0.17}]
+}
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from datetime import datetime
+from pathlib import Path
+
+LEAGUE_CN = {
+    'E0': '英超', 'E1': '英冠', 'SP1': '西甲', 'SP2': '西乙',
+    'I1': '意甲', 'I2': '意乙', 'D1': '德甲', 'D2': '德乙',
+    'F1': '法甲', 'F2': '法乙', 'N1': '荷甲', 'P1': '葡超',
+    'B1': '比甲', 'SC0': '苏超', 'G1': '希腊超', 'T1': '土超',
+}
+
+# 15 联赛 0.20 起 · 7 季 · 平博初盘 · 扣走盘
+BACKTEST = {'n': 5824, 'rate': 54.66, 'seasons': '7/7', 'low': 51.64, 'band': '0.20~0.40'}
+
+
+def build(lock: Path) -> dict:
+    rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
+    items, watch = [], []
+    for r in rows:
+        try:
+            line = float(r['pin_open_line'] or 0)
+            hw = float(r['pin_open_h'])
+            aw = float(r['pin_open_a'])
+            sp = float(r['pin_open_spread'])
+        except (ValueError, KeyError):
+            continue
+        rec = {
+            'league': r['Div'], 'league_cn': LEAGUE_CN.get(r['Div'], r['Div']),
+            'kickoff': f"{r['Date'][5:]} {r['Time']}",
+            'home': r['HomeTeam'], 'away': r['AwayTeam'],
+            'line': line, 'spread': sp,
+        }
+        if r.get('watch_only') == '1':
+            watch.append({**rec})
+            continue
+        if r.get('final') != '1':
+            continue
+        side = 'home' if r['pick_side'] == 'HOME' else 'away'
+        rec.update({
+            'side': side,
+            'buy_water': hw if side == 'home' else aw,
+            'other_water': aw if side == 'home' else hw,
+            'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
+        })
+        items.append(rec)
+
+    # 自检：买的一边水位必须严格更低，否则直接失败，不产出坏数据
+    for it in items:
+        if not it['buy_water'] < it['other_water']:
+            raise SystemExit(f"方向自检失败：{it['home']} vs {it['away']}")
+
+    items.sort(key=lambda x: x['kickoff'])
+    return {
+        'version': 'asian-water-v1',
+        'lo': 0.20, 'hi': 0.40,
+        'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
+        'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch)},
+        'backtest': BACKTEST,
+        'items': items,
+        'watch': watch,
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--lock', default='locked_open.csv')
+    ap.add_argument('--out', default='data/asian_water.json')
+    a = ap.parse_args()
+    data = build(Path(a.lock))
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    s = data['stats']
+    print(f"✓ {out}  总{s['total']}场 / 推荐{s['recommended']}条 / 观察{s['watch_only']}场")
+
+
+if __name__ == '__main__':
+    main()

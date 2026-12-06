@@ -64,7 +64,7 @@
 </style>
 </head>
 <body>
-<header class="hero"><div class="hero-inner"><div class="brand"><h1>老杨足球实验室</h1><span class="live">Market Signal Model</span></div><p>Market Signal Model · 概率分析 · 12点主源 · 13点补源</p><div class="hero-meta"><span class="updated" id="updated">正在检查数据版本…</span><span class="nav-links"><a class="nav" href="predictions.html">赛后统计 →</a></span></div></div></header>
+<header class="hero"><div class="hero-inner"><div class="brand"><h1>老杨足球实验室</h1><span class="live">Market Signal Model</span></div><p>平博初盘水位差 · 五步推荐 · 概率分析</p><div class="hero-meta"><span class="updated" id="updated">正在检查数据版本…</span><span class="nav-links"><a class="nav" href="predictions.html">历史统计（旧规则） →</a></span></div></div></header>
 <main class="wrap">
 <section class="card setup">
   <div class="step">01 / 当前预测周期</div><h2 class="section-title" id="date-title">正在读取12点赛程窗口…</h2>
@@ -114,7 +114,21 @@ function referenceScoresHtml(r){
  return`<div class="score-section"><div class="score-heading"><b>参考比分</b></div><div class="score-grid">${scores.map(score=>`<div class="score-item">${score.home} : ${score.away}</div>`).join('')}</div></div>`;
 }
 function patternText(p){const pctv=v=>v==null?'—':(v*100).toFixed(1)+'%';const n=p.n_all||0,r=p.roi_all;return `历史 ${p.seasons||7}季 ${n} 注${r==null?'':` · ROI ${(r*100).toFixed(1)}%`}`}
-function recommendationHtml(r){const p=r.pattern_selection||{};if(p.status==='candidate'){const cls='selected',label=p.level==='S+'?'主规律':(p.level==='L'?(p.rule_name||'联赛规律'):'辅规律');return `<div class="recommendation-v2 ${cls}"><span class="rec-label">${label}</span><span class="rec-direction">${p.side==='home'?'主队':'客队'}</span><span class="rec-market">${patternText(p)}</span><span class="rec-reason"><b>分析依据｜</b>${esc(p.reason)}</span></div>`}return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">本场未触发任何规则，或规则之间方向相反。</span></div>'}
+function recommendationHtml(r){
+ const p=r.asian_water;
+ if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
+  return `<div class="recommendation-v2 selected"><span class="rec-label">水位差推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球 · 水位差 ${p.spread>=0?'+':''}${p.spread.toFixed(2)}</span><span class="rec-reason"><b>分析依据｜</b>平博初盘水位差 0.20~0.40，买低水方；买入水位 ${p.buy_water.toFixed(2)}，对面 ${p.other_water.toFixed(2)}${p.rest==null?'':`，休息 ${p.rest} 天`}。</span></div>`}
+ return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未满足平博初盘水位差五步条件，或该联赛不在推荐范围。</span></div>'}
+function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}
+function attachAsian(records,feed){
+ const map={},times={},recordTimes={};(feed.items||[]).forEach(x=>{map[asianKey(x.league,x.home,x.away)]=x;const k=`${x.league}|${x.kickoff}`;(times[k]=times[k]||[]).push(x)});
+ records.forEach(r=>{const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`;recordTimes[k]=(recordTimes[k]||0)+1});
+ const used=new Set();records.forEach(r=>{const exact=map[asianKey(r.league_id,r.home,r.away)];if(exact){r.asian_water=exact;used.add(exact);return}
+  // 队名简称不同时，只在"数据源与页面都只有这一场"时兜底，防止同时间比赛串方向。
+  const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`,cand=times[k]||[];
+  r.asian_water=(cand.length===1&&recordTimes[k]===1&&!used.has(cand[0]))?cand[0]:null;
+  if(r.asian_water)used.add(r.asian_water)})}
+
 function teamRank(r,side){const rank=r.ranking?.[`${side}_rank`];return rank==null?'排名 —':`第 ${rank} 名`}
 function fixtureHtml(r){
  const p=r.featured_prediction,xg=p?.expected_goals,[date,time]=kickoffTime(r.kickoff_beijing).split(' ');
@@ -124,14 +138,15 @@ function fixtureHtml(r){
  const freeze=!p?'未纳入赛前冻结样本':r.recommendation_selection?.tracking_eligible===false?'回溯展示 · 不计入赛前正式统计':`预测冻结 ${esc(utcTime(frozenAt))} · 本周期推荐已冻结，其后仅同步赛果`;
  return`<article class="card match-card"><div class="match-top"><span>${esc(r.league_name)}</span>${statusBadge(r)}</div><div class="match-board"><div class="versus-grid"><div class="team-panel"><span class="team-name">${esc(r.home)}</span><span class="team-rank">${teamRank(r,'home')}</span><div class="team-expected">预期进球 <b>${p?num(xg.home):'—'}</b></div></div><div class="versus-panel"><span class="versus-label">VS</span><span class="kickoff-date">${date}</span><span class="kickoff-time">${time}</span></div><div class="team-panel"><span class="team-name">${esc(r.away)}</span><span class="team-rank">${teamRank(r,'away')}</span><div class="team-expected">预期进球 <b>${p?num(xg.away):'—'}</b></div></div></div>${recommendationHtml(r)}${analysisHtml(r)}${referenceScoresHtml(r)}</div>${untracked}${actual}<div class="freeze-note">${freeze}</div></article>`;
 }
-function filteredFixtures(){return DATA.fixtures.filter(r=>{if($('league').value!=='ALL'&&r.league_id!==$('league').value)return false;const status=$('status').value,p=r.pattern_selection;if(status==='RECOMMENDED')return p?.status==='candidate';return true})}
-function render(){const rows=filteredFixtures();$('fixtures').innerHTML=rows.length?rows.map(fixtureHtml).join(''):'<section class="card"><div class="untracked" style="margin:0">当前筛选条件下没有比赛。</div></section>';$('fixture-count').textContent=`显示 ${rows.length} 场 · 其中推荐 ${rows.filter(r=>r.pattern_selection?.status==='candidate').length} 场`}
+function filteredFixtures(){return DATA.fixtures.filter(r=>{if($('league').value!=='ALL'&&r.league_id!==$('league').value)return false;const status=$('status').value,p=r.pattern_selection;if(status==='RECOMMENDED')return !!r.asian_water;return true})}
+function render(){const rows=filteredFixtures();$('fixtures').innerHTML=rows.length?rows.map(fixtureHtml).join(''):'<section class="card"><div class="untracked" style="margin:0">当前筛选条件下没有比赛。</div></section>';$('fixture-count').textContent=`显示 ${rows.length} 场 · 其中推荐 ${rows.filter(r=>r.asian_water).length} 场`}
 async function init(){try{
  const response=await fetch(`data/public_predictions.json?v=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`数据文件 HTTP ${response.status}`);DATA=await response.json();
+ try{const ar=await fetch(`data/asian_water.json?v=${Date.now()}`,{cache:'no-store'});if(ar.ok){const feed=await ar.json();attachAsian(DATA.fixtures,feed);attachAsian(DATA.history||[],feed);}}catch(e){console.warn('水位差数据暂不可用',e)}
  const names={};DATA.fixtures.forEach(r=>names[r.league_id]=r.league_name);const ids=Object.keys(names).sort((a,b)=>names[a].localeCompare(names[b],'zh-CN'));
  $('league').innerHTML='<option value="ALL">全部联赛</option>'+ids.map(id=>`<option value="${esc(id)}">${esc(names[id])}</option>`).join('');
- const featured=DATA.featured_model_id||DATA.backtest.global[0].model_id,config=DATA.models.find(m=>m.id===featured);$('model-note').textContent=`统一规则：多规律合并，同场同向只算一注。当前列表模型：${config.name}。每日12点生成主源预测，13点补源并统一盘口口径，其后仅同步赛果。`;
- $('date-title').textContent=DATA.window_start?`${kickoffTime(DATA.window_start)} — ${kickoffTime(DATA.window_end)}`:`${DATA.target_date} · 北京时间`;$('total-count').textContent=DATA.fixtures.length;$('started-count').textContent=DATA.fixtures.filter(isStarted).length;$('upcoming-count').textContent=DATA.fixtures.filter(r=>!isStarted(r)).length;$('featured-count').textContent=DATA.fixtures.filter(r=>r.pattern_selection?.status==='candidate').length;
+ const featured=DATA.featured_model_id||DATA.backtest.global[0].model_id,config=DATA.models.find(m=>m.id===featured);$('model-note').textContent=`推荐规则：平博初盘水位差 0.20~0.40，买低水方；主让剔 0.75，客让只做 0.75 及以上；下注方休息不超过 3 天不做。每日 12 点、24 点更新。概率与预期进球仍由 ${config.name} 提供，不参与推荐方向。`;
+ $('date-title').textContent=DATA.window_start?`${kickoffTime(DATA.window_start)} — ${kickoffTime(DATA.window_end)}`:`${DATA.target_date} · 北京时间`;$('total-count').textContent=DATA.fixtures.length;$('started-count').textContent=DATA.fixtures.filter(isStarted).length;$('upcoming-count').textContent=DATA.fixtures.filter(r=>!isStarted(r)).length;$('featured-count').textContent=DATA.fixtures.filter(r=>r.asian_water).length;
  $('updated').textContent=`数据更新：${utcTime(DATA.generated_at)}`;$('content').classList.remove('hidden');render();
  }catch(e){$('error').textContent='今日数据读取失败：'+e.message;$('error').style.display='block';$('updated').textContent='数据读取失败'}finally{$('loading').classList.add('hidden')}}
 $('league').addEventListener('change',render);$('status').addEventListener('change',render);init();
