@@ -210,7 +210,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/predictions.json data/public_predictions.json data/prediction_archive.json data/research_archive.json data/research_report.json data/market_signal_backtest.json data/asian_water.json data/asian_water_results.json
+          git add data/predictions.json data/public_predictions.json data/prediction_archive.json data/research_archive.json data/research_report.json data/market_signal_backtest.json data/leagues.json data/season_backtest_2627.json data/asian_water.json data/asian_water_results.json
           if [[ -f yapan_log.csv ]]; then git add yapan_log.csv; fi
           if [[ -f locked_open.csv ]]; then git add locked_open.csv; fi
           git add data/fusion_report.json
@@ -218,10 +218,11 @@ jobs:
             printf 'Prediction archive is already up to date.\n'
           else
             git commit -m 'Update daily prediction archive'
-            # 云主机可能在整点同时推送水位差feed；先接上远端再推，避免非快进失败。
-            git pull --rebase --autostash origin main
-            git push
           fi
+          # 排队运行的Actions可能基于旧提交；单行JSON冲突时保留远端较新的采集与归档，
+          # 本轮较旧统计不覆盖新数据，下一次整点会基于最新归档重新计算。
+          git pull --rebase -X ours origin main
+          git push
       - name: Prepare static site
         run: |
           mkdir -p _site/data
