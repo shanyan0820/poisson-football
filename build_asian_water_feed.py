@@ -51,7 +51,10 @@ def build(lock: Path) -> dict:
             continue
         rec = {
             'league': r['Div'], 'league_cn': LEAGUE_CN.get(r['Div'], r['Div']),
+            'date': r['Date'], 'time': r['Time'],
             'kickoff': f"{r['Date'][5:]} {r['Time']}",
+            'match_id': r.get('match_id') or None,
+            'frozen_at': r.get('snapshot_at') or None,
             'home': r['HomeTeam'], 'away': r['AwayTeam'],
             'line': line, 'spread': sp,
         }

@@ -8,97 +8,96 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="赛后统计">
 <link rel="icon" href="data:,">
-<meta name="description" content="老杨足球实验室：全部规则合并池，本赛季盘路与近七季逐季表现">
-<title>赛后统计 · 老杨足球实验室</title>
+<meta name="description" content="平博初盘水位差五步推荐：赛前冻结、真实赛果、逐场结算">
+<title>赛后统计 · 平博初盘水位差</title>
 <style>
 :root{--bg:#f2f5f2;--ink:#14221d;--muted:#68766f;--card:#fff;--green:#0d7a55;--line:#dfe6e1;--dark:#0b1f1a;--amber:#9b630f;--soft:#edf7f1;--red:#c92f35}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.45}select{font:inherit}.wrap{max-width:960px;margin:auto;padding:0 14px 36px}.hero{background:var(--dark);color:#fff;padding:22px 16px 28px;border-radius:0 0 22px 22px}.hero-inner{max-width:930px;margin:auto}.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand h1{font-size:22px;margin:0}.live{font-size:11px;color:#c9eadb;white-space:nowrap}.hero p{color:#b9c9c1;font-size:13px;margin:8px 0 0}.hero-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}.updated{font-size:10px;color:#8faea0}.nav{color:#d8f5e7;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;box-shadow:0 3px 12px rgba(19,34,29,.025)}.setup{margin-top:-12px;position:relative}.step{font-size:10px;color:var(--green);font-weight:800;letter-spacing:1px}.section-title{font-size:17px;margin:3px 0 12px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field label{display:block;font-size:10px;color:var(--muted);margin-bottom:4px}select{width:100%;border:1px solid #d6dfd9;background:#fff;color:var(--ink);border-radius:9px;padding:10px 9px;outline:none;font-size:13px}.hint{font-size:11px;color:var(--muted);margin:10px 0 0;line-height:1.7}.loading{text-align:center;padding:28px;color:var(--muted)}.error{display:none;background:#fff1ef;color:#9c352b;padding:12px;border-radius:12px;margin-top:14px;font-size:13px}.split-grid{display:grid;gap:10px}
-.rule-block{border:1px solid var(--line);border-radius:13px;padding:13px 12px;background:#fbfcfb}
-.rule-head{font-size:12px;font-weight:850}
-.rule-profit{display:flex;align-items:baseline;gap:7px;margin-top:6px}
-.rule-profit b{font-size:34px;line-height:1.05;font-weight:850}
-.rule-profit span{font-size:10px;color:var(--muted)}
-.rule-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}
-.rule-metrics>div{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 4px;text-align:center;min-width:0}
-.rule-metrics b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rule-metrics span{font-size:9px;color:var(--muted)}
-.rule-outcomes{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;font-size:10px;color:var(--muted)}
-.rule-outcomes span{background:#f3f6f4;border-radius:99px;padding:3px 8px}
-.net-box{text-align:center;background:var(--soft);border-radius:14px;padding:22px 12px}.net-box strong{display:block;color:var(--green);font-size:48px;line-height:1.1}.net-box span{display:block;color:var(--muted);font-size:11px;margin-top:9px}.live-metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:12px}.live-metric{padding:10px;border:1px solid var(--line);border-radius:10px;text-align:center}.live-metric b{display:block;font-size:18px}.live-metric span{font-size:10px;color:var(--muted)}.outcomes{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:14px}.outcome{border:1px solid var(--line);border-radius:11px;padding:14px 6px;text-align:center;background:#fafbfa}.outcome b{display:block;font-size:24px}.outcome span{display:block;font-size:12px;font-weight:750;margin-top:2px}.outcome small{display:block;font-size:9px;color:var(--muted);margin-top:4px}.outcome.good b{color:var(--green)}.outcome.bad b{color:var(--red)}.empty{text-align:center;color:var(--muted);font-size:12px;background:#f5f6f5;border-radius:10px;padding:12px;margin-top:12px}.warning{border-left:2px solid var(--amber);padding-left:9px;color:#79511c;font-size:11px;margin-top:12px;line-height:1.7}.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:11px}.rule-table{width:100%;min-width:850px;border-collapse:collapse;font-size:11px;text-align:center}.rule-table th{background:#f3f6f4;color:var(--muted);font-weight:650;padding:10px 7px;white-space:nowrap}.rule-table td{padding:11px 7px;border-top:1px solid var(--line);white-space:nowrap}.rule-table th:first-child,.rule-table td:first-child{text-align:left;position:sticky;left:0;background:#fff;min-width:175px;box-shadow:1px 0 var(--line)}.rule-table th:first-child{background:#f3f6f4}.rule-grade{font-weight:850;color:var(--green);margin-right:5px}.rule-name{color:var(--muted);font-size:10px}.net-value{font-weight:850}.net-win{color:var(--green)}.net-loss{color:var(--red)}.backtest-table{min-width:920px}.backtest-table td:first-child{min-width:165px}.backtest-block+.backtest-block{margin-top:16px}.backtest-label{font-size:12px;font-weight:850;margin-bottom:7px}.backtest-meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:11px}.backtest-meta span{padding:4px 8px;border-radius:99px;background:#f3f6f4;color:var(--muted);font-size:10px}.match-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:18px}.match-list-title{font-size:13px;font-weight:800}.match-count{font-size:10px;color:var(--muted)}.match-scroll{margin-top:9px;max-height:620px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.match-item{padding:13px 12px;border-bottom:1px solid var(--line);background:#fff}.match-item:last-child{border-bottom:0}.match-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:var(--muted)}.match-grade{font-weight:850;color:var(--green);background:var(--soft);border-radius:99px;padding:2px 7px}.match-teams{display:grid;grid-template-columns:1fr 24px 1fr;gap:6px;align-items:center;margin-top:9px;font-size:14px;font-weight:800}.match-home{text-align:right}.match-away{text-align:left}.match-vs{text-align:center;color:var(--muted);font-size:9px}.match-score{text-align:center;font-size:10px;color:var(--muted);margin-top:4px}.match-meta{display:grid;grid-template-columns:1.25fr 1fr 1fr;margin-top:10px;background:#f6f8f6;border-radius:9px;padding:8px 2px}.match-meta>div{text-align:center;border-right:1px solid var(--line)}.match-meta>div:last-child{border-right:0}.match-meta span{display:block;font-size:9px;color:var(--muted)}.match-meta b{display:block;font-size:11px;margin-top:3px}.result-win{color:var(--green)}.result-loss{color:var(--red)}.result-half{color:var(--amber)}.result-push{color:var(--muted)}.match-note{font-size:10px;color:var(--muted);margin:8px 1px 0}.footer{text-align:center;color:var(--muted);font-size:10px;margin-top:18px}.hidden{display:none!important}@media(max-width:560px){.wrap{padding-left:10px;padding-right:10px}.hero{padding-left:14px;padding-right:14px}.brand h1{font-size:20px}.live{font-size:10px}.card{padding:14px}.controls{gap:8px}select{font-size:12px}.net-box strong{font-size:44px}.outcomes{grid-template-columns:1fr 1fr;gap:7px}.outcome{padding:12px 4px}.table-scroll{overflow-x:hidden}.rule-table,.backtest-table{width:100%;min-width:0;table-layout:fixed;font-size:9px}.rule-table th,.rule-table td{padding:8px 1px;white-space:normal;line-height:1.35;overflow-wrap:anywhere}.rule-table th:first-child,.rule-table td:first-child{position:static;left:auto;width:42px;min-width:0;box-shadow:none;text-align:center}.rule-grade{display:block;margin:0;font-size:10px}.rule-name{display:none}.net-value{font-size:10px}.match-scroll{max-height:58vh}.match-item{padding:12px 9px}.match-teams{font-size:13px}.match-meta b{font-size:10px}}@media(max-width:350px){.rule-table,.backtest-table{font-size:8px}.rule-grade{font-size:9px}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.45}.wrap{max-width:960px;margin:auto;padding:0 14px 36px}.hero{background:var(--dark);color:#fff;padding:22px 16px 28px;border-radius:0 0 22px 22px}.hero-inner{max-width:930px;margin:auto}.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand h1{font-size:22px;margin:0}.live{font-size:11px;color:#c9eadb;white-space:nowrap}.hero p{color:#b9c9c1;font-size:13px;margin:8px 0 0}.hero-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}.updated{font-size:10px;color:#8faea0}.nav{color:#d8f5e7;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;box-shadow:0 3px 12px rgba(19,34,29,.025)}.setup{margin-top:-12px;position:relative}.step{font-size:10px;color:var(--green);font-weight:800;letter-spacing:1px}.section-title{font-size:17px;margin:3px 0 12px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field label{display:block;font-size:10px;color:var(--muted);margin-bottom:4px}select{width:100%;border:1px solid #d6dfd9;background:#fff;color:var(--ink);border-radius:9px;padding:10px 9px;outline:none;font-size:13px}.hint{font-size:11px;color:var(--muted);margin:10px 0 0;line-height:1.7}.loading{text-align:center;padding:28px;color:var(--muted)}.error{display:none;background:#fff1ef;color:#9c352b;padding:12px;border-radius:12px;margin-top:14px;font-size:13px}.net-box{text-align:center;background:var(--soft);border-radius:14px;padding:22px 12px}.net-box strong{display:block;color:var(--green);font-size:48px;line-height:1.1}.net-box span{display:block;color:var(--muted);font-size:11px;margin-top:9px}.live-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}.live-metric{padding:10px;border:1px solid var(--line);border-radius:10px;text-align:center}.live-metric b{display:block;font-size:18px}.live-metric span{display:block;font-size:10px;color:var(--muted)}.outcomes{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.outcomes span{background:#f3f6f4;border-radius:99px;padding:5px 9px;font-size:10px;color:var(--muted)}.backtest-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.backtest-item{border:1px solid var(--line);border-radius:11px;padding:14px 5px;text-align:center;background:#fafbfa}.backtest-item b{display:block;font-size:22px;color:var(--green)}.backtest-item span{display:block;font-size:10px;color:var(--muted);margin-top:5px}.warning{border-left:2px solid var(--amber);padding-left:9px;color:#79511c;font-size:11px;margin-top:12px;line-height:1.7}.match-list{margin-top:9px;border:1px solid var(--line);border-radius:12px;overflow:hidden}.match-item{padding:13px 12px;border-bottom:1px solid var(--line);background:#fff}.match-item:last-child{border-bottom:0}.match-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:var(--muted)}.match-status{font-weight:850;color:var(--green);background:var(--soft);border-radius:99px;padding:2px 7px}.match-status.pending{color:var(--amber);background:#fff7e7}.match-teams{display:grid;grid-template-columns:1fr 24px 1fr;gap:6px;align-items:center;margin-top:9px;font-size:14px;font-weight:800}.match-home{text-align:right}.match-away{text-align:left}.match-vs{text-align:center;color:var(--muted);font-size:9px}.match-score{text-align:center;font-size:10px;color:var(--muted);margin-top:4px}.match-meta{display:grid;grid-template-columns:1.35fr 1fr 1fr;margin-top:10px;background:#f6f8f6;border-radius:9px;padding:8px 2px}.match-meta>div{text-align:center;border-right:1px solid var(--line);min-width:0}.match-meta>div:last-child{border-right:0}.match-meta span{display:block;font-size:9px;color:var(--muted)}.match-meta b{display:block;font-size:11px;margin-top:3px;overflow-wrap:anywhere}.result-win{color:var(--green)}.result-loss{color:var(--red)}.result-half{color:var(--amber)}.result-push{color:var(--muted)}.match-note{font-size:10px;color:var(--muted);margin:8px 1px 0}.empty{text-align:center;color:var(--muted);font-size:12px;background:#f5f6f5;border-radius:10px;padding:16px;margin-top:12px}.footer{text-align:center;color:var(--muted);font-size:10px;margin-top:18px}.hidden{display:none!important}@media(max-width:560px){.wrap{padding-left:10px;padding-right:10px}.hero{padding-left:14px;padding-right:14px}.brand h1{font-size:20px}.card{padding:14px}.controls{gap:8px}select{font-size:12px}.net-box strong{font-size:42px}.backtest-grid{grid-template-columns:1fr 1fr}.live-metric b{font-size:16px}.match-item{padding:12px 9px}.match-teams{font-size:13px}.match-meta b{font-size:10px}}
 </style>
 </head>
-<body><div style="max-width:1100px;margin:16px auto;padding:14px 18px;background:#fff3cd;color:#664d03;border:1px solid #ffecb5;border-radius:10px;font-size:14px">旧规则历史存档：本页统计不再用于当前推荐。现行推荐仅为平博初盘水位差五步法，请返回首页查看。</div>
-<header class="hero"><div class="hero-inner"><div class="brand"><h1>Market Signal Model</h1><span class="live">全部规则 · 合并池</span></div><p>多规律合并 · 同场去重 · 逐场结算</p><div class="hero-meta"><span class="updated" id="updated">正在检查数据版本…</span><a class="nav" href="index.html">今日比赛 →</a></div></div></header>
+<body>
+<header class="hero"><div class="hero-inner"><div class="brand"><h1>赛后统计</h1><span class="live">五步水位差 · 实盘</span></div><p>平博初盘冻结 · 真实赛果 · 逐场结算</p><div class="hero-meta"><span class="updated" id="updated">正在检查数据版本…</span><a class="nav" href="index.html">今日比赛 →</a></div></div></header>
 <main class="wrap">
 <section class="card setup">
-  <div class="step">01 / 本赛季全季统计</div><h2 class="section-title" id="current-title">2026-27 · 选择联赛查看合并池</h2>
+  <div class="step">01 / 当前规则</div><h2 class="section-title">平博初盘水位差 · 五步推荐</h2>
   <div class="controls">
     <div class="field"><label for="league">联赛范围</label><select id="league"><option value="ALL">全部联赛</option></select></div>
-    <div class="field"><label>统计口径</label><input value="全部规则合并池" disabled></div>
+    <div class="field"><label for="status">比赛状态</label><select id="status"><option value="ALL">全部推荐</option><option value="SETTLED">已结算</option><option value="PENDING">待结算</option></select></div>
   </div>
-  <p class="hint" id="current-hint">统计与比赛明细每日中午更新，含全部已结算推荐。按联赛筛选后，下方数据同步变化。</p>
+  <p class="hint">只统计 0.20～0.40 水位差、买低水方的新规则。土超观察不推，旧规则及 S/A/B/C 分级不再进入本页。</p>
 </section>
-<div class="loading" id="loading">正在汇总本赛季盘路…</div><div class="error" id="error"></div>
+<div class="loading" id="loading">正在读取冻结推荐与真实赛果…</div><div class="error" id="error"></div>
 <div id="content" class="hidden">
 <section class="card">
-  <div class="step">02 / 本赛季盘路</div><h2 class="section-title" id="scope-title">全部联赛 · 合并池</h2>
-  <div class="rule-block">
-    <div class="rule-head">全部规则合并池</div>
-    <div class="rule-profit"><b id="tl-profit">—</b><span>单位盈亏</span></div>
-    <div class="rule-metrics"><div><b id="tl-n">—</b><span>注数</span></div><div><b id="tl-roi">—</b><span>ROI</span></div><div><b id="tl-span">—</b><span>首场→末场</span></div></div>
-    <div class="rule-outcomes" id="tl-outcomes"></div>
+  <div class="step">02 / 新规则实盘</div><h2 class="section-title" id="scope-title">全部联赛 · 累计结算</h2>
+  <div class="net-box"><strong id="live-profit">—</strong><span>按每场冻结买入水位计算的单位盈亏</span></div>
+  <div class="live-metrics">
+    <div class="live-metric"><b id="live-settled">0</b><span>已结算 / 总推荐</span></div>
+    <div class="live-metric"><b id="live-rate">—</b><span>赢盘率（扣走盘）</span></div>
+    <div class="live-metric"><b id="live-net">0</b><span>净胜场</span></div>
   </div>
-  <p class="hint" id="season-cutoff">—</p>
-  <p class="hint">所有规则命中合并成一个池统计：同一场比赛被多条规则同向命中，只结算一注，不重复计数；方向相反的直接剔除、不推荐。</p>
-  <p class="match-note" id="source-quality-note">正在读取统计档案…</p>
+  <div class="outcomes" id="live-outcomes"></div>
+  <p class="hint" id="live-note">—</p>
 </section>
 <section class="card">
-  <div class="step">03 / 独立回测</div><h2 class="section-title">近七个赛季逐季表现</h2>
-  <div class="backtest-block"><div class="backtest-label">全部规则合并池（7季）</div><div class="backtest-meta" id="tl-meta"></div>
-  <div class="table-scroll" style="margin-top:9px"><table class="rule-table" id="tl-seasons"></table></div></div>
-  <div class="warning">历史回测不等于收益保证。本赛季统计不混入任何历史回测结果。</div>
+  <div class="step">03 / 独立历史回测</div><h2 class="section-title">15 联赛 · 近七季总成绩</h2>
+  <div class="backtest-grid">
+    <div class="backtest-item"><b id="bt-n">—</b><span>有效场次（扣走盘）</span></div>
+    <div class="backtest-item"><b id="bt-rate">—</b><span>赢盘率</span></div>
+    <div class="backtest-item"><b id="bt-net">—</b><span>净胜场</span></div>
+    <div class="backtest-item"><b id="bt-seasons">—</b><span>盈利赛季</span></div>
+  </div>
+  <p class="hint" id="bt-note">—</p>
+  <div class="warning">历史回测与上方上线后的实盘结算分开呈现，互不混算；历史成绩不代表未来收益。</div>
 </section>
 <section class="card">
-  <div class="step">04 / 具体比赛明细</div><h2 class="section-title" id="match-scope">全部联赛 · 全部</h2>
-  <p class="hint" style="margin:0 0 4px">每张卡片右上角标注由哪套规则选出。</p>
-  <div class="match-scroll" id="match-list"></div><div class="empty hidden" id="no-matches">当前筛选条件下暂无已结算推荐。</div>
+  <div class="step">04 / 冻结推荐明细</div><h2 class="section-title" id="match-scope">全部联赛 · 全部推荐</h2>
+  <p class="hint" style="margin:0 0 4px">先冻结初盘、方向和买入水位，赛后再结算；待结算场次的盈亏显示为“—”。</p>
+  <div class="match-list" id="match-list"></div><div class="empty hidden" id="no-matches">当前筛选条件下暂无推荐。</div>
 </section>
 <p class="footer">老杨足球实验室 · 数据复盘与概率研究，不构成投注建议</p>
 </div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let DATA,BACKTEST,SEASON;
+let DATA;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pct=v=>v==null?'—':(100*v).toFixed(1)+'%';
-const roi=v=>v==null?'—':(100*v).toFixed(1)+'%';
-const net=v=>(v>0?'+':'')+Number(v||0).toFixed(2);
-function allRows(){return Array.isArray(SEASON?.detail)?SEASON.detail:[]}
-function filterRows(){const l=$('league').value;return allRows().filter(r=>l==='ALL'||r.league_id===l).sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
-function summarize(rows){const n=rows.length,profit=rows.reduce((s,r)=>s+Number(r.profit||0),0),c={full_win:0,full_loss:0,half_win:0,half_loss:0,push:0};rows.forEach(r=>{if(c[r.result]!=null)c[r.result]++});return{n,profit,roi:n?profit/n:null,c}}
-function seasonTable(el,rows){$(el).innerHTML='<thead><tr><th>赛季</th><th>注数</th><th>ROI</th></tr></thead><tbody>'+(rows||[]).map(r=>`<tr><td>${esc(r.season)}</td><td>${r.n}</td><td class="net-value ${r.roi>=0?'net-win':'net-loss'}">${(100*r.roi).toFixed(1)}%</td></tr>`).join('')+'</tbody>'}
-function renderBacktest(){const p=BACKTEST.pool;if(p){$('tl-meta').innerHTML=`<span>${p.seasons}季 ${p.total_n??p.n}注</span><span>不亏场次 ${pct(p.no_loss_rate)}</span><span>ROI ${roi(p.roi)}</span><span>${p.positive_seasons}/${p.seasons}季盈利</span>`;seasonTable('tl-seasons',p.seasons_detail)}}
-function gradeLabel(m){const s=m.sources||[];return s.length>1?`${s.length}条规则同向`:(s[0]||'合并池')}
-function matchHtml(m){const outcome=m.result??m.outcome,side=m.side??m.selection,profit=m.profit??m.unit_profit,rawLine=m.line??m.home_line,resultClass=['full_win','全赢'].includes(outcome)?'result-win':['full_loss','全输'].includes(outcome)?'result-loss':['half_win','half_loss','赢半','输半'].includes(outcome)?'result-half':'result-push',line=side==='home'?Number(rawLine):-Number(rawLine),resultName={full_win:'全赢',full_loss:'全输',half_win:'赢半',half_loss:'输半',push:'走盘'}[outcome]||outcome;return`<article class="match-item"><div class="match-top"><span>${esc(String(m.date).slice(5))} · ${esc(m.league_name)}</span><span class="match-grade">${gradeLabel(m)}</span></div><div class="match-teams"><span class="match-home">${esc(m.home)}</span><span class="match-vs">VS</span><span class="match-away">${esc(m.away)}</span></div><div class="match-score">实际比分 ${esc(m.score)}</div><div class="match-meta"><div><span>推荐方向</span><b>${side==='home'?'主队':'客队'} ${line>0?'+':''}${line}</b></div><div><span>赛果</span><b class="${resultClass}">${esc(resultName)}</b></div><div><span>单位盈亏</span><b class="${profit>0?'result-win':profit<0?'result-loss':'result-push'}">${net(profit)}</b></div></div></article>`}
-function blockStats(id,rows){const s=summarize(rows);const p=$(id+'-profit');p.textContent=s.n?net(s.profit):'—';p.style.color=s.profit>0?'var(--green)':s.profit<0?'var(--red)':'var(--ink)';
- $(id+'-n').textContent=s.n;$(id+'-roi').textContent=s.n?roi(s.roi):'—';
- const ds=rows.map(r=>r.date).sort();$(id+'-span').textContent=ds.length?`${ds[0].slice(5)}→${ds[ds.length-1].slice(5)}`:'—';
- $(id+'-outcomes').innerHTML=`<span>全赢 ${s.c.full_win}</span><span>全输 ${s.c.full_loss}</span><span>赢半 ${s.c.half_win}</span><span>输半 ${s.c.half_loss}</span><span>走盘 ${s.c.push}</span>`}
-function render(){const all=allRows(),lg=$('league').value,rows=filterRows();
- const leagueName=$('league').selectedOptions[0].textContent;
- $('scope-title').textContent=leagueName;$('match-scope').textContent=`${leagueName} · 合并池`;
- $('season-cutoff').textContent=`统计范围：${SEASON.season||''} 开季至今（数据更新至 ${SEASON.data_through||SEASON.cutoff||''}，推荐明细最后一场 ${SEASON.cutoff||''}），逐场按真实盘口与真实水位结算；走盘不计盈亏。`;
- blockStats('tl',all.filter(r=>lg==='ALL'||r.league_id===lg));
- $('match-list').innerHTML=rows.length?rows.map(matchHtml).join(''):'';$('no-matches').classList.toggle('hidden',rows.length>0)}
-async function init(){try{const[live,backtest,season]=await Promise.all([fetch('data/public_predictions.json?'+Date.now()),fetch('data/fusion_report.json?'+Date.now()),fetch('data/season_backtest_2627.json?'+Date.now())]);if(!live.ok||!backtest.ok||!season.ok)throw new Error('统计数据暂时无法读取');DATA=await live.json();BACKTEST=await backtest.json();SEASON=await season.json();
- const names={};allRows().forEach(r=>{names[r.league_id]=r.league_name});
- $('league').innerHTML='<option value="ALL">全部联赛</option>'+Object.entries(names).sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'zh-CN')).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('');
- $('current-title').textContent=`${SEASON.season||'2026-27'} · 更新至 ${SEASON.data_through||SEASON.cutoff||''}`;
- $('current-hint').textContent=`本赛季开季至今全部已结算推荐，共 ${allRows().length} 注；统计与明细使用同一批比赛、同一套筛选。`;
- $('source-quality-note').textContent='真实赛果＋真实机构收盘盘口，固定水位按各场真实赔率结算；同场同向只结算一次，反向冲突不推荐。合并池与明细使用同一数据源。';
- $('updated').textContent=`数据更新：${DATA.generated_at.replace('T',' ').replace('+00:00',' UTC')}`;
- $('content').classList.remove('hidden');render();renderBacktest()}catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block'}finally{$('loading').classList.add('hidden')}}
-$('league').addEventListener('change',render);init();
+const num=v=>Number(v||0), signed=v=>(v>0?'+':'')+num(v).toFixed(2);
+const resultName={full_win:'全赢',full_loss:'全输',half_win:'赢半',half_loss:'输半',push:'走盘'};
+function summarize(rows){
+ const settled=rows.filter(r=>r.result),c={full_win:0,full_loss:0,half_win:0,half_loss:0,push:0};
+ settled.forEach(r=>c[r.result]++);
+ const wins=c.full_win+c.half_win*.5,losses=c.full_loss+c.half_loss*.5,profit=settled.reduce((s,r)=>s+num(r.profit),0);
+ return{settled:settled.length,total:rows.length,profit,rate:wins+losses?100*wins/(wins+losses):null,net:wins-losses,c};
+}
+function filtered(){const league=$('league').value,status=$('status').value;return DATA.items.filter(r=>(league==='ALL'||r.league===league)&&(status==='ALL'||(status==='SETTLED')===!!r.result))}
+function selection(r){const line=r.side==='home'?num(r.line):-num(r.line),team=r.side==='home'?r.home:r.away;return`${team} ${line>0?'+':''}${line}`}
+function matchHtml(r){
+ const name=r.result?resultName[r.result]:'待结算',cls=!r.result?'pending':r.result==='full_win'?'result-win':r.result==='full_loss'?'result-loss':r.result==='push'?'result-push':'result-half';
+ const profit=r.result?signed(r.profit):'—',score=r.score?`实际比分 ${r.score}`:'等待真实赛果';
+ return`<article class="match-item"><div class="match-top"><span>${esc(r.date.slice(5))} ${esc(r.time)} · ${esc(r.league_cn)}</span><span class="match-status ${!r.result?'pending':''}">${name}</span></div><div class="match-teams"><span class="match-home">${esc(r.home)}</span><span class="match-vs">VS</span><span class="match-away">${esc(r.away)}</span></div><div class="match-score">${score}</div><div class="match-meta"><div><span>低水买入方向</span><b>${esc(selection(r))}</b></div><div><span>初盘水位 / 差值</span><b>${num(r.buy_water).toFixed(2)} / ${num(r.spread).toFixed(2)}</b></div><div><span>单位盈亏</span><b class="${cls}">${profit}</b></div></div><p class="match-note">平博初盘 · 冻结于 ${esc(r.frozen_at||'赛前')} · 下注方休息 ${r.rest??'—'} 天</p></article>`;
+}
+function render(){
+ const rows=filtered(),s=summarize(rows),leagueName=$('league').selectedOptions[0].textContent,statusName=$('status').selectedOptions[0].textContent;
+ $('scope-title').textContent=`${leagueName} · 累计结算`;$('match-scope').textContent=`${leagueName} · ${statusName}`;
+ $('live-profit').textContent=s.settled?signed(s.profit):'—';$('live-profit').style.color=s.profit>0?'var(--green)':s.profit<0?'var(--red)':'var(--ink)';
+ $('live-settled').textContent=`${s.settled} / ${s.total}`;$('live-rate').textContent=s.rate==null?'—':s.rate.toFixed(2)+'%';$('live-net').textContent=signed(s.net);
+ $('live-outcomes').innerHTML=`<span>全赢 ${s.c.full_win}</span><span>赢半 ${s.c.half_win}</span><span>走盘 ${s.c.push}</span><span>输半 ${s.c.half_loss}</span><span>全输 ${s.c.full_loss}</span><span>待结算 ${s.total-s.settled}</span>`;
+ $('live-note').textContent=`本页自新规则上线起累计，共冻结 ${DATA.summary.recommended} 场推荐。赢盘率=(全赢+赢半÷2)÷(全赢+赢半÷2+全输+输半÷2)，走盘不进入分母。`;
+ const sorted=[...rows].sort((a,b)=>!!a.result-!!b.result||`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+ $('match-list').innerHTML=sorted.map(matchHtml).join('');$('no-matches').classList.toggle('hidden',rows.length>0);
+}
+async function init(){try{
+ const response=await fetch('data/asian_water_results.json?'+Date.now());if(!response.ok)throw new Error('赛后统计数据暂时无法读取');DATA=await response.json();
+ if(DATA.version!=='asian-water-results-v1')throw new Error('统计版本不一致');
+ const names={};DATA.items.forEach(r=>names[r.league]=r.league_cn);
+ $('league').innerHTML='<option value="ALL">全部联赛</option>'+Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1],'zh-CN')).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('');
+ const b=DATA.backtest;$('bt-n').textContent=b.n.toLocaleString();$('bt-rate').textContent=b.effective_win_rate.toFixed(2)+'%';$('bt-net').textContent=signed(b.net_wins);$('bt-seasons').textContent=`${b.positive_seasons}/${b.seasons}`;
+ $('bt-note').textContent=`七季最低单季赢盘率 ${b.lowest_season_rate.toFixed(2)}%；使用平博单家初盘、水位差 ${b.band}、买低水方，赢盘率扣走盘。`;
+ $('updated').textContent=`赛果更新：${DATA.generated_at.replace('T',' ').replace('+00:00',' UTC')}`;
+ $('content').classList.remove('hidden');render();
+ }catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block'}finally{$('loading').classList.add('hidden')}}
+$('league').addEventListener('change',render);$('status').addEventListener('change',render);init();
 </script>
 </body>
 </html>

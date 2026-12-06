@@ -1,0 +1,75 @@
+import unittest
+from datetime import datetime, timezone
+
+from build_asian_water_results import build_results, freeze_item, summarize
+
+
+TEAMS = {"主队": "Home FC", "客队": "Away FC"}
+
+
+def feed_item(**changes):
+    item = {
+        "league": "E0", "league_cn": "英超", "date": "2026-12-06", "time": "20:00",
+        "match_id": "m1", "home": "主队", "away": "客队", "line": -0.5,
+        "spread": -0.20, "side": "home", "buy_water": 0.80,
+        "other_water": 1.00, "rest": 7, "frozen_at": "2026-12-06 12:00",
+    }
+    item.update(changes)
+    return item
+
+
+def archive(hg=None, ag=None):
+    actual = None if hg is None else {"home_goals": hg, "away_goals": ag, "date": "2026-12-06"}
+    return {"matches": {"x": {
+        "league_id": "E0", "home": "主队", "away": "客队",
+        "home_source": "Home FC", "away_source": "Away FC",
+        "kickoff_beijing": "2026-12-06T20:00:00+08:00", "actual": actual,
+    }}}
+
+
+class AsianWaterResultsTests(unittest.TestCase):
+    def test_pending_pick_is_frozen_before_result(self):
+        result = build_results({"generated_at": "2026-12-06T12:00:00+08:00", "items": [feed_item()]},
+                               archive(), team_en=TEAMS)
+        self.assertEqual(result["summary"]["recommended"], 1)
+        self.assertEqual(result["summary"]["pending"], 1)
+        self.assertIsNone(result["items"][0]["result"])
+
+    def test_home_win_uses_frozen_buy_water(self):
+        result = build_results({"items": [feed_item()]}, archive(2, 0), team_en=TEAMS)
+        row = result["items"][0]
+        self.assertEqual(row["result"], "full_win")
+        self.assertAlmostEqual(row["profit"], 0.80)
+        self.assertEqual(result["summary"]["effective_win_rate"], 100.0)
+
+    def test_away_side_settles_opposite_direction(self):
+        pick = feed_item(side="away", line=-0.5, buy_water=0.79)
+        result = build_results({"items": [pick]}, archive(1, 1), team_en=TEAMS)
+        self.assertEqual(result["items"][0]["result"], "full_win")
+        self.assertAlmostEqual(result["items"][0]["profit"], 0.79)
+
+    def test_push_excluded_from_effective_rate(self):
+        rows = [
+            {"result": "full_win", "profit": 0.8},
+            {"result": "push", "profit": 0.0},
+            {"result": "full_loss", "profit": -1.0},
+        ]
+        summary = summarize(rows)
+        self.assertEqual(summary["settled"], 3)
+        self.assertEqual(summary["effective_win_rate"], 50.0)
+
+    def test_existing_freeze_cannot_be_overwritten(self):
+        old = freeze_item(feed_item(), "2026-12-06T12:00:00+08:00")
+        changed = feed_item(buy_water=0.50, side="away")
+        result = build_results({"items": [changed]}, archive(), {"items": [old]}, TEAMS)
+        self.assertEqual(len(result["items"]), 1)
+        self.assertEqual(result["items"][0]["buy_water"], 0.80)
+        self.assertEqual(result["items"][0]["side"], "home")
+
+    def test_turkiye_never_enters_live_ledger(self):
+        with self.assertRaises(ValueError):
+            freeze_item(feed_item(league="T1"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

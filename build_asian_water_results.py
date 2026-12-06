@@ -1,0 +1,198 @@
+"""冻结平博初盘水位差推荐，并用赛前归档中的真实赛果结算。
+
+云主机每次采集后运行：把新推荐追加到账本，旧推荐不会被新feed覆盖。
+GitHub Actions每小时运行：读取最新赛果，更新已结算明细和待结算状态。
+
+结算只使用推荐冻结时的盘口与买入水位，不使用收盘盘口倒推。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+from asian_water_rules import settle_home
+
+VERSION = "asian-water-results-v1"
+BACKTEST = {
+    "leagues": 15, "seasons": 7, "n": 5824,
+    "effective_win_rate": 54.66, "net_wins": 497.5,
+    "positive_seasons": 7, "lowest_season_rate": 51.64,
+    "band": "0.20~0.40", "push_excluded": True,
+}
+RESULT_NAME = {
+    1.0: "full_win", 0.5: "half_win", 0.0: "push",
+    -0.5: "half_loss", -1.0: "full_loss",
+}
+
+
+def norm(value) -> str:
+    return re.sub(r"[^0-9a-z]+", "", str(value or "").casefold())
+
+
+def read_json(path: Path, default=None):
+    if not path.exists():
+        return default
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def item_date(item: dict, generated_at: str = "") -> str:
+    if item.get("date"):
+        return item["date"]
+    # 兼容首版feed的 MM-DD HH:mm；跨年时按feed生成时间推断。
+    stamp = str(item.get("kickoff") or "")
+    try:
+        month, day = int(stamp[0:2]), int(stamp[3:5])
+        base = datetime.fromisoformat(str(generated_at).replace("Z", "+00:00"))
+        year = base.year
+        if base.month == 1 and month == 12:
+            year -= 1
+        elif base.month == 12 and month == 1:
+            year += 1
+        return f"{year:04d}-{month:02d}-{day:02d}"
+    except (ValueError, TypeError):
+        raise ValueError(f"推荐缺少可识别日期：{item}")
+
+
+def item_key(item: dict) -> str:
+    if item.get("match_id"):
+        return f"dq:{item['match_id']}"
+    return "|".join((item["league"], item["date"], item["home"], item["away"]))
+
+
+def freeze_item(raw: dict, feed_generated_at: str) -> dict:
+    date = item_date(raw, feed_generated_at)
+    item = {
+        "league": raw["league"], "league_cn": raw.get("league_cn") or raw["league"],
+        "date": date, "time": raw.get("time") or str(raw.get("kickoff") or "")[6:],
+        "match_id": raw.get("match_id"), "home": raw["home"], "away": raw["away"],
+        "line": float(raw["line"]), "spread": float(raw["spread"]),
+        "side": raw["side"], "buy_water": float(raw["buy_water"]),
+        "other_water": float(raw["other_water"]), "rest": raw.get("rest"),
+        "frozen_at": raw.get("frozen_at") or feed_generated_at,
+        "result": None, "score": None, "profit": None,
+    }
+    if item["side"] not in {"home", "away"}:
+        raise ValueError(f"推荐方向无效：{raw}")
+    if item["league"] == "T1":
+        raise ValueError("土超只能观察，不能进入赛后实盘台账")
+    if not item["buy_water"] < item["other_water"]:
+        raise ValueError(f"买入方不是低水：{raw}")
+    item["key"] = item_key(item)
+    return item
+
+
+def result_index(archive: dict, team_en: dict) -> dict:
+    """以联赛＋北京日期＋英文源队名索引真实赛果，避免中文简称误配。"""
+    index = {}
+    records = (archive.get("matches") or {}).values()
+    for record in records:
+        actual = record.get("actual")
+        if not actual or actual.get("home_goals") is None or actual.get("away_goals") is None:
+            continue
+        date = str(record.get("kickoff_beijing") or "")[:10] or actual.get("date")
+        home = record.get("home_source") or team_en.get(record.get("home")) or record.get("home")
+        away = record.get("away_source") or team_en.get(record.get("away")) or record.get("away")
+        key = (record.get("league_id"), date, norm(home), norm(away))
+        # 同一键若出现多条，不静默选择：标成歧义，结算时跳过。
+        value = {
+            "home_goals": int(actual["home_goals"]),
+            "away_goals": int(actual["away_goals"]),
+        }
+        if key in index and index[key] != value:
+            index[key] = None
+        else:
+            index[key] = value
+    return index
+
+
+def settle_item(item: dict, actual: dict) -> dict:
+    hg, ag = actual["home_goals"], actual["away_goals"]
+    home_unit = settle_home(hg - ag + item["line"])
+    unit = home_unit if item["side"] == "home" else -home_unit
+    result = RESULT_NAME[unit]
+    profit = unit * item["buy_water"] if unit > 0 else unit
+    return {
+        **item, "score": f"{hg}-{ag}", "result": result,
+        "profit": round(profit, 4), "win_eq": 1.0 if unit == 1 else 0.5 if unit == 0.5 else 0.0,
+        "loss_eq": 1.0 if unit == -1 else 0.5 if unit == -0.5 else 0.0,
+        "push_eq": 1.0 if unit == 0 else 0.0,
+    }
+
+
+def summarize(items: list[dict]) -> dict:
+    settled = [x for x in items if x.get("result")]
+    counts = {name: sum(x["result"] == name for x in settled) for name in RESULT_NAME.values()}
+    wins = counts["full_win"] + 0.5 * counts["half_win"]
+    losses = counts["full_loss"] + 0.5 * counts["half_loss"]
+    profit = sum(float(x.get("profit") or 0) for x in settled)
+    return {
+        "recommended": len(items), "settled": len(settled), "pending": len(items) - len(settled),
+        "profit": round(profit, 4), "roi": round(profit / len(settled), 6) if settled else None,
+        "effective_win_rate": round(100 * wins / (wins + losses), 4) if wins + losses else None,
+        "net_wins": round(wins - losses, 4), **counts,
+    }
+
+
+def build_results(feed: dict, archive: dict, existing: dict | None = None,
+                  team_en: dict | None = None, now: datetime | None = None) -> dict:
+    team_en = team_en or {}
+    frozen = {}
+    for old in (existing or {}).get("items", []):
+        frozen[old["key"]] = dict(old)
+    for raw in feed.get("items", []):
+        item = freeze_item(raw, feed.get("generated_at") or "")
+        # 已冻结的初盘、方向、水位不得被后续采集覆盖。
+        frozen.setdefault(item["key"], item)
+
+    actuals = result_index(archive, team_en)
+    items = []
+    for old in frozen.values():
+        home_en = team_en.get(old["home"], old["home"])
+        away_en = team_en.get(old["away"], old["away"])
+        actual = actuals.get((old["league"], old["date"], norm(home_en), norm(away_en)))
+        if actual:
+            item = settle_item(old, actual)
+        else:
+            # 赛果源短暂缺行时保留已经确认的结算，不回退成待结算。
+            item = dict(old)
+            item.setdefault("result", None)
+            item.setdefault("score", None)
+            item.setdefault("profit", None)
+        items.append(item)
+    items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
+    by_league = {}
+    for league in sorted({x["league"] for x in items}):
+        by_league[league] = summarize([x for x in items if x["league"] == league])
+    stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
+    return {
+        "version": VERSION, "generated_at": stamp,
+        "rule": {"lo": 0.20, "hi": 0.40, "source": "平博单家初盘", "selection": "买低水方"},
+        "backtest": dict(BACKTEST), "summary": summarize(items),
+        "by_league": by_league, "items": items,
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--feed", default="data/asian_water.json")
+    ap.add_argument("--archive", default="data/prediction_archive.json")
+    ap.add_argument("--existing", default="data/asian_water_results.json")
+    ap.add_argument("--teams", default="球队中英对照.json")
+    ap.add_argument("--out", default="data/asian_water_results.json")
+    args = ap.parse_args()
+    feed = read_json(Path(args.feed), {})
+    archive = read_json(Path(args.archive), {"matches": {}})
+    existing = read_json(Path(args.existing), {})
+    teams = read_json(Path(args.teams), {})
+    result = build_results(feed, archive, existing, teams)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(f"✓ {out}  推荐{result['summary']['recommended']} / 已结算{result['summary']['settled']} / 待结算{result['summary']['pending']}")
+
+
+if __name__ == "__main__":
+    main()
