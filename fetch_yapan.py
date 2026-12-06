@@ -568,6 +568,9 @@ def main() -> int:
         print(f"\n⚠ {len(errors)} 条失败：")
         for e in errors[:10]:
             print("   ", e)
+        if not new_rows:
+            # 自动发布时不能把“采集全失败”伪装成一次成功更新。
+            return 2
     return 0
 
 
