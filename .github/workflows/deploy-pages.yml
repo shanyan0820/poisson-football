@@ -15,6 +15,11 @@ on:
       - season_backtest.py
       - test_season_backtest.py
       - data/fusion_report.json
+      - data/asian_water.json
+      - asian_water_rules.py
+      - build_asian_water_feed.py
+      - fetch_yapan.py
+      - 球队中英对照.json
       - .github/workflows/deploy-pages.yml
   schedule:
     # 每小时 UTC 00 分同步；北京时间12:00（UTC 04:00）生成主源周期，13:00（UTC 05:00）补ESPN并优先读取真实让球初盘，其余整点只同步赛果。
@@ -40,21 +45,22 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: pip install -r requirements.txt numpy
-      - name: Collect Pinnacle opening Asian water (12:00 and 00:00 Beijing)
+      - name: Validate cloud-collected Asian-water recommendation feed
         run: |
-          if [[ "${{ github.event_name }}" != "schedule" || "$(date -u +%H)" == "04" || "$(date -u +%H)" == "16" ]]; then
-            python fetch_yapan.py --refresh-rest --days 5
-          else
-            echo "Hourly result-only run: reuse the frozen opening-water snapshots."
-          fi
-      - name: Build Asian-water recommendation feed
-        run: |
-          if [[ -f locked_open.csv ]]; then
-            python build_asian_water_feed.py --lock locked_open.csv --out data/asian_water.json
-          elif [[ ! -f data/asian_water.json ]]; then
-            echo "No Asian-water feed available" >&2
-            exit 1
-          fi
+          # 懂球帝会拦截 GitHub 海外runner；平博初盘由中国区云主机每日12:00/00:00采集并随本仓库推送。
+          # Actions只消费已冻结的feed，不在海外重复采集，也不覆盖云主机生成时间。
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('data/asian_water.json')
+          assert p.is_file() and p.stat().st_size > 0, '缺少云主机水位差推荐feed'
+          d = json.loads(p.read_text(encoding='utf-8'))
+          assert d['lo'] == 0.20 and d['hi'] == 0.40
+          assert d['stats']['recommended'] == len(d['items'])
+          assert all(x['buy_water'] < x['other_water'] for x in d['items'])
+          assert all(x['league'] != 'T1' for x in d['items'])
+          print(f"Cloud feed OK: {d['stats']}")
+          PY
       - name: Fetch real results and generate league data
         run: python generate_data.py
       - name: Run model and prediction tests
