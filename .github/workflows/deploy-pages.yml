@@ -40,6 +40,21 @@ jobs:
           python-version: '3.11'
       - name: Install Python dependencies
         run: pip install -r requirements.txt numpy
+      - name: Collect Pinnacle opening Asian water (12:00 and 00:00 Beijing)
+        run: |
+          if [[ "${{ github.event_name }}" != "schedule" || "$(date -u +%H)" == "04" || "$(date -u +%H)" == "16" ]]; then
+            python fetch_yapan.py --refresh-rest --days 5
+          else
+            echo "Hourly result-only run: reuse the frozen opening-water snapshots."
+          fi
+      - name: Build Asian-water recommendation feed
+        run: |
+          if [[ -f locked_open.csv ]]; then
+            python build_asian_water_feed.py --lock locked_open.csv --out data/asian_water.json
+          elif [[ ! -f data/asian_water.json ]]; then
+            echo "No Asian-water feed available" >&2
+            exit 1
+          fi
       - name: Fetch real results and generate league data
         run: python generate_data.py
       - name: Run model and prediction tests
@@ -176,7 +191,10 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/predictions.json data/public_predictions.json data/prediction_archive.json data/research_archive.json data/research_report.json data/market_signal_backtest.json data/fusion_report.json
+          git add data/predictions.json data/public_predictions.json data/prediction_archive.json data/research_archive.json data/research_report.json data/market_signal_backtest.json data/asian_water.json
+          if [[ -f yapan_log.csv ]]; then git add yapan_log.csv; fi
+          if [[ -f locked_open.csv ]]; then git add locked_open.csv; fi
+          git add data/fusion_report.json
           if git diff --cached --quiet; then
             printf 'Prediction archive is already up to date.\n'
           else
