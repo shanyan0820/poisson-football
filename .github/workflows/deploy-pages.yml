@@ -205,7 +205,8 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html predictions.html _site/
-          cp data/leagues.json data/public_predictions.json data/fusion_report.json data/season_backtest_2627.json _site/data/
+          cp data/leagues.json data/public_predictions.json data/fusion_report.json data/season_backtest_2627.json data/asian_water.json _site/data/
+          test -s _site/data/asian_water.json
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
