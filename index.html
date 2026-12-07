@@ -117,7 +117,7 @@ function patternText(p){const pctv=v=>v==null?'—':(v*100).toFixed(1)+'%';const
 function recommendationHtml(r){
  const p=r.asian_water;
  if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
-  return `<div class="recommendation-v2 selected"><span class="rec-label">水位差推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球 · 水位差 ${p.spread>=0?'+':''}${p.spread.toFixed(2)}</span><span class="rec-reason"><b>分析依据｜</b>平博初盘水位差 0.20~0.40，买低水方；买入水位 ${p.buy_water.toFixed(2)}，对面 ${p.other_water.toFixed(2)}${p.rest==null?'':`，休息 ${p.rest} 天`}。</span></div>`}
+  return `<div class="recommendation-v2 selected"><span class="rec-label">水位差推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球 · 水位差 ${p.spread>=0?'+':''}${p.spread.toFixed(2)}</span></div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未满足平博初盘水位差五步条件，或该联赛不在推荐范围。</span></div>'}
 function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}
 function attachAsian(records,feed){
