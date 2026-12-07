@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,8 +29,20 @@ RESULT_NAME = {
 }
 
 
+CLUB_WORDS = {"fc", "afc", "cf", "sc", "ac", "as", "cd", "sv", "vfl", "vfb", "tsg", "bsc", "club",
+              "calcio", "ss", "usk", "krc", "kv", "kaa", "royal", "sporting", "de", "real", "atletico"}
+
+
 def norm(value) -> str:
     return re.sub(r"[^0-9a-z]+", "", str(value or "").casefold())
+
+
+def loose_key(value) -> str:
+    """去掉 FC/SC 等俱乐部前后缀后的词集合，用于跨源队名兜底匹配。"""
+    ascii_name = unicodedata.normalize("NFKD", str(value or "")).encode("ascii", "ignore").decode().casefold()
+    tokens = [token for token in re.split(r"[^0-9a-z]+", ascii_name) if token]
+    kept = [token for token in tokens if token not in CLUB_WORDS] or tokens
+    return "".join(sorted(kept))
 
 
 def read_json(path: Path, default=None):
@@ -84,28 +97,27 @@ def freeze_item(raw: dict, feed_generated_at: str) -> dict:
     return item
 
 
-def result_index(archive: dict, team_en: dict) -> dict:
-    """以联赛＋北京日期＋英文源队名索引真实赛果，避免中文简称误配。"""
-    index = {}
-    records = (archive.get("matches") or {}).values()
-    for record in records:
+def result_index(archive: dict, team_en: dict) -> tuple[dict, dict, set]:
+    """索引真实赛果：先用联赛＋北京日期＋英文源队名，再用忽略俱乐部前缀的词集合兜底。"""
+    index, loose, postponed = {}, {}, set()
+    for record in (archive.get("matches") or {}).values():
         actual = record.get("actual")
-        if not actual or actual.get("home_goals") is None or actual.get("away_goals") is None:
-            continue
-        date = str(record.get("kickoff_beijing") or "")[:10] or actual.get("date")
+        date = str(record.get("kickoff_beijing") or "")[:10] or str((actual or {}).get("date") or "")
         home = record.get("home_source") or team_en.get(record.get("home")) or record.get("home")
         away = record.get("away_source") or team_en.get(record.get("away")) or record.get("away")
         key = (record.get("league_id"), date, norm(home), norm(away))
-        # 同一键若出现多条，不静默选择：标成歧义，结算时跳过。
-        value = {
-            "home_goals": int(actual["home_goals"]),
-            "away_goals": int(actual["away_goals"]),
-        }
-        if key in index and index[key] != value:
-            index[key] = None
-        else:
-            index[key] = value
-    return index
+        lkey = (record.get("league_id"), date, loose_key(home), loose_key(away))
+        if record.get("result_status") == "postponed" and not actual:
+            postponed.update({key, lkey})
+            continue
+        if not actual or actual.get("home_goals") is None or actual.get("away_goals") is None:
+            continue
+        value = {"home_goals": int(actual["home_goals"]), "away_goals": int(actual["away_goals"])}
+        # 同一键若出现多条不同比分，不静默选择：标成歧义，结算时跳过。
+        for target in (index, loose):
+            k = key if target is index else lkey
+            target[k] = None if k in target and target[k] != value else value
+    return index, loose, postponed
 
 
 def settle_item(item: dict, actual: dict) -> dict:
@@ -147,12 +159,13 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         # 已冻结的初盘、方向、水位不得被后续采集覆盖。
         frozen.setdefault(item["key"], item)
 
-    actuals = result_index(archive, team_en)
+    actuals, loose, postponed = result_index(archive, team_en)
     items = []
     for old in frozen.values():
         home_en = team_en.get(old["home"], old["home"])
         away_en = team_en.get(old["away"], old["away"])
-        actual = actuals.get((old["league"], old["date"], norm(home_en), norm(away_en)))
+        key = (old["league"], old["date"], norm(home_en), norm(away_en))
+        actual = actuals.get(key) or loose.get((old["league"], old["date"], loose_key(home_en), loose_key(away_en)))
         if actual:
             item = settle_item(old, actual)
         else:
@@ -161,6 +174,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             item.setdefault("result", None)
             item.setdefault("score", None)
             item.setdefault("profit", None)
+            item["status_note"] = "postponed" if key in postponed else None
         items.append(item)
     items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
     by_league = {}

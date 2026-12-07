@@ -182,6 +182,9 @@ class FixtureParserTests(unittest.TestCase):
         self.assertEqual(map_espn_team("Nottingham Forest", ["Nott'm Forest", "Chelsea"]), "Nott'm Forest")
         self.assertEqual(map_espn_team("1. FC Nürnberg", ["Nurnberg", "Bochum"]), "Nurnberg")
         self.assertEqual(map_espn_team("KV Kortrijk", ["Kortrijk", "Oud-Heverlee Leuven"]), "Kortrijk")
+        # ESPN 常带 FC/SC 等前缀，需忽略前缀后唯一命中，否则赛果匹配不到冻结推荐。
+        self.assertEqual(map_espn_team("FC Twente", ["Twente", "Ajax"]), "Twente")
+        self.assertEqual(map_espn_team("ADO Den Haag", ["Den Haag", "Excelsior"]), "Den Haag")
         with self.assertRaises(ValueError):
             map_espn_team("Unknown FC", names)
 

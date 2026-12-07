@@ -70,6 +70,26 @@ class AsianWaterResultsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             freeze_item(feed_item(league="T1"), "")
 
+    def test_espn_prefix_names_still_settle(self):
+        archive_data = archive(3, 2)
+        archive_data["matches"]["x"]["home_source"] = "Go Ahead Eagles"
+        item = feed_item(home="前进之鹰", line=1.25, side="home", buy_water=0.81, other_water=1.02)
+        teams = {"主队": "Home FC", "客队": "Away FC", "前进之鹰": "Go Ahead Eagles", "特温特": "Twente"}
+        item["league"] = "N1"; item["away"] = "特温特"
+        archive_data["matches"]["x"]["league_id"] = "N1"
+        archive_data["matches"]["x"]["away_source"] = "Twente"
+        archive_data["matches"]["x"]["league_id"] = "N1"
+        result = build_results({"items": [item]}, archive_data, team_en=teams)
+        self.assertEqual(result["items"][0]["result"], "full_win")
 
-if __name__ == "__main__":
+    def test_postponed_match_is_marked_not_settled(self):
+        archive_data = archive()
+        archive_data["matches"]["x"]["result_status"] = "postponed"
+        result = build_results({"items": [feed_item()]}, archive_data, team_en=TEAMS)
+        row = result["items"][0]
+        self.assertIsNone(row["result"])
+        self.assertEqual(row["status_note"], "postponed")
+
+
+if __name__ == '__main__':
     unittest.main()

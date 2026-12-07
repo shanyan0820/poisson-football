@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import math
+import re
 import time
 import unicodedata
 import urllib.parse
@@ -148,6 +149,16 @@ def normalized_team(name: str) -> str:
     return "".join(c for c in ascii_name if c.isalnum())
 
 
+CLUB_WORDS = {"fc", "afc", "cf", "sc", "ac", "as", "cd", "sv", "vfl", "vfb", "tsg", "bsc", "club",
+              "calcio", "ss", "usk", "krc", "kv", "kaa", "royal", "sporting", "de", "real", "atletico"}
+
+
+def team_tokens(name: str) -> list[str]:
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    raw = [token for token in re.split(r"[^0-9a-z]+", ascii_name) if token]
+    return [token for token in raw if token not in CLUB_WORDS] or raw
+
+
 def map_espn_team(name: str, source_names: list[str]) -> str:
     if name in ESPN_TEAM_ALIASES:
         return ESPN_TEAM_ALIASES[name]
@@ -158,6 +169,15 @@ def map_espn_team(name: str, source_names: list[str]) -> str:
     aliases = {normalized_team(k): v for k, v in ESPN_TEAM_ALIASES.items()}
     if key in aliases:
         return aliases[key]
+    # 宽松匹配：忽略 FC/SC/AC 等俱乐部前缀，按词集合包含关系唯一命中。
+    tokens = team_tokens(name)
+    matches = []
+    for source in source_names:
+        source_tokens = team_tokens(source)
+        if tokens == source_tokens or set(tokens) <= set(source_tokens) or set(source_tokens) <= set(tokens):
+            matches.append(source)
+    if len(matches) == 1:
+        return matches[0]
     raise ValueError(f"ESPN 球队无法与赛果源对应：{name}")
 
 
@@ -879,7 +899,10 @@ def parse_espn_events(payloads: list[dict], league: dict, source_names: list[str
             item["espn_away"] = away_raw
             # ESPN 的 completed 状态和双方比分仅在终场后采用；进行中或字段缺失不生成赛果。
             status = event.get("status", {}).get("type", {})
-            if status.get("completed") or status.get("state") == "post":
+            status_blob = f"{status.get('name','')} {status.get('detail','')}".upper()
+            if "POSTPONED" in status_blob or "CANCELED" in status_blob or "CANCELLED" in status_blob:
+                item["postponed"] = True
+            if (status.get("completed") or status.get("state") == "post") and not item.get("postponed"):
                 try:
                     home_score = next(c["score"] for c in competitors if c["homeAway"] == "home")
                     away_score = next(c["score"] for c in competitors if c["homeAway"] == "away")
@@ -1028,6 +1051,48 @@ def load_result_fixtures(dataset: dict, now: datetime, fixtures: list[dict]) -> 
     return results
 
 
+def load_archive_result_fixtures(dataset: dict, archive: dict, now: datetime,
+                                 lookback_days: int = 3) -> list[dict]:
+    """补抓已离开预测窗口但仍未结算场次的 ESPN 赛果。
+
+    预测周期只覆盖 12 小时，若比赛在窗口内没拿到终场比分，出窗后就永远错过；
+    这里按归档中近几天的未结算场次回捞，避免长期卡在“待结算”。
+    """
+    leagues = {league["id"]: league for league in dataset["leagues"]}
+    per_league_days: dict[str, set] = {}
+    for record in (archive.get("matches") or {}).values():
+        league_id = record.get("league_id")
+        if record.get("actual") or league_id not in ESPN_RESULT_LEAGUES:
+            continue
+        kickoff = record.get("kickoff_utc")
+        if not kickoff:
+            continue
+        try:
+            moment = datetime.fromisoformat(kickoff).astimezone(UTC)
+        except ValueError:
+            continue
+        if moment > now or moment < now - timedelta(days=lookback_days):
+            continue
+        per_league_days.setdefault(league_id, set()).add(moment.date())
+    results = []
+    for league_id, days in per_league_days.items():
+        league = leagues.get(league_id)
+        if not league:
+            continue
+        source_names = sorted({match[key] for match in league["matches"]
+                               for key in ["home_source", "away_source"]})
+        for day in sorted(days):
+            start = datetime.combine(day, dt_time(0), UTC)
+            end = start + timedelta(days=1)
+            try:
+                payload = fetch_json(espn_scoreboard_url(ESPN_RESULT_LEAGUES[league_id], day))
+                results.extend(parse_espn_events([payload], league, source_names, start, end))
+            except Exception:
+                # 补抓失败只影响这一天，不中断整批发布。
+                continue
+    return results
+
+
 def find_result(fixture: dict, league: dict, max_day_difference: int = 3) -> dict | None:
     fixture_date = datetime.fromisoformat(fixture["kickoff_beijing"]).date()
     candidates = []
@@ -1062,11 +1127,21 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
     now = now.astimezone(UTC)
     espn_results = {result_identity(fixture): fixture["actual"] for fixture in (result_fixtures or [])
                     if fixture.get("actual")}
+    espn_postponed = {result_identity(fixture) for fixture in (result_fixtures or [])
+                      if fixture.get("postponed") and not fixture.get("actual")}
     archive.setdefault("version", 1)
     archive.setdefault("matches", {})
     leagues = {l["id"]: l for l in dataset["leagues"]}
     elo_maps = build_elo_maps(dataset)
     for saved in archive["matches"].values():
+        if not saved.get("actual"):
+            key = (saved.get("league_id"), saved.get("home_source"), saved.get("away_source"),
+                   saved.get("source_date"))
+            if key in espn_results:
+                saved["actual"] = dict(espn_results[key])
+                saved["status"] = "finished" if saved.get("predictions") else "finished_untracked"
+            elif key in espn_postponed:
+                saved["result_status"] = "postponed"
         saved.pop("total_market", None)
         saved.pop("total_market_history", None)
         for prediction in saved.get("predictions", {}).values():
@@ -1145,6 +1220,8 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
             record["status"] = "finished" if record["predictions"] else "finished_untracked"
         elif record["predictions"]:
             record["status"] = "scheduled" if datetime.fromisoformat(fixture["kickoff_utc"]) > now else "awaiting_result"
+        if not record.get("actual") and result_identity(fixture) in espn_postponed:
+            record["result_status"] = "postponed"
     return archive
 
 
@@ -1613,11 +1690,13 @@ def main() -> None:
         fixtures = archived_window_fixtures(archive, now)
         coverage = previous.get("coverage", [])
         # 仍读取公开赛程接口的完场状态，但不把新比赛加入当前预测周期。
-        result_fixtures = load_result_fixtures(dataset, now, fixtures)
+        result_fixtures = [*load_result_fixtures(dataset, now, fixtures),
+                           *load_archive_result_fixtures(dataset, archive, now)]
         run_mode = "settle_only"
     else:
         fixtures, coverage = load_daily_fixtures(dataset, now)
-        result_fixtures = [*fixtures, *load_result_fixtures(dataset, now, fixtures)]
+        result_fixtures = [*fixtures, *load_result_fixtures(dataset, now, fixtures),
+                           *load_archive_result_fixtures(dataset, archive, now)]
         run_mode = "full"
     archive = update_prediction_archive(archive, fixtures, dataset, now, result_fixtures=result_fixtures)
     public = build_public_dataset(dataset, archive, fixtures, coverage, now, run_mode)

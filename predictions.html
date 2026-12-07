@@ -67,7 +67,7 @@ function summarize(rows){
 function filtered(){const league=$('league').value,status=$('status').value;return DATA.items.filter(r=>(league==='ALL'||r.league===league)&&(status==='ALL'||(status==='SETTLED')===!!r.result))}
 function selection(r){const line=r.side==='home'?num(r.line):-num(r.line),team=r.side==='home'?r.home:r.away;return`${team} ${line>0?'+':''}${line}`}
 function matchHtml(r){
- const name=r.result?resultName[r.result]:'待结算',cls=!r.result?'pending':r.result==='full_win'?'result-win':r.result==='full_loss'?'result-loss':r.result==='push'?'result-push':'result-half';
+ const name=r.result?resultName[r.result]:(r.status_note==='postponed'?'延期':'待结算'),cls=!r.result?'pending':r.result==='full_win'?'result-win':r.result==='full_loss'?'result-loss':r.result==='push'?'result-push':'result-half';
  const lineText=r.line>0?`客让 ${num(r.line).toFixed(2)} 球`:r.line<0?`主让 ${Math.abs(num(r.line)).toFixed(2)} 球`:'平手';
  const score=r.score?esc(r.score):'—';
  return`<article class="match-item"><div class="match-top"><span>${esc(r.date.slice(5))} ${esc(r.time)} · ${esc(r.league_cn)}</span><span class="match-status ${!r.result?'pending':''}">${name}</span></div><div class="match-teams"><span class="match-home">${esc(r.home)}</span><span class="match-vs">VS</span><span class="match-away">${esc(r.away)}</span></div><div class="match-meta"><div><span>盘口</span><b>${lineText}</b></div><div><span>比分</span><b>${score}</b></div><div><span>结果</span><b class="${cls}">${name}</b></div></div></article>`;
