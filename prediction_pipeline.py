@@ -793,9 +793,9 @@ def prediction_window(now: datetime) -> tuple[datetime, datetime]:
     return start, start + timedelta(days=1)
 
 
-def espn_supplement_enabled(now: datetime) -> bool:
-    """北京时间13:00起补主联赛缺失赛程，并允许明确标注的欧赔等效盘口。"""
-    return now.astimezone(BEIJING).hour >= 13
+def espn_supplement_enabled(now: datetime, primary_stale: bool = False) -> bool:
+    """北京时间13:00起补主联赛缺失赛程；主源已滞后时立即补，避免首页空窗。"""
+    return primary_stale or now.astimezone(BEIJING).hour >= 13
 
 
 def in_fixture_window(kickoff: datetime, start: datetime | date, end: datetime | None = None) -> bool:
@@ -979,7 +979,7 @@ def load_daily_fixtures(dataset: dict, now: datetime) -> tuple[list[dict], list[
     end_utc = window_end.astimezone(UTC)
     days = sorted({start_utc.date(), end_utc.date()})
     espn_errors = {}
-    supplement_main = espn_supplement_enabled(now)
+    supplement_main = espn_supplement_enabled(now, freshness["stale"])
     espn_slugs = {**MAIN_ESPN_LEAGUES, **ESPN_LEAGUES} if supplement_main else dict(ESPN_LEAGUES)
     for league_id, slug in espn_slugs.items():
         league = leagues[league_id]

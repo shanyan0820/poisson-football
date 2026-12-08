@@ -310,20 +310,32 @@ class FixtureParserTests(unittest.TestCase):
         self.assertEqual(main["supplemented_fixtures"], 1)
         self.assertIn("warning", main)
 
-    def test_main_espn_supplement_waits_until_beijing_13(self):
+    def test_main_espn_supplement_waits_until_beijing_13_when_primary_is_fresh(self):
+        league = {**sample_league(), "id": "E0"}
+        fresh_csv = "Div,Date,Time,HomeTeam,AwayTeam\r\nE0,23/11/2026,20:00,Alpha,Beta\r\n"
+        with patch("prediction_pipeline.MAIN_FIXTURE_LEAGUES", {"E0"}), \
+             patch("prediction_pipeline.MAIN_ESPN_LEAGUES", {"E0": "eng.1"}), \
+             patch("prediction_pipeline.ESPN_LEAGUES", {}), \
+             patch("prediction_pipeline.fetch_csv", return_value=fresh_csv), \
+             patch("prediction_pipeline.fetch_json", side_effect=AssertionError("主源新鲜时13点前不应请求ESPN补源")):
+            fixtures, coverage = load_daily_fixtures({"leagues": [league]}, datetime(2026, 11, 23, 4, tzinfo=timezone.utc))
+        main = next(x for x in coverage if x["league_id"] == "E0")
+        self.assertFalse(main["primary_stale"])
+
+    def test_main_espn_supplement_runs_before_13_when_primary_is_stale(self):
         league = {**sample_league(), "id": "E0"}
         old_csv = "Div,Date,Time,HomeTeam,AwayTeam\r\nE0,22/11/2026,05:00,Alpha,Beta\r\n"
+        calls = []
         with patch("prediction_pipeline.MAIN_FIXTURE_LEAGUES", {"E0"}), \
              patch("prediction_pipeline.MAIN_ESPN_LEAGUES", {"E0": "eng.1"}), \
              patch("prediction_pipeline.ESPN_LEAGUES", {}), \
              patch("prediction_pipeline.fetch_csv", return_value=old_csv), \
-             patch("prediction_pipeline.fetch_json", side_effect=AssertionError("13点前不应请求主联赛ESPN补源")):
+             patch("prediction_pipeline.fetch_json", side_effect=lambda url: calls.append(url) or {"events": []}):
             fixtures, coverage = load_daily_fixtures({"leagues": [league]}, datetime(2026, 11, 23, 4, tzinfo=timezone.utc))
-        self.assertEqual(fixtures, [])
         main = next(x for x in coverage if x["league_id"] == "E0")
         self.assertTrue(main["primary_stale"])
-        self.assertEqual(main["supplemented_fixtures"], 0)
-        self.assertIn("13点后", main["warning"])
+        self.assertTrue(calls)
+        self.assertIn("ESPN已核对", main["source"])
 
 
 class MarketModelTests(unittest.TestCase):
