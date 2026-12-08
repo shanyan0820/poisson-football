@@ -19,7 +19,7 @@
 <header class="hero"><div class="hero-inner"><div class="brand"><h1>赛后统计</h1><span class="live">模型推荐 · 实盘</span></div><p>赛前冻结 · 真实赛果 · 逐场结算</p><div class="hero-meta"><span class="updated" id="updated">正在检查数据版本…</span><a class="nav" href="index.html">今日比赛 →</a></div></div></header>
 <main class="wrap">
 <section class="card setup">
-  <div class="step">01 / 统计范围</div><h2 class="section-title">联赛与结算状态</h2>
+  <div class="step">01 / 统计范围</div><h2 class="section-title">联赛范围</h2>
   <div class="controls">
     <div class="field"><label for="league">联赛范围</label><select id="league"><option value="ALL">全部联赛</option></select></div>
   </div>
@@ -76,7 +76,7 @@ function render(){
  const rows=filtered(),s=summarize(rows),leagueName=$('league').selectedOptions[0].textContent;
  $('scope-title').textContent=`${leagueName} · 已结算`;
  $('live-rate').textContent=s.rate==null?'—':s.rate.toFixed(2)+'%';$('live-net').textContent=signed(s.net);
- $('live-note').textContent=`本赛季累计冻结 ${DATA.items.length} 场推荐，其中已结算 ${s.settled} 场，下方按结算时间倒序列出。赢盘率=(全赢+赢半÷2)÷(全赢+赢半÷2+全输+输半÷2)，走盘不进入分母。`;
+ $('live-note').textContent=`本赛季累计冻结 ${DATA.items.length} 场推荐，其中已结算 ${s.settled} 场，下方按比赛时间倒序列出。赢盘率=(全赢+赢半÷2)÷(全赢+赢半÷2+全输+输半÷2)，走盘不进入分母。`;
  const sorted=[...rows].sort((a,b)=>!!a.result-!!b.result||`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('match-list').innerHTML=sorted.map(matchHtml).join('');$('no-matches').classList.toggle('hidden',rows.length>0);
 }
