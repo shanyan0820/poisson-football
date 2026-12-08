@@ -46,6 +46,7 @@
 .rec-conf.a{background:#e7f4ec;color:#0d7a55}
 .rec-conf.b{background:#fff3df;color:#8c5b13}
 .rec-conf.c{background:#f0f1f0;color:#68766f}
+.rec-conf i{font-style:normal;margin-left:5px;font-weight:700;opacity:.75}
 .rec-reason{display:block;margin-top:10px;padding-top:9px;border-top:1px solid rgba(104,118,111,.18);color:var(--muted);font-size:11px;line-height:1.65;text-align:left}
 .rec-reason b{color:var(--ink);font-weight:750}
 .analysis-table{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
@@ -120,7 +121,8 @@ function patternText(p){const pctv=v=>v==null?'—':(v*100).toFixed(1)+'%';const
 function recommendationHtml(r){
  const p=r.asian_water;
  if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
-  const conf=p.confidence?`<span class="rec-conf ${String(p.confidence.level||'').toLowerCase()}">信心 ${esc(p.confidence.label)} · 历史 ${p.confidence.hist_rate}%</span>`:'';
+  const stars=p.confidence?(p.confidence.stars||1):0;
+  const conf=p.confidence?`<span class="rec-conf ${String(p.confidence.level||'').toLowerCase()}">信心 ${'⭐'.repeat(stars)}<i>历史 ${p.confidence.hist_rate}%</i></span>`:'';
   return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${conf}</div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}
 function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}

@@ -745,6 +745,7 @@ class PageContractTests(unittest.TestCase):
         self.assertIn('模型推荐', html)
         self.assertIn('rec-conf', html)
         self.assertIn('confidence', html)
+        self.assertIn("'⭐'.repeat(stars)", html)
         self.assertNotIn('水位差推荐', html)
         self.assertNotIn('水位差', html)
         self.assertNotIn("featured_class", html)
