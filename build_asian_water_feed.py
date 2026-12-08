@@ -14,7 +14,8 @@
   "items": [
      {"league":"N1","league_cn":"荷甲","kickoff":"12-06 21:30",
       "home":"前进之鹰","away":"特温特","line":1.25,"spread":0.21,
-      "side":"home","buy_water":0.81,"other_water":1.02,"rest":8}
+      "side":"home","buy_water":0.81,"other_water":1.02,"rest":8,
+      "confidence":{"level":"B","label":"中","stars":2,"hist_rate":55.8}}
   ],
   "watch": [{"league":"T1","home":"...","away":"...","spread":0.17}]
 }
@@ -36,6 +37,23 @@ LEAGUE_CN = {
 
 # 15 联赛 0.20 起 · 7 季 · 平博初盘 · 扣走盘
 BACKTEST = {'n': 5824, 'rate': 54.66, 'seasons': '7/7', 'low': 51.64, 'band': '0.20~0.40'}
+
+# 信心指数：按初盘水位差绝对值分三档（15 联赛 7 季回测，扣走盘）
+#   0.30~0.40  1,737 场 57.1%
+#   0.25~0.29  1,848 场 55.8%
+#   0.20~0.24  2,649 场 51.8%
+CONFIDENCE_BANDS = (
+    (0.30, 'A', '高', 3, 57.1),
+    (0.25, 'B', '中', 2, 55.8),
+    (0.20, 'C', '低', 1, 51.8),
+)
+
+
+def confidence(spread_abs: float) -> dict:
+    for lo, level, label, stars, hist in CONFIDENCE_BANDS:
+        if spread_abs >= lo - 1e-9:
+            return {'level': level, 'label': label, 'stars': stars, 'hist_rate': hist}
+    return {'level': 'C', 'label': '低', 'stars': 1, 'hist_rate': 51.8}
 
 
 def build(lock: Path) -> dict:
@@ -69,6 +87,7 @@ def build(lock: Path) -> dict:
             'buy_water': hw if side == 'home' else aw,
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
+            'confidence': confidence(abs(sp)),
         })
         items.append(rec)
 

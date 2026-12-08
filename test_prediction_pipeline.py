@@ -743,6 +743,8 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("${line(p.line)}", html)
         self.assertIn('const side=p.side===\'home\'?\'主队\':\'客队\'', html)
         self.assertIn('模型推荐', html)
+        self.assertIn('rec-conf', html)
+        self.assertIn('confidence', html)
         self.assertNotIn('水位差推荐', html)
         self.assertNotIn('水位差', html)
         self.assertNotIn("featured_class", html)
@@ -922,3 +924,22 @@ class LeaguePatternTests(unittest.TestCase):
         self.assertFalse(any(r["kind"] == "inst" for r in rules))
         from league_pattern import PATTERN_VERSION
         self.assertEqual(PATTERN_VERSION, "fusion-base35-two-layer-ext-strict-v16")
+
+
+class ConfidenceBandTests(unittest.TestCase):
+    """信心指数分档必须与回测档位一一对应，边界含 1e-9 容差。"""
+
+    def test_bands_map_to_backtest_tiers(self):
+        import build_asian_water_feed as feed
+        cases = [(0.20, 'C', 51.8), (0.24, 'C', 51.8), (0.25, 'B', 55.8),
+                 (0.29, 'B', 55.8), (0.30, 'A', 57.1), (0.40, 'A', 57.1)]
+        for spread, level, rate in cases:
+            conf = feed.confidence(spread)
+            self.assertEqual(conf['level'], level, (spread, conf))
+            self.assertEqual(conf['hist_rate'], rate, (spread, conf))
+
+    def test_confidence_never_flips_direction(self):
+        import build_asian_water_feed as feed
+        self.assertEqual(feed.confidence(0.21)['level'], 'C')
+        self.assertEqual(feed.confidence(0.21)['stars'], 1)
+
