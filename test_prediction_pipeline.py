@@ -730,7 +730,9 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("consensus_type", html)
         self.assertNotIn("${line(p.line)}", html)
         self.assertIn('const side=p.side===\'home\'?\'主队\':\'客队\'', html)
-        self.assertIn('水位差推荐', html)
+        self.assertIn('模型推荐', html)
+        self.assertNotIn('水位差推荐', html)
+        self.assertNotIn('水位差', html)
         self.assertNotIn("featured_class", html)
 
     def test_mobile_page_has_symmetric_metrics_and_direction_consistent_scores(self):
@@ -799,7 +801,9 @@ class PageContractTests(unittest.TestCase):
 
     def test_settlement_page_uses_asian_water_results(self):
         predictions = Path(__file__).with_name("predictions.html").read_text(encoding="utf-8")
-        self.assertIn("平博初盘水位差 · 五步推荐", predictions)
+        self.assertIn("模型概率分析", predictions)
+        self.assertNotIn("平博初盘水位差", predictions)
+        self.assertNotIn("五步", predictions)
         self.assertIn("02 / 本赛季统计", predictions)
         self.assertIn("净胜场次", predictions)
         self.assertIn("赢盘率", predictions)
