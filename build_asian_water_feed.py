@@ -186,11 +186,38 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             other_late = info['away_water'] if side == 'home' else info['home_water']
             alive = buy_late < other_late - 1e-9 and abs(info['spread']) >= 0.20 - 1e-9
+            team = rec['home'] if side == 'home' else rec['away']
+            move = ('升盘' if abs(info['line']) > abs(line) + 1e-9
+                    else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
+            water_move = ('升' if buy_late > rec['buy_water'] + 1e-9
+                          else '降' if buy_late < rec['buy_water'] - 1e-9 else '不变')
+            flipped = buy_late > other_late + 1e-9
+            if flipped:
+                verdict, reason_hist = '放弃', 42.2
+                why = '我方翻成高水'
+            elif abs(info['spread']) < 0.20 - 1e-9:
+                verdict, reason_hist = '放弃', 48.5
+                why = '水差缩到 0.20 以下'
+            elif move != '不变':
+                verdict, reason_hist = '放弃', rec['closing_plan']['move_hist']
+                why = f'盘口{move}'
+            elif buy_late >= 0.86 - 1e-9:
+                verdict, reason_hist = '放弃', 52.7
+                why = '赔率涨到 0.86 以上'
+            else:
+                verdict, reason_hist = '维持买入', rec['closing_plan']['keep_hist']
+                why = '盘口没动、仍是低水、赔率＜0.86'
             rec['late'] = {
                 'lead_hours': info['lead_hours'], 'line': info['line'],
                 'spread': info['spread'], 'buy_water': round(buy_late, 2),
                 'alive': alive,
                 'hist_rate': LATE_BACKTEST['alive' if alive else 'dead']['rate'],
+                'move': move, 'water_move': water_move,
+                'verdict': verdict, 'verdict_hist': reason_hist,
+                'plain': (f"临场提示：{team} {move}（{('客让' if line>0 else '主让')} {abs(line):.2f}→"
+                          f"{('客让' if info['line']>0 else '主让')} {abs(info['line']):.2f}），"
+                          f"赔率 {rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}），"
+                          f"建议：{verdict}（{why}，历史 {reason_hist}%）；买对方不做"),
             }
         items.append(rec)
 
