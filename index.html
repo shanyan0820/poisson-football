@@ -47,14 +47,8 @@
 .rec-conf.b{background:#fff3df;color:#8c5b13}
 .rec-conf.c{background:#f0f1f0;color:#68766f}
 .rec-conf i{font-style:normal;margin-left:5px;font-weight:700;opacity:.75}
-.rec-late{display:block;margin-top:6px;font-size:10px;font-weight:700;line-height:1.6;color:var(--muted)}
-.rec-late.on{color:#0d7a55}
-.rec-late.off{color:#a16207}
-.rec-close{display:block;margin-top:5px;padding:4px 8px;border-left:3px solid #cfd6d2;background:#fafbfa;font-size:10px;font-weight:700;line-height:1.7;color:#5b6660;border-radius:0 6px 6px 0}
-.rec-close.s{border-left-color:#0d7a55;background:#f2faf6;color:#0d7a55}
-.rec-close.b{border-left-color:#b98a2e;background:#fffaf0;color:#8c5b13}
-.rec-close.c{border-left-color:#a8aeab;background:#f6f7f6;color:#68766f}
-.rec-final{display:block;margin-top:5px;font-size:10px;font-weight:700;line-height:1.6;color:#4b6b8a}
+.rec-final.s{border-left-color:#0d7a55;color:#0d7a55}
+.rec-final.b{border-left-color:#c58b00;color:#8a5f00}
 .rec-reason{display:block;margin-top:10px;padding-top:9px;border-top:1px solid rgba(104,118,111,.18);color:var(--muted);font-size:11px;line-height:1.65;text-align:left}
 .rec-reason b{color:var(--ink);font-weight:750}
 .analysis-table{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
@@ -131,12 +125,10 @@ function recommendationHtml(r){
  if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
   const stars=p.confidence?(p.confidence.stars||1):0;
   const conf=p.confidence?`<span class="rec-conf ${String(p.confidence.level||'').toLowerCase()}">信心 ${'⭐'.repeat(stars)}</span>`:'';
-  const late=p.late?`<span class="rec-late ${p.late.alive?'on':'off'}">临场 ${p.late.lead_hours}h：盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)}→${p.late.line>0?'客让':'主让'} ${Math.abs(p.late.line).toFixed(2)}｜水差 ${p.late.spread>0?'+':''}${p.late.spread.toFixed(2)}｜${p.late.alive?'信号存活':'信号失效'}</span>`:'';
-  const plain=p.late&&p.late.plain?p.late.plain:(p.closing_plan?p.closing_plan.plain:'');
-  const lvl=p.late?(p.late.verdict==='维持买入'?'s':p.late.verdict==='买对方'?'b':'c'):String((p.closing_plan||{}).level||'c').toLowerCase();
-  const fin=p.final?`<span class="rec-final">最终推荐 · 开赛前1小时（${p.final.due}）｜${p.final.status==='ready'?esc(p.final.verdict)+'（'+esc(p.final.case_name)+'）':esc(p.final.verdict||'待定，暂按初盘')}</span>`:'';
-  const plan=plain?`<span class="rec-close ${lvl}">${esc(plain)}</span>`:'';
-  return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${conf}${late}${plan}${fin}</div>`}
+  const fv=p.final?p.final.verdict:'';
+  const lvl=fv==='维持买入'?'s':fv==='买对方'?'b':'c';
+  const fin=p.final?`<span class="rec-final ${lvl}">最终推荐 · 开赛前1小时（${p.final.due}）｜${esc(p.final.verdict||'待定，暂按初盘')}</span>`:'';
+  return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${conf}${fin}</div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}
 function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}
 function attachAsian(records,feed){
