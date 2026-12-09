@@ -56,8 +56,43 @@ def confidence(spread_abs: float) -> dict:
     return {'level': 'C', 'label': '低', 'stars': 1, 'hist_rate': 51.8}
 
 
-def build(lock: Path) -> dict:
+# 临场信号（收盘/最近观测）：收盘我方仍低水且 |水位差| >= 0.20 -> 存活
+LATE_BACKTEST = {
+    'alive': {'n': 1655, 'rate': 56.10,
+              'note': '截止收盘仍为我方低水且水位差≥0.20'},
+    'dead': {'n': 5195, 'rate': 49.29,
+             'note': '收盘我方变高水或水位差<0.20'},
+}
+
+
+def late_signals(log_path: Path) -> dict:
+    """每场取最晚一次观测，作为临场/收盘代理。返回 {key: {...}}"""
+    if not log_path.exists():
+        return {}
+    rows = list(csv.DictReader(log_path.open(encoding='utf-8-sig')))
+    latest = {}
+    for r in rows:
+        mid = r.get('match_id') or f"{r.get('Div')}|{r.get('HomeTeam')}|{r.get('AwayTeam')}"
+        lead = float(r.get('lead_hours') or 999)
+        if mid not in latest or lead < latest[mid][0]:
+            latest[mid] = (lead, r)
+    out = {}
+    for mid, (lead, r) in latest.items():
+        try:
+            line = float(r['pin_live_line'])
+            hw = float(r['pin_live_h'])
+            aw = float(r['pin_live_a'])
+        except (ValueError, KeyError):
+            continue
+        sp = round((hw - aw) if line < 0 else (aw - hw), 4)
+        out[mid] = {'lead_hours': round(lead, 1), 'line': line,
+                    'spread': sp, 'home_water': hw, 'away_water': aw}
+    return out
+
+
+def build(lock: Path, log_path: Path | None = None) -> dict:
     rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
+    late = late_signals(log_path) if log_path else {}
     items, watch = [], []
     for r in rows:
         try:
@@ -89,6 +124,17 @@ def build(lock: Path) -> dict:
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
             'confidence': confidence(abs(sp)),
         })
+        info = late.get(r.get('match_id') or '')
+        if info and info['lead_hours'] < max((float(r.get('lead_hours') or 999)) - 2, 0):
+            buy_late = info['home_water'] if side == 'home' else info['away_water']
+            other_late = info['away_water'] if side == 'home' else info['home_water']
+            alive = buy_late < other_late - 1e-9 and abs(info['spread']) >= 0.20 - 1e-9
+            rec['late'] = {
+                'lead_hours': info['lead_hours'], 'line': info['line'],
+                'spread': info['spread'], 'buy_water': round(buy_late, 2),
+                'alive': alive,
+                'hist_rate': LATE_BACKTEST['alive' if alive else 'dead']['rate'],
+            }
         items.append(rec)
 
     # 自检：买的一边水位必须严格更低，否则直接失败，不产出坏数据
@@ -103,6 +149,7 @@ def build(lock: Path) -> dict:
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch)},
         'backtest': BACKTEST,
+        'late_backtest': LATE_BACKTEST,
         'items': items,
         'watch': watch,
     }
@@ -112,8 +159,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--lock', default='locked_open.csv')
     ap.add_argument('--out', default='data/asian_water.json')
+    ap.add_argument('--log', default='yapan_log.csv')
     a = ap.parse_args()
-    data = build(Path(a.lock))
+    data = build(Path(a.lock), Path(a.log))
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

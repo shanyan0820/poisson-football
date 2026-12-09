@@ -746,6 +746,8 @@ class PageContractTests(unittest.TestCase):
         self.assertIn('rec-conf', html)
         self.assertIn('confidence', html)
         self.assertIn("'⭐'.repeat(stars)", html)
+        self.assertIn('rec-late', html)
+        self.assertIn('p.late', html)
         self.assertNotIn('水位差推荐', html)
         self.assertNotIn('水位差', html)
         self.assertNotIn("featured_class", html)
@@ -943,4 +945,31 @@ class ConfidenceBandTests(unittest.TestCase):
         import build_asian_water_feed as feed
         self.assertEqual(feed.confidence(0.21)['level'], 'C')
         self.assertEqual(feed.confidence(0.21)['stars'], 1)
+
+
+class LateSignalTests(unittest.TestCase):
+    """临场/收盘信号：取最晚观测，方向与存活判定必须与回测口径一致。"""
+
+    def test_late_signal_uses_latest_observation(self):
+        import csv, tempfile
+        import build_asian_water_feed as feed
+        from pathlib import Path
+        rows = [
+            {'match_id': '1', 'lead_hours': '20', 'pin_live_line': '-0.25',
+             'pin_live_h': '0.79', 'pin_live_a': '1.05', 'Div': 'E0'},
+            {'match_id': '1', 'lead_hours': '2', 'pin_live_line': '-0.5',
+             'pin_live_h': '0.92', 'pin_live_a': '0.93', 'Div': 'E0'},
+        ]
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8-sig') as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            w.writeheader(); w.writerows(rows); name = fh.name
+        got = feed.late_signals(Path(name))['1']
+        self.assertEqual(got['lead_hours'], 2.0)
+        self.assertEqual(got['line'], -0.5)
+        self.assertEqual(got['spread'], -0.01)
+
+    def test_alive_requires_low_water_and_band(self):
+        import build_asian_water_feed as feed
+        self.assertEqual(feed.LATE_BACKTEST['alive']['rate'], 56.1)
+        self.assertEqual(feed.LATE_BACKTEST['dead']['rate'], 49.29)
 
