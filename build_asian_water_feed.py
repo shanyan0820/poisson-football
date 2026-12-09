@@ -75,37 +75,48 @@ LATE_BACKTEST = {
 #   反手买对面：43.4%~50.3%，任何档位都不做
 CLOSING_PLAN = {
     'S': {'level': 'S', 'tier': '强档 · 买让球方低水',
-          'alive_rate': 27.9, 'alive_hist': 60.1, 'keep_hist': 62.9,
-          'plain': '收盘怎么买：没升盘 + 还是我们低水 + 水差≥0.20 + 水位＜0.86 → 继续买（历史 62.9%）；'
-                   '升盘 或 我们水位反超变高水 或 水差缩到 0.20 以下 或 我方水位涨到 0.86 以上 → 放弃；'
-                   '买对面只有 48.5%，不反手'},
+          'alive_rate': 27.9, 'alive_hist': 60.1, 'keep_hist': 61.8, 'move_hist': 47.6},
     'B': {'level': 'B', 'tier': '中档 · 买受让方低水',
-          'alive_rate': 20.6, 'alive_hist': 54.4, 'keep_hist': 56.7,
-          'plain': '收盘怎么买：没升盘 + 还是我们低水 + 水差≥0.20 + 水位＜0.86 → 可以买（历史 56.7%）；'
-                   '升盘 或 我们水位反超变高水 或 水差缩到 0.20 以下 或 我方水位涨到 0.86 以上 → 放弃；'
-                   '买对面只有 48.5%，不反手'},
+          'alive_rate': 20.6, 'alive_hist': 54.4, 'keep_hist': 62.7, 'move_hist': 47.4},
     'C': {'level': 'C', 'tier': '⭐档 0.20~0.24',
-          'alive_rate': 22.4, 'alive_hist': 49.8, 'keep_hist': 49.0,
-          'plain': '收盘怎么买：本档即便收盘存活也只有 49.0%，收盘一律放弃；'
-                   '翻高水、水差缩到 0.20 以下、水位涨到 0.86 以上都不要追；买对面只有 48.5%，不反手'},
+          'alive_rate': 22.4, 'alive_hist': 49.8, 'keep_hist': 49.0, 'move_hist': 50.0},
 }
 
-# 收盘大白话口径（15 联赛 7 季 6,850 场，收盘盘口+收盘价，扣走盘）
+# 收盘大白话口径（15 联赛 7 季 6,850 场，平博开盘+收盘双全，收盘盘口+收盘价结算、扣走盘）
+#   存活（仍我方低水且水差≥0.20）1,655 场 56.1%
+#   存活 + 盘口没动 1,380 场 57.0%；开盘≥0.25 时 837 场 61.8%
+#   存活 + 盘口动了（升或降）275 场 51.6%；开盘≥0.25 时 166 场 47.6%
+#   我方翻成高水 1,199 场，买原向 42.2%
+#   水差缩到 0.20 以下 3,996 场 48.5%
+#   存活 + 我方赔率≥0.86 88 场 52.7%
+#   买对方：全样本 49.1%、ROI -3.3%；分支最好的 51.6%~51.9%，逐季在 25%~100% 乱跳，样本 70~117 场，不做
 CLOSING_PLAYBOOK = [
-    {'cond': '没升盘 + 仍原低水 + 水差≥0.20 + 我方水位<0.86', 'action': '继续买', 'hist': 56.4},
-    {'cond': '盘口升盘（我们这边要让/受让更多）', 'action': '放弃', 'hist': 42.4},
+    {'cond': '盘口没动 + 仍是我方低水 + 水差≥0.20', 'action': '维持买入', 'hist': 57.0},
+    {'cond': '盘口升或降（让球数变了）', 'action': '放弃', 'hist': 47.6},
     {'cond': '我方水位反超成高水', 'action': '放弃', 'hist': 42.2},
     {'cond': '水差缩到 0.20 以下', 'action': '放弃', 'hist': 48.5},
-    {'cond': '我方水位涨到 0.86 以上', 'action': '放弃', 'hist': 47.7},
-    {'cond': '反手买对面', 'action': '不做', 'hist': 48.5},
+    {'cond': '我方赔率涨到 0.86 以上', 'action': '放弃', 'hist': 52.7},
+    {'cond': '买对方', 'action': '不做', 'hist': 49.1},
 ]
 
 
-def closing_plan(spread_abs: float, buy_is_giver: bool) -> dict:
-    """初盘提示用：按开盘水差与买入侧给收盘大白话预案。"""
+def closing_plan(spread_abs: float, buy_is_giver: bool, team: str = '') -> dict:
+    """初盘提示用：按开盘水差与买入侧给收盘动作预案（临场按阈值判断）。"""
     if spread_abs < 0.25 - 1e-9:
-        return dict(CLOSING_PLAN['C'])
-    return dict(CLOSING_PLAN['S' if buy_is_giver else 'B'])
+        key = 'C'
+    else:
+        key = 'S' if buy_is_giver else 'B'
+    plan = dict(CLOSING_PLAN[key])
+    name = team or '我方'
+    if key == 'C':
+        plan['plain'] = (f'临场提示：{name} 本档收盘即便存活也只有 {plan["keep_hist"]}%，'
+                         '盘口不变也一样 → 建议放弃；买对方不做（全样本 49.1%）。')
+    else:
+        plan['plain'] = (f'临场提示：{name} 盘口不变、赔率＜0.86、仍是低水（水差≥0.20）→ 建议维持买入'
+                         f'（历史 {plan["keep_hist"]}%）；'
+                         f'盘口升或降 或 赔率涨到 0.86 以上 或 翻成高水 或 水差＜0.20 → 建议放弃'
+                         f'（盘口动了只剩 {plan["move_hist"]}%）；买对方不做（40~52%，逐季不稳）。')
+    return plan
 
 
 def late_signals(log_path: Path) -> dict:
@@ -167,7 +178,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
             'confidence': confidence(abs(sp)),
-            'closing_plan': closing_plan(abs(sp), buy_is_giver),
+            'closing_plan': closing_plan(abs(sp), buy_is_giver,
+                                          r['HomeTeam'] if side == 'home' else r['AwayTeam']),
         })
         info = late.get(r.get('match_id') or '')
         if info and info['lead_hours'] < max((float(r.get('lead_hours') or 999)) - 2, 0):
