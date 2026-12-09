@@ -750,7 +750,7 @@ class PageContractTests(unittest.TestCase):
         self.assertIn('p.late', html)
         self.assertIn('rec-close', html)
         self.assertIn('p.closing_plan', html)
-        self.assertIn('收盘预案', html)
+        self.assertIn('closing_plan.plain', html)
         self.assertNotIn('水位差推荐', html)
         self.assertNotIn('水位差', html)
         self.assertNotIn("featured_class", html)
@@ -962,8 +962,21 @@ class ClosingPlanTests(unittest.TestCase):
         self.assertEqual(c['B']['alive_hist'], 54.4)
         self.assertEqual(c['C']['alive_hist'], 49.8)
         for k in ('S', 'B', 'C'):
-            self.assertNotIn('反手买', c[k]['note'])
-            self.assertIn('不反手', c[k]['note'])
+            self.assertIn('不反手', c[k]['plain'])
+            self.assertIn('0.86', c[k]['plain'])
+            self.assertIn('0.20 以下', c[k]['plain'])
+        self.assertEqual(c['S']['keep_hist'], 62.9)
+        self.assertEqual(c['B']['keep_hist'], 56.7)
+
+    def test_playbook_states_flip_is_not_allowed(self):
+        import build_asian_water_feed as feed
+        acts = {x['cond']: x['action'] for x in feed.CLOSING_PLAYBOOK}
+        self.assertEqual(acts['反手买对面'], '不做')
+        self.assertEqual(acts['盘口升盘（我们这边要让/受让更多）'], '放弃')
+        self.assertEqual(acts['水差缩到 0.20 以下'], '放弃')
+        for x in feed.CLOSING_PLAYBOOK:
+            if x['action'] == '不做':
+                self.assertLess(x['hist'], 50)
 
     def test_level_by_spread_and_side(self):
         import build_asian_water_feed as feed
