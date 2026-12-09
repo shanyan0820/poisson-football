@@ -130,12 +130,12 @@ function recommendationHtml(r){
  const p=r.asian_water;
  if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
   const stars=p.confidence?(p.confidence.stars||1):0;
-  const conf=p.confidence?`<span class="rec-conf ${String(p.confidence.level||'').toLowerCase()}">信心 ${'⭐'.repeat(stars)}<i>历史 ${p.confidence.hist_rate}%</i></span>`:'';
-  const late=p.late?`<span class="rec-late ${p.late.alive?'on':'off'}">临场 ${p.late.lead_hours}h：盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)}→${p.late.line>0?'客让':'主让'} ${Math.abs(p.late.line).toFixed(2)}｜水差 ${p.late.spread>0?'+':''}${p.late.spread.toFixed(2)}｜${p.late.alive?'信号存活':'信号失效'}（历史 ${p.late.hist_rate}%）</span>`:'';
+  const conf=p.confidence?`<span class="rec-conf ${String(p.confidence.level||'').toLowerCase()}">信心 ${'⭐'.repeat(stars)}</span>`:'';
+  const late=p.late?`<span class="rec-late ${p.late.alive?'on':'off'}">临场 ${p.late.lead_hours}h：盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)}→${p.late.line>0?'客让':'主让'} ${Math.abs(p.late.line).toFixed(2)}｜水差 ${p.late.spread>0?'+':''}${p.late.spread.toFixed(2)}｜${p.late.alive?'信号存活':'信号失效'}</span>`:'';
   const plain=p.late&&p.late.plain?p.late.plain:(p.closing_plan?p.closing_plan.plain:'');
   const lvl=p.late?(p.late.verdict==='维持买入'?'s':p.late.verdict==='买对方'?'b':'c'):String((p.closing_plan||{}).level||'c').toLowerCase();
-  const fin=p.final?`<span class="rec-final">最终推荐 · 开赛前1小时（${p.final.due}）｜${p.final.status==='ready'?esc(p.final.verdict)+'（'+esc(p.final.case_name)+'）':esc(p.final.verdict||'待定，暂按初盘')}｜结算以最终推荐为准</span>`:'';
-  const plan=plain?`<span class="rec-close ${lvl}"><b>${esc((p.closing_plan||{}).tier||'收盘动作')}</b><br>${esc(plain)}</span>`:'';
+  const fin=p.final?`<span class="rec-final">最终推荐 · 开赛前1小时（${p.final.due}）｜${p.final.status==='ready'?esc(p.final.verdict)+'（'+esc(p.final.case_name)+'）':esc(p.final.verdict||'待定，暂按初盘')}</span>`:'';
+  const plan=plain?`<span class="rec-close ${lvl}">${esc(plain)}</span>`:'';
   return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${conf}${late}${plan}${fin}</div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}
 function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}
