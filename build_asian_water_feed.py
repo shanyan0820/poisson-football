@@ -119,6 +119,45 @@ def closing_plan(spread_abs: float, buy_is_giver: bool, team: str = '') -> dict:
     return plan
 
 
+# 收盘情形表（15 联赛 7 季 6,850 场，平博开盘+收盘双全，收盘盘口+收盘价结算、扣走盘）
+# 已剔除"变化过大"（|让球变化|≥0.5 球或盘口换向）的场次
+CLOSING_CASES = {
+    'A1': {'name': '让球方·升盘（让球加深）', 'action': '维持买入', 'hist': 54.8, 'n': 114},
+    'A2': {'name': '让球方·水位升到高水', 'action': '放弃', 'hist': 49.8, 'n': 652},
+    'A3': {'name': '让球方·盘口不变、仍低水', 'action': '维持买入', 'hist': 54.0, 'n': 1848},
+    'A4': {'name': '让球方·降盘且翻高水', 'action': '放弃', 'hist': 49.3, 'n': 1184},
+    'A6': {'name': '让球方·降盘但仍低水', 'action': '放弃（偏弱）', 'hist': 51.4, 'n': 386},
+    'A5': {'name': '让球方·升盘且翻高水', 'action': '维持买入（小样本）', 'hist': 54.2, 'n': 44},
+    'B1': {'name': '受让方·受让减少或不再受让', 'action': '维持买入', 'hist': 58.4, 'n': 57},
+    'B2': {'name': '受让方·受让增多且水位翻高', 'action': '买对方', 'hist': 54.3, 'n': 779},
+    'B3': {'name': '受让方·受让增多、仍低水', 'action': '放弃', 'hist': 48.5, 'n': 273},
+    'B4': {'name': '受让方·盘口不变、仍低水', 'action': '维持买入', 'hist': 52.3, 'n': 882},
+    'B5': {'name': '受让方·受让减少且翻高水', 'action': '放弃', 'hist': 35.0, 'n': 13},
+    'B6': {'name': '受让方·盘口不变但翻高水', 'action': '放弃', 'hist': 50.1, 'n': 397},
+}
+
+
+def closing_case(buy_is_giver: bool, open_line: float, close_line: float,
+                 buy_close: float, other_close: float) -> str:
+    """按"低水方类型 × 收盘盘口方向 × 收盘水位"定位情形编号。"""
+    dline = abs(close_line) - abs(open_line)
+    sign_flip = (close_line * open_line < 0) and abs(close_line) > 1e-9 and abs(open_line) > 1e-9
+    big = abs(dline) >= 0.5 - 1e-9 or sign_flip
+    move = 'up' if dline > 0.01 else 'down' if dline < -0.01 else 'flat'
+    high = buy_close > other_close + 1e-9
+    if buy_is_giver:
+        if move == 'up':
+            return 'A1' if not high else 'A5'
+        if move == 'flat':
+            return 'A2' if high else 'A3'
+        return 'A4' if high else 'A6'
+    if move == 'up':
+        return 'B2' if high else 'B3'
+    if move == 'flat':
+        return 'B6' if high else 'B4'
+    return 'B5' if high else 'B1'
+
+
 def late_signals(log_path: Path) -> dict:
     """每场取最晚一次观测，作为临场/收盘代理。返回 {key: {...}}"""
     if not log_path.exists():
@@ -191,33 +230,21 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                     else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
             water_move = ('升' if buy_late > rec['buy_water'] + 1e-9
                           else '降' if buy_late < rec['buy_water'] - 1e-9 else '不变')
-            flipped = buy_late > other_late + 1e-9
-            if flipped:
-                verdict, reason_hist = '放弃', 42.2
-                why = '我方翻成高水'
-            elif abs(info['spread']) < 0.20 - 1e-9:
-                verdict, reason_hist = '放弃', 48.5
-                why = '水差缩到 0.20 以下'
-            elif move != '不变':
-                verdict, reason_hist = '放弃', rec['closing_plan']['move_hist']
-                why = f'盘口{move}'
-            elif buy_late >= 0.86 - 1e-9:
-                verdict, reason_hist = '放弃', 52.7
-                why = '赔率涨到 0.86 以上'
-            else:
-                verdict, reason_hist = '维持买入', rec['closing_plan']['keep_hist']
-                why = '盘口没动、仍是低水、赔率＜0.86'
+            case = closing_case(buy_is_giver, line, info['line'], buy_late, other_late)
+            cs = CLOSING_CASES[case]
+            line_txt = f"{('客让' if line>0 else '主让')} {abs(line):.2f}→{('客让' if info['line']>0 else '主让')} {abs(info['line']):.2f}"
+            water_txt = '；水位翻高水' if buy_late > other_late + 1e-9 else '；仍低水'
             rec['late'] = {
                 'lead_hours': info['lead_hours'], 'line': info['line'],
                 'spread': info['spread'], 'buy_water': round(buy_late, 2),
                 'alive': alive,
                 'hist_rate': LATE_BACKTEST['alive' if alive else 'dead']['rate'],
                 'move': move, 'water_move': water_move,
-                'verdict': verdict, 'verdict_hist': reason_hist,
-                'plain': (f"临场提示：{team} {move}（{('客让' if line>0 else '主让')} {abs(line):.2f}→"
-                          f"{('客让' if info['line']>0 else '主让')} {abs(info['line']):.2f}），"
-                          f"赔率 {rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}），"
-                          f"建议：{verdict}（{why}，历史 {reason_hist}%）；买对方不做"),
+                'case': case, 'case_name': cs['name'],
+                'verdict': cs['action'], 'verdict_hist': cs['hist'],
+                'plain': (f"临场提示：{team} {move}（{line_txt}），赔率 {rec['buy_water']:.2f}→{buy_late:.2f}"
+                          f"（{water_move}{water_txt}）→ 建议：{cs['action']}"
+                          f"（{cs['name']}，历史 {cs['hist']}%，{cs['n']} 场）"),
             }
         items.append(rec)
 
@@ -236,6 +263,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'late_backtest': LATE_BACKTEST,
         'closing_backtest': {k: dict(v) for k, v in CLOSING_PLAN.items()},
         'closing_playbook': CLOSING_PLAYBOOK,
+        'closing_cases': CLOSING_CASES,
         'items': items,
         'watch': watch,
     }
