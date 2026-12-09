@@ -25,7 +25,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 LEAGUE_CN = {
@@ -57,6 +57,14 @@ def confidence(spread_abs: float) -> dict:
 
 
 # 临场信号（收盘/最近观测）：收盘我方仍低水且 |水位差| >= 0.20 -> 存活
+FINAL_RULE = {
+    'when': '开赛前 1 小时',
+    'basis': 'settle_on_final',
+    'note': '每场推荐在开球前 1 小时按当时的盘口与水位给出最终推荐（维持/放弃/买对方），结算页按最终推荐计。'
+            '开球前若未采集到 1 小时内的观测，则沿用初盘并标注“未经临场确认”。',
+}
+
+
 LATE_BACKTEST = {
     'alive': {'n': 1655, 'rate': 56.10,
               'note': '截止收盘仍为我方低水且水位差≥0.20'},
@@ -135,6 +143,14 @@ CLOSING_CASES = {
     'B5': {'name': '受让方·受让减少且翻高水', 'action': '放弃', 'hist': 35.0, 'n': 13},
     'B6': {'name': '受让方·盘口不变但翻高水', 'action': '放弃', 'hist': 50.1, 'n': 397},
 }
+
+
+def _final_due(date: str, time: str) -> str:
+    try:
+        dt = datetime.fromisoformat(f"{date}T{time}") - timedelta(hours=1)
+        return dt.strftime('%m-%d %H:%M')
+    except (ValueError, TypeError):
+        return '开赛前 1 小时'
 
 
 def closing_case(buy_is_giver: bool, open_line: float, close_line: float,
@@ -221,6 +237,20 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                           r['HomeTeam'] if side == 'home' else r['AwayTeam']),
         })
         info = late.get(r.get('match_id') or '')
+        rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
+        if info and info['lead_hours'] <= 1.5 + 1e-9:
+            f_buy = info['home_water'] if side == 'home' else info['away_water']
+            f_other = info['away_water'] if side == 'home' else info['home_water']
+            fcase = closing_case(buy_is_giver, line, info['line'], f_buy, f_other)
+            fcs = CLOSING_CASES[fcase]
+            fside = ('away' if side == 'home' else 'home') if fcs['action'] == '买对方' else side
+            fwater = info['away_water'] if fside == 'away' else info['home_water']
+            rec['final'].update({'status': 'ready', 'case': fcase, 'case_name': fcs['name'],
+                                 'verdict': fcs['action'], 'side': fside,
+                                 'line': info['line'], 'buy_water': round(fwater, 2),
+                                 'lead_hours': info['lead_hours']})
+        else:
+            rec['final'].update({'status': 'pending', 'verdict': '待定（暂按初盘）'})
         if info and info['lead_hours'] < max((float(r.get('lead_hours') or 999)) - 2, 0):
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             other_late = info['away_water'] if side == 'home' else info['home_water']
@@ -264,6 +294,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'closing_backtest': {k: dict(v) for k, v in CLOSING_PLAN.items()},
         'closing_playbook': CLOSING_PLAYBOOK,
         'closing_cases': CLOSING_CASES,
+        'final_rule': FINAL_RULE,
         'items': items,
         'watch': watch,
     }

@@ -85,6 +85,7 @@ def freeze_item(raw: dict, feed_generated_at: str) -> dict:
         "side": raw["side"], "buy_water": float(raw["buy_water"]),
         "other_water": float(raw["other_water"]), "rest": raw.get("rest"),
         "frozen_at": raw.get("frozen_at") or feed_generated_at,
+        "final": raw.get("final"), "basis": "open",
         "result": None, "score": None, "profit": None,
     }
     if item["side"] not in {"home", "away"}:
@@ -122,12 +123,25 @@ def result_index(archive: dict, team_en: dict) -> tuple[dict, dict, set]:
 
 def settle_item(item: dict, actual: dict) -> dict:
     hg, ag = actual["home_goals"], actual["away_goals"]
-    home_unit = settle_home(hg - ag + item["line"])
-    unit = home_unit if item["side"] == "home" else -home_unit
+    final = item.get("final") or {}
+    if final.get("status") == "ready":
+        if final.get("verdict") == "放弃":
+            return {**item, "score": f"{hg}-{ag}", "result": None, "profit": 0.0,
+                    "skip": True, "basis": "final", "final_verdict": "放弃"}
+        side = final.get("side") or item["side"]
+        line = float(final.get("line") if final.get("line") is not None else item["line"])
+        water = float(final.get("buy_water") if final.get("buy_water") is not None else item["buy_water"])
+        basis = "final"
+    else:
+        side, line, water, basis = item["side"], item["line"], item["buy_water"], "open"
+    home_unit = settle_home(hg - ag + line)
+    unit = home_unit if side == "home" else -home_unit
     result = RESULT_NAME[unit]
-    profit = unit * item["buy_water"] if unit > 0 else unit
+    profit = unit * water if unit > 0 else unit
     return {
-        **item, "score": f"{hg}-{ag}", "result": result,
+        **item, "score": f"{hg}-{ag}", "result": result, "basis": basis,
+        "line": line, "side": side, "buy_water": water,
+        "final_verdict": (final.get("verdict") if basis == "final" else None),
         "profit": round(profit, 4), "win_eq": 1.0 if unit == 1 else 0.5 if unit == 0.5 else 0.0,
         "loss_eq": 1.0 if unit == -1 else 0.5 if unit == -0.5 else 0.0,
         "push_eq": 1.0 if unit == 0 else 0.0,
@@ -136,12 +150,14 @@ def settle_item(item: dict, actual: dict) -> dict:
 
 def summarize(items: list[dict]) -> dict:
     settled = [x for x in items if x.get("result")]
+    skipped = [x for x in items if x.get("skip")]
     counts = {name: sum(x["result"] == name for x in settled) for name in RESULT_NAME.values()}
     wins = counts["full_win"] + 0.5 * counts["half_win"]
     losses = counts["full_loss"] + 0.5 * counts["half_loss"]
     profit = sum(float(x.get("profit") or 0) for x in settled)
     return {
-        "recommended": len(items), "settled": len(settled), "pending": len(items) - len(settled),
+        "recommended": len(items), "settled": len(settled), "skipped": len(skipped),
+        "pending": len(items) - len(settled) - len(skipped),
         "profit": round(profit, 4), "roi": round(profit / len(settled), 6) if settled else None,
         "effective_win_rate": round(100 * wins / (wins + losses), 4) if wins + losses else None,
         "net_wins": round(wins - losses, 4), **counts,
@@ -183,7 +199,8 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
-        "rule": {"lo": 0.20, "hi": 0.40, "source": "平博单家初盘", "selection": "买低水方"},
+        "rule": {"lo": 0.20, "hi": 0.40, "source": "平博单家初盘", "selection": "买低水方",
+                  "settle_basis": "开赛前1小时最终推荐，缺临场观测时沿用初盘"},
         "backtest": dict(BACKTEST), "summary": summarize(items),
         "by_league": by_league, "items": items,
     }
