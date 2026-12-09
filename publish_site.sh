@@ -24,7 +24,13 @@ cd "$ROOT"
 if [ "${SKIP_FETCH:-0}" = "1" ]; then
   echo "（跳过全量采集，沿用本次开赛前采集的日志）"
 else
+  set +e
   python3 fetch_yapan.py --refresh-rest --days 5
+  FETCH_RC=$?
+  set -e
+  if [ "$FETCH_RC" -ne 0 ]; then
+    echo "⚠ 采集部分失败（rc=$FETCH_RC），继续用已有日志发布；失败明细见上方。"
+  fi
 fi
 [[ -s locked_open.csv ]] || { echo "缺少 locked_open.csv，停止发布。"; exit 2; }
 
@@ -53,7 +59,7 @@ PY
 
 git config user.name 'doubao-auto-publisher'
 git config user.email 'doubao-auto-publisher@users.noreply.github.com'
-git add data/asian_water.json data/asian_water_results.json locked_open.csv yapan_log.csv fetch_yapan.py build_asian_water_feed.py build_asian_water_results.py asian_water_rules.py 球队中英对照.json
+git add data/asian_water.json data/asian_water_results.json locked_open.csv yapan_log.csv fetch_yapan.py build_asian_water_feed.py build_asian_water_results.py asian_water_rules.py 球队中英对照.json test_prediction_pipeline.py test_asian_water_results.py test_asian_rule_single_source.py
 if git diff --cached --quiet; then
   echo "数据没有变化，无需提交。"
   exit 0

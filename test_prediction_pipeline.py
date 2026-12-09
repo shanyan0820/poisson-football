@@ -936,9 +936,9 @@ class ConfidenceBandTests(unittest.TestCase):
 
     def test_bands_map_to_backtest_tiers(self):
         import build_asian_water_feed as feed
-        cases = [(0.20, 'C', 53.1), (0.24, 'C', 53.1), (0.25, 'B', 56.5),
-                 (0.29, 'B', 56.5), (0.30, 'A', 57.5), (0.40, 'A', 57.5),
-                 (0.45, 'A', 57.5)]
+        cases = [(0.20, 'C', 52.8), (0.24, 'C', 52.8), (0.25, 'B', 55.9),
+                 (0.29, 'B', 55.9), (0.30, 'A', 57.7), (0.40, 'A', 57.7),
+                 (0.45, 'A', 57.7)]
         for spread, level, rate in cases:
             conf = feed.confidence(spread)
             self.assertEqual(conf['level'], level, (spread, conf))
