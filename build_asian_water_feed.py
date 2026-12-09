@@ -116,14 +116,7 @@ def closing_plan(spread_abs: float, buy_is_giver: bool, team: str = '') -> dict:
         key = 'S' if buy_is_giver else 'B'
     plan = dict(CLOSING_PLAN[key])
     name = team or '我方'
-    if key == 'C':
-        plan['plain'] = (f'临场提示：{name} 本档收盘即便存活也只有 {plan["keep_hist"]}%，'
-                         '盘口不变也一样 → 建议放弃；买对方不做（全样本 49.1%）。')
-    else:
-        plan['plain'] = (f'临场提示：{name} 盘口不变、赔率＜0.86、仍是低水（水差≥0.20）→ 建议维持买入'
-                         f'（历史 {plan["keep_hist"]}%）；'
-                         f'盘口升或降 或 赔率涨到 0.86 以上 或 翻成高水 或 水差＜0.20 → 建议放弃'
-                         f'（盘口动了只剩 {plan["move_hist"]}%）；买对方不做（40~52%，逐季不稳）。')
+    plan['plain'] = f'{name}：开赛前 1 小时按临场盘口给最终建议。'
     return plan
 
 
@@ -282,9 +275,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 'move': move, 'water_move': water_move,
                 'case': case, 'case_name': cs['name'],
                 'verdict': cs['action'], 'verdict_hist': cs['hist'],
-                'plain': (f"临场提示：{team} {move}（{line_txt}），赔率 {rec['buy_water']:.2f}→{buy_late:.2f}"
-                          f"（{water_move}{water_txt}）→ 建议：{cs['action']}"
-                          f"（{cs['name']}，历史 {cs['hist']}%，{cs['n']} 场）"),
+                'plain': (f"{team} 盘口 {line_txt}，赔率 {rec['buy_water']:.2f}→{buy_late:.2f}"
+                          f"（{water_move}{water_txt}）→ {cs['action']}"),
             }
         items.append(rec)
 
