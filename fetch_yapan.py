@@ -13,8 +13,8 @@
 判定口径（五步，已定稿）:
   步1 只做让球盘（|盘口| > 0）
   步2 水位 = 十进制赔率 − 1；水位差 = 让球方水位 − 受让方水位
-  步3 0.20 ≤ |水位差| ≤ 0.40，买低水方
-  步4 主队让球 → 盘口 ≠ 0.75；客队让球 → 盘口 ≥ 0.75
+  步3 0.20 ≤ |水位差| ≤ 0.45，买低水方   （阈值统一取自 asian_water_rules）
+  步4 主队让球 → 盘口不限（0.75 放行）；客队让球 → 盘口 ≥ 0.50
   步5 下注方上一场联赛距今 ≤3 天 → 不做
       （原"剩余轮次 ≤8 不做"已撤销：平博口径实测该过滤砍掉的 1,189 场
         赢盘率 53.3%，净胜 +78.5 单位，属删掉赚钱场次，见 上线锁定_v1.0.md）
@@ -40,6 +40,13 @@ import time
 import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
+
+# 判定口径的唯一来源：区间上下限、盘口分支、休息天数门槛全部从规则模块取，
+# 禁止在本文件里再写一份常量（历史上就是因为抄了两份，改规则时漏改这里）。
+from asian_water_rules import (
+    EPS as AW_EPS, HI as AW_HI, LO as AW_LO,
+    REST_MAX as AW_REST_MAX, line_ok as aw_line_ok,
+)
 
 ROOT = Path(__file__).resolve().parent
 LOG = ROOT / "yapan_log.csv"
@@ -522,7 +529,7 @@ def main() -> int:
                 inb = 0
                 spf = None
             else:
-                inb = int(0.20 - 1e-9 <= abs(spf) <= 0.40 + 1e-9)
+                inb = int(AW_LO - AW_EPS <= abs(spf) <= AW_HI + AW_EPS)
             pick = ''
             if spf is not None and inb == 1:
                 # 买低水方：水位差<0 表示让球方水位更低 → 买让球方；>0 → 买受让方
@@ -530,14 +537,11 @@ def main() -> int:
                 fav_is_home = linef < 0
                 buy_fav = spf < 0
                 pick = 'HOME' if (buy_fav == fav_is_home) else 'AWAY'
-            # 第二层第一步：盘口分支（主让剔 0.75 / 客让只做 ≥0.75）
-            home_gives = linef < 0 if linef is not None else None
-            if home_gives is None:
+            # 步4 盘口分支（主让不限 / 客让只做 ≥0.50），判定与回测同一函数
+            if linef is None:
                 ok_line = ''
-            elif home_gives:
-                ok_line = int(abs(abs(linef) - 0.75) > 1e-9)
             else:
-                ok_line = int(abs(linef) >= 0.625 - 1e-9)
+                ok_line = int(aw_line_ok(linef))
             if ok_line == 0:
                 pick = ''            # 第二步判定否掉，不再给方向
 
@@ -546,8 +550,8 @@ def main() -> int:
                          else r['AwayTeam'] if pick == 'AWAY' else '')
             rd = rest_days(r['Div'], side_team, r['Date']) if side_team else None
             rest_known = 1 if rd is not None else 0
-            ok_rest = 1 if (rd is None or rd > 3) else 0
-            if rd is not None and rd <= 3:
+            ok_rest = 1 if (rd is None or rd > AW_REST_MAX) else 0
+            if rd is not None and rd <= AW_REST_MAX:
                 pick = ''
 
             watch = 1 if r['Div'] in WATCH_ONLY else 0
