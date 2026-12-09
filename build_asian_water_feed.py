@@ -65,6 +65,34 @@ LATE_BACKTEST = {
 }
 
 
+# 收盘预案：初盘锁定后，开球前最后一次观测只做两种动作——按原方向买 / 放弃。
+# 15 联赛 7 季 6,850 场（football-data 开盘+收盘平博双全），收盘盘口+收盘价结算、扣走盘
+#   开盘水差≥0.25 且买的是让球方（让球方低水）：2,617 场 → 收盘存活 27.9%，
+#       存活段 731 场 60.1%、净 +48.4、ROI +6.6%，7 季 5 季为正
+#   开盘水差≥0.25 且买的是受让方（受让方低水）：1,319 场 → 存活 20.6%，
+#       存活段 272 场 54.4%、净 +20.5
+#   开盘水差 0.20~0.24：2,914 场 → 存活 22.4%，存活段 652 场仅 49.8%、净 -41.5
+#   反手买对面：43.4%~50.3%，任何档位都不做
+CLOSING_PLAN = {
+    'S': {'level': 'S', 'tier': '让球方低水', 'alive_rate': 27.9,
+          'alive_hist': 60.1, 'alive_net': 48.4,
+          'note': '存活才买｜原低水且水差≥0.20 → 按原向买；翻高水或缩口 → 放弃；不反手'},
+    'B': {'level': 'B', 'tier': '受让方低水', 'alive_rate': 20.6,
+          'alive_hist': 54.4, 'alive_net': 20.5,
+          'note': '存活才买｜原低水且水差≥0.20 → 按原向买；翻高水或缩口 → 放弃；不反手'},
+    'C': {'level': 'C', 'tier': '⭐档 0.20~0.24', 'alive_rate': 22.4,
+          'alive_hist': 49.8, 'alive_net': -41.5,
+          'note': '收盘无价值｜存活段仅 49.8%，收盘一律放弃；不反手'},
+}
+
+
+def closing_plan(spread_abs: float, buy_is_giver: bool) -> dict:
+    """初盘提示用：按开盘水差与买入侧给收盘预案。"""
+    if spread_abs < 0.25 - 1e-9:
+        return dict(CLOSING_PLAN['C'])
+    return dict(CLOSING_PLAN['S' if buy_is_giver else 'B'])
+
+
 def late_signals(log_path: Path) -> dict:
     """每场取最晚一次观测，作为临场/收盘代理。返回 {key: {...}}"""
     if not log_path.exists():
@@ -117,12 +145,14 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if r.get('final') != '1':
             continue
         side = 'home' if r['pick_side'] == 'HOME' else 'away'
+        buy_is_giver = (line < 0 and side == 'home') or (line > 0 and side == 'away')
         rec.update({
             'side': side,
             'buy_water': hw if side == 'home' else aw,
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
             'confidence': confidence(abs(sp)),
+            'closing_plan': closing_plan(abs(sp), buy_is_giver),
         })
         info = late.get(r.get('match_id') or '')
         if info and info['lead_hours'] < max((float(r.get('lead_hours') or 999)) - 2, 0):
@@ -150,6 +180,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch)},
         'backtest': BACKTEST,
         'late_backtest': LATE_BACKTEST,
+        'closing_backtest': {k: dict(v) for k, v in CLOSING_PLAN.items()},
         'items': items,
         'watch': watch,
     }
