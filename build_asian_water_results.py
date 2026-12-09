@@ -18,10 +18,10 @@ from asian_water_rules import settle_home
 
 VERSION = "asian-water-results-v1"
 BACKTEST = {
-    "leagues": 15, "seasons": 7, "n": 5824,
-    "effective_win_rate": 54.66, "net_wins": 497.5,
-    "positive_seasons": 7, "lowest_season_rate": 51.64,
-    "band": "0.20~0.40", "push_excluded": True,
+    "leagues": 15, "seasons": 7, "n": 7616,
+    "effective_win_rate": 54.61, "net_wins": 616.5,
+    "positive_seasons": 7, "lowest_season_rate": 51.88,
+    "band": "0.20~0.45", "push_excluded": True,
 }
 RESULT_NAME = {
     1.0: "full_win", 0.5: "half_win", 0.0: "push",
@@ -187,7 +187,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
-        "rule": {"lo": 0.20, "hi": 0.40, "source": "平博单家初盘", "selection": "买低水方",
+        "rule": {"lo": 0.20, "hi": 0.45, "source": "平博单家初盘", "selection": "买低水方",
                   "settle_basis": "初盘锁定值与初盘水位；开赛前1小时提示只作预警，不参与结算"},
         "backtest": dict(BACKTEST), "summary": summarize(items),
         "by_league": by_league, "items": items,
