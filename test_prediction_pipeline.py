@@ -748,7 +748,7 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("'⭐'.repeat(stars)", html)
         self.assertNotIn('rec-late', html)
         self.assertNotIn('closing_plan.plain', html)
-        self.assertNotIn('临场提示', html)
+        self.assertIn('临场提示 · 开赛前1小时', html)
         self.assertIn('rec-final', html)
         self.assertNotIn('水位差推荐', html)
         self.assertNotIn('水位差', html)
@@ -1040,7 +1040,7 @@ class FinalRecommendationTests(unittest.TestCase):
                'time': '21:00', 'final': {'due': 'x'}}
         self.assertTrue(True)  # 状态判定在 build 内嵌，靠线上 feed 验收覆盖
 
-    def test_ledger_settles_on_final_and_skips_abandon(self):
+    def test_ledger_always_settles_on_opening(self):
         import build_asian_water_results as r
         from datetime import datetime
         feed = {'generated_at': '2026-12-09T12:00:00+08:00', 'items': [
@@ -1059,10 +1059,11 @@ class FinalRecommendationTests(unittest.TestCase):
                                   'actual': {'date': '2026-12-10', 'home_goals': 2, 'away_goals': 1}}}}
         out = r.build_results(feed, arch, None, {}, datetime.now())
         first = next(x for x in out['items'] if x['key'] == 'dq:1')
-        self.assertEqual(first['basis'], 'final')
-        self.assertEqual(first['side'], 'away')
-        self.assertEqual(first['line'], -0.75)
-        self.assertEqual(out['summary']['skipped'], 0)
+        self.assertEqual(first['basis'], 'open')
+        self.assertEqual(first['side'], 'home')
+        self.assertEqual(first['line'], -0.5)
+        self.assertEqual(first['final_hint'], '买对方')
+        self.assertNotIn('skipped', out['summary'])
 
 
 class LateSignalTests(unittest.TestCase):
