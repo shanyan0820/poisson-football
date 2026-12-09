@@ -1007,6 +1007,58 @@ class ClosingPlanTests(unittest.TestCase):
         self.assertEqual(acts['盘口没动 + 仍是我方低水 + 水差≥0.20'], ('维持买入', 57.0))
 
 
+class FinalRecommendationTests(unittest.TestCase):
+    """开赛前 1 小时的最终推荐：写入 feed、台账按最终推荐结算，放弃则不计入。"""
+
+    def test_final_due_and_pending(self):
+        import build_asian_water_feed as feed
+        self.assertEqual(feed._final_due('2026-12-10', '22:00'), '12-10 21:00')
+        self.assertEqual(feed.FINAL_RULE['when'], '开赛前 1 小时')
+
+    def test_final_ready_when_snapshot_within_hour(self):
+        import csv, tempfile, json
+        from pathlib import Path
+        import build_asian_water_feed as feed
+        lock = Path('locked_open.csv')
+        rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
+        target = next(r for r in rows if r.get('final') == '1')
+        log_rows = [{'match_id': target['match_id'], 'lead_hours': '0.8', 'Div': target['Div'],
+                     'pin_live_line': target['pin_open_line'],
+                     'pin_live_h': target['pin_open_h'], 'pin_live_a': target['pin_open_a']}]
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8-sig') as fh:
+            w = csv.DictWriter(fh, fieldnames=list(log_rows[0].keys()))
+            w.writeheader(); w.writerows(log_rows); name = fh.name
+        data = feed.build(lock, Path(name))
+        items = [x for x in data['items'] if x.get('match_id') == target['match_id']]
+        self.assertTrue(items)
+        self.assertEqual(items[0]['final']['status'], 'ready')
+        self.assertIn(items[0]['final']['verdict'], ('维持买入', '放弃', '买对方'))
+
+    def test_ledger_settles_on_final_and_skips_abandon(self):
+        import build_asian_water_results as r
+        from datetime import datetime
+        feed = {'generated_at': '2026-12-09T12:00:00+08:00', 'items': [
+            {'league': 'E0', 'date': '2026-12-10', 'time': '22:00', 'match_id': '1',
+             'home': 'A', 'away': 'B', 'line': -0.5, 'spread': 0.28, 'side': 'home',
+             'buy_water': 0.79, 'other_water': 1.05,
+             'final': {'status': 'ready', 'verdict': '买对方', 'side': 'away',
+                       'line': -0.75, 'buy_water': 1.02}},
+            {'league': 'E0', 'date': '2026-12-10', 'time': '23:00', 'match_id': '2',
+             'home': 'C', 'away': 'D', 'line': -0.5, 'spread': 0.26, 'side': 'home',
+             'buy_water': 0.80, 'other_water': 1.04,
+             'final': {'status': 'ready', 'verdict': '放弃'}},
+        ]}
+        arch = {'matches': {'x': {'league_id': 'E0', 'kickoff_beijing': '2026-12-10T22:00',
+                                  'home_source': 'A', 'away_source': 'B',
+                                  'actual': {'date': '2026-12-10', 'home_goals': 2, 'away_goals': 1}}}}
+        out = r.build_results(feed, arch, None, {}, datetime.now())
+        first = next(x for x in out['items'] if x['key'] == 'dq:1')
+        self.assertEqual(first['basis'], 'final')
+        self.assertEqual(first['side'], 'away')
+        self.assertEqual(first['line'], -0.75)
+        self.assertEqual(out['summary']['skipped'], 0)
+
+
 class LateSignalTests(unittest.TestCase):
     """临场/收盘信号：取最晚观测，方向与存活判定必须与回测口径一致。"""
 
