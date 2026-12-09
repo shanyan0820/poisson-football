@@ -250,7 +250,17 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                  'line': info['line'], 'buy_water': round(fwater, 2),
                                  'lead_hours': info['lead_hours']})
         else:
-            rec['final'].update({'status': 'pending', 'verdict': '待定（暂按初盘）'})
+            passed = False
+            try:
+                passed = (datetime.fromisoformat(f"{rec['date']}T{rec['time']}")
+                          <= datetime.now() - timedelta(minutes=30))
+            except (ValueError, TypeError):
+                passed = False
+            if passed:
+                rec['final'].update({'status': 'missing',
+                                     'verdict': '缺最终推荐（无临场采集，沿用初盘）'})
+            else:
+                rec['final'].update({'status': 'pending', 'verdict': '待定（暂按初盘）'})
         if info and info['lead_hours'] < max((float(r.get('lead_hours') or 999)) - 2, 0):
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             other_late = info['away_water'] if side == 'home' else info['home_water']
