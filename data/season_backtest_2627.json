@@ -1,22 +1,22 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4039,
+ "matches": 4267,
  "cutoff": "2026-12-06",
  "data_through": "2026-12-07",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 163,
-  "unit_profit": -2.17,
-  "roi": -0.0133,
-  "win_eq": 0.4908,
+  "n": 166,
+  "unit_profit": -4.17,
+  "roi": -0.0251,
+  "win_eq": 0.4819,
   "counts": {
    "full_win": 65,
    "half_loss": 11,
-   "full_loss": 62,
+   "full_loss": 64,
    "half_win": 15,
-   "push": 10
+   "push": 11
   }
  },
  "detail": [
@@ -1145,6 +1145,22 @@
    "line_source": "ah"
   },
   {
+   "date": "2026-10-20",
+   "league_id": "E1",
+   "league_name": "英冠",
+   "home": "狼队",
+   "away": "朴茨茅斯",
+   "score": "1-1",
+   "line": -1.0,
+   "side": "home",
+   "result": "full_loss",
+   "profit": -1.0,
+   "sources": [
+    "主规律"
+   ],
+   "line_source": "ah"
+  },
+  {
    "date": "2026-10-24",
    "league_id": "E0",
    "league_name": "英超",
@@ -1462,6 +1478,38 @@
    "profit": -1.0,
    "sources": [
     "联赛规律Ⅱ"
+   ],
+   "line_source": "ah"
+  },
+  {
+   "date": "2026-10-31",
+   "league_id": "E1",
+   "league_name": "英冠",
+   "home": "诺维奇",
+   "away": "沃特福德",
+   "score": "3-2",
+   "line": -1.0,
+   "side": "home",
+   "result": "push",
+   "profit": 0.0,
+   "sources": [
+    "主规律"
+   ],
+   "line_source": "ah"
+  },
+  {
+   "date": "2026-10-31",
+   "league_id": "E1",
+   "league_name": "英冠",
+   "home": "西汉姆联",
+   "away": "西布罗姆维奇",
+   "score": "1-3",
+   "line": -1.0,
+   "side": "home",
+   "result": "full_loss",
+   "profit": -1.0,
+   "sources": [
+    "主规律"
    ],
    "line_source": "ah"
   },
