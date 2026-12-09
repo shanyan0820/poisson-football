@@ -951,32 +951,21 @@ class ConfidenceBandTests(unittest.TestCase):
 
 
 class ClosingPlanTests(unittest.TestCase):
-    """初盘即给收盘预案：三档口径必须与收盘回测一致，且只保留"买原向/放弃"两种动作。"""
+    """初盘即给收盘动作预案：三档口径与收盘回测一致，动作为"维持/放弃"，不做反手。"""
 
     def test_tiers_match_backtest(self):
         import build_asian_water_feed as feed
         c = feed.CLOSING_PLAN
-        self.assertEqual(c['S']['alive_rate'], 27.9)
-        self.assertEqual(c['S']['alive_hist'], 60.1)
-        self.assertEqual(c['B']['alive_rate'], 20.6)
-        self.assertEqual(c['B']['alive_hist'], 54.4)
-        self.assertEqual(c['C']['alive_hist'], 49.8)
-        for k in ('S', 'B', 'C'):
-            self.assertIn('不反手', c[k]['plain'])
-            self.assertIn('0.86', c[k]['plain'])
-            self.assertIn('0.20 以下', c[k]['plain'])
-        self.assertEqual(c['S']['keep_hist'], 62.9)
-        self.assertEqual(c['B']['keep_hist'], 56.7)
-
-    def test_playbook_states_flip_is_not_allowed(self):
-        import build_asian_water_feed as feed
-        acts = {x['cond']: x['action'] for x in feed.CLOSING_PLAYBOOK}
-        self.assertEqual(acts['反手买对面'], '不做')
-        self.assertEqual(acts['盘口升盘（我们这边要让/受让更多）'], '放弃')
-        self.assertEqual(acts['水差缩到 0.20 以下'], '放弃')
-        for x in feed.CLOSING_PLAYBOOK:
-            if x['action'] == '不做':
-                self.assertLess(x['hist'], 50)
+        self.assertEqual(c['S']['keep_hist'], 61.8)
+        self.assertEqual(c['S']['move_hist'], 47.6)
+        self.assertEqual(c['B']['keep_hist'], 62.7)
+        self.assertEqual(c['C']['keep_hist'], 49.0)
+        plan = feed.closing_plan(0.28, True, '测试队')
+        self.assertIn('测试队', plan['plain'])
+        self.assertIn('维持买入', plan['plain'])
+        self.assertIn('0.86', plan['plain'])
+        self.assertIn('放弃', plan['plain'])
+        self.assertIn('买对方不做', plan['plain'])
 
     def test_level_by_spread_and_side(self):
         import build_asian_water_feed as feed
@@ -985,6 +974,20 @@ class ClosingPlanTests(unittest.TestCase):
         self.assertEqual(feed.closing_plan(0.21, True)['level'], 'C')
         self.assertEqual(feed.closing_plan(0.21, False)['level'], 'C')
         self.assertEqual(feed.closing_plan(0.25, True)['level'], 'S')
+
+    def test_c_tier_plain_always_abandons(self):
+        import build_asian_water_feed as feed
+        plan = feed.closing_plan(0.22, False, '弱队')
+        self.assertIn('建议放弃', plan['plain'])
+        self.assertIn('买对方不做', plan['plain'])
+
+    def test_playbook_states_flip_is_not_allowed(self):
+        import build_asian_water_feed as feed
+        acts = {x['cond']: (x['action'], x['hist']) for x in feed.CLOSING_PLAYBOOK}
+        self.assertEqual(acts['买对方'], ('不做', 49.1))
+        self.assertEqual(acts['盘口升或降（让球数变了）'], ('放弃', 47.6))
+        self.assertEqual(acts['水差缩到 0.20 以下'], ('放弃', 48.5))
+        self.assertEqual(acts['盘口没动 + 仍是我方低水 + 水差≥0.20'], ('维持买入', 57.0))
 
 
 class LateSignalTests(unittest.TestCase):
