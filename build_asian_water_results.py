@@ -18,9 +18,9 @@ from asian_water_rules import settle_home
 
 VERSION = "asian-water-results-v1"
 BACKTEST = {
-    "leagues": 15, "seasons": 7, "n": 7616,
-    "effective_win_rate": 54.61, "net_wins": 616.5,
-    "positive_seasons": 7, "lowest_season_rate": 51.88,
+    "leagues": 15, "seasons": 7, "n": 6164,
+    "effective_win_rate": 55.29, "net_wins": 577.5,
+    "positive_seasons": 7, "lowest_season_rate": 52.40,
     "band": "0.20~0.45", "push_excluded": True,
 }
 RESULT_NAME = {

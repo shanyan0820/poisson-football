@@ -77,11 +77,24 @@ def spread(line: float, home_water: float, away_water: float) -> float:
     return round(fav - dog, 4)
 
 
+# 步4 盘口白名单（2026-12-09 二次复核：赢盘率 <53.6% 或样本 <80 场的档位一律不做）
+#   主让：0.25 2,783场/54.6%、0.50 1,267/56.4%、0.75 857/54.4%、
+#         1.25 289/54.6%、1.75 101/56.8%、2.00 124/53.8%
+#   客让：0.50 376/55.1%、1.00 269/57.7%、1.50 98/63.3%
+#   剔除：主让 1.0(53.1%)、1.5(51.3%)、2.25/2.5/≥2.75（样本不足或太差）；
+#         客让 0.25(53.5%，原本即剔)、0.75(52.0%)、1.25(45.1%)、≥1.75（样本不足）
+# 以"四分之一球"为单位存盘口档位，避免浮点比较误差。
+_ALLOWED_Q = {
+    'home': {1, 2, 3, 5, 7, 8},        # 0.25 0.50 0.75 1.25 1.75 2.00
+    'away': {2, 4, 6},                 # 0.50 1.00 1.50
+}
+
+
 def line_ok(line: float) -> bool:
-    """步4：主让不限盘口（0.75 放行），客让只做 >= 0.50（0.25 剔除）"""
-    if line < 0:
-        return True
-    return abs(line) >= 0.50 - EPS
+    """步4：盘口必须落在白名单档位内（按主让/客让分开）。"""
+    giver = 'home' if line < 0 else 'away'
+    q = int(round(abs(line) * 4))
+    return q in _ALLOWED_Q[giver]
 
 
 @dataclass(frozen=True)
@@ -189,18 +202,25 @@ def _self_test() -> None:
     v = judge('E0', -0.5, 1.81, 1.61, 10)
     assert v.status == 'ok' and v.side == 'away', v
 
-    # 客让方向：客队水位更低 -> 买客队
-    v = judge('N1', 0.75, 1.83, 1.61, 6)
+    # 客让方向（0.50 在白名单内）：客队水位更低 -> 买客队
+    v = judge('N1', 0.50, 1.83, 1.61, 6)
     assert v.status == 'ok' and v.side == 'away', v
-
-    # 客让 0.5 放行（买客队）
-    v = judge('E0', 0.5, 1.80, 1.60, 8)
+    # 客让 0.75 赢盘率 52.0% → 已剔
+    assert judge('N1', 0.75, 1.83, 1.61, 6).status == 'line_branch'
+    # 客让 1.50 在白名单内
+    v = judge('E0', 1.50, 1.80, 1.60, 8)
     assert v.status == 'ok' and v.side == 'away', v
+    # 客让 1.25 已剔
+    assert judge('E0', 1.25, 1.80, 1.60, 8).status == 'line_branch'
     # 客让 0.25 被盘口分支否掉
     assert judge('E0', 0.25, 1.61, 1.81, 8).status == 'line_branch'
     # 主让 0.75 放行（买主队）
     v = judge('E0', -0.75, 1.60, 1.80, 8)
     assert v.status == 'ok' and v.side == 'home', v
+    # 主让 1.0 赢盘率 53.1% → 已剔；主让 2.0 放行、2.25 剔除
+    assert judge('E0', -1.0, 1.60, 1.80, 8).status == 'line_branch'
+    assert judge('E0', -2.0, 1.60, 1.80, 8).status == 'ok'
+    assert judge('E0', -2.25, 1.60, 1.80, 8).status == 'line_branch'
     # 上限 0.45 边界放行，0.46 剔除
     assert judge('E0', -0.5, 1.55, 2.00, 8).status == 'ok'
     assert judge('E0', -0.5, 1.54, 2.01, 8).status == 'out_of_band'
