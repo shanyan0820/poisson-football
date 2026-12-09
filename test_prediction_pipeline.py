@@ -975,10 +975,22 @@ class ClosingPlanTests(unittest.TestCase):
         self.assertEqual(feed.closing_plan(0.21, False)['level'], 'C')
         self.assertEqual(feed.closing_plan(0.25, True)['level'], 'S')
 
-    def test_late_verdict_is_plain_and_never_flips(self):
+    def test_case_table_matches_type_line_and_water(self):
         import build_asian_water_feed as feed
-        plan = feed.CLOSING_PLAN['S']
-        self.assertEqual(plan['keep_hist'], 61.8)
+        self.assertEqual(feed.closing_case(True, -0.5, -0.75, 0.85, 0.90), 'A1')
+        self.assertEqual(feed.closing_case(True, -0.5, -0.5, 0.95, 0.90), 'A2')
+        self.assertEqual(feed.closing_case(True, -0.5, -0.25, 0.85, 0.90), 'A6')
+        self.assertEqual(feed.closing_case(False, -0.5, -0.75, 0.95, 0.90), 'B2')
+        self.assertEqual(feed.closing_case(False, -0.5, -0.25, 0.85, 0.90), 'B1')
+        self.assertEqual(feed.closing_case(False, -0.5, -0.5, 0.95, 0.90), 'B6')
+
+    def test_only_b2_flips_and_it_breaks_50(self):
+        import build_asian_water_feed as feed
+        flips = [k for k, v in feed.CLOSING_CASES.items() if v['action'] == '买对方']
+        self.assertEqual(flips, ['B2'])
+        self.assertGreater(feed.CLOSING_CASES['B2']['hist'], 54)
+        self.assertEqual(feed.CLOSING_CASES['B2']['n'], 779)
+        self.assertEqual(feed.CLOSING_CASES['A2']['action'], '放弃')
 
     def test_c_tier_plain_always_abandons(self):
         import build_asian_water_feed as feed
