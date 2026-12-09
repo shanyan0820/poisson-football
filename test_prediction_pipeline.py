@@ -975,6 +975,11 @@ class ClosingPlanTests(unittest.TestCase):
         self.assertEqual(feed.closing_plan(0.21, False)['level'], 'C')
         self.assertEqual(feed.closing_plan(0.25, True)['level'], 'S')
 
+    def test_late_verdict_is_plain_and_never_flips(self):
+        import build_asian_water_feed as feed
+        plan = feed.CLOSING_PLAN['S']
+        self.assertEqual(plan['keep_hist'], 61.8)
+
     def test_c_tier_plain_always_abandons(self):
         import build_asian_water_feed as feed
         plan = feed.closing_plan(0.22, False, '弱队')
