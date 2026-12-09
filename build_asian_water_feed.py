@@ -10,7 +10,7 @@
   "lo": 0.20, "hi": 0.45,
   "generated_at": "2026-12-06T18:40:00+08:00",
   "stats": {"total": 55, "recommended": 6, "watch_only": 5},
-  "backtest": {"n": 6164, "rate": 55.29, "seasons": "7/7", "low": 52.40},
+  "backtest": {"n": 6870, "rate": 55.09, "seasons": "7/7", "low": 51.90},
   "items": [
      {"league":"N1","league_cn":"荷甲","kickoff":"12-06 21:30",
       "home":"前进之鹰","away":"特温特","line":1.25,"spread":0.21,
@@ -36,16 +36,16 @@ LEAGUE_CN = {
 }
 
 # 15 联赛 0.20 起 · 7 季 · 平博初盘 · 扣走盘
-BACKTEST = {'n': 6164, 'rate': 55.29, 'seasons': '7/7', 'low': 52.40, 'band': '0.20~0.45'}
+BACKTEST = {'n': 6870, 'rate': 55.09, 'seasons': '7/7', 'low': 51.90, 'band': '0.20~0.45'}
 
 # 信心指数：按初盘水位差绝对值分三档（15 联赛 7 季回测，扣走盘）
-#   0.30~0.45  1,726 场 57.5%
-#   0.25~0.29  1,776 场 56.5%
-#   0.20~0.24  2,662 场 53.1%
+#   0.30~0.45  1,975 场 57.7%
+#   0.25~0.29  1,990 场 55.9%
+#   0.20~0.24  2,905 场 52.8%
 CONFIDENCE_BANDS = (
-    (0.30, 'A', '高', 3, 57.5),
-    (0.25, 'B', '中', 2, 56.5),
-    (0.20, 'C', '低', 1, 53.1),
+    (0.30, 'A', '高', 3, 57.7),
+    (0.25, 'B', '中', 2, 55.9),
+    (0.20, 'C', '低', 1, 52.8),
 )
 
 
@@ -53,7 +53,7 @@ def confidence(spread_abs: float) -> dict:
     for lo, level, label, stars, hist in CONFIDENCE_BANDS:
         if spread_abs >= lo - 1e-9:
             return {'level': level, 'label': label, 'stars': stars, 'hist_rate': hist}
-    return {'level': 'C', 'label': '低', 'stars': 1, 'hist_rate': 53.1}
+    return {'level': 'C', 'label': '低', 'stars': 1, 'hist_rate': 52.8}
 
 
 # 临场信号（收盘/最近观测）：收盘我方仍低水且 |水位差| >= 0.20 -> 存活
