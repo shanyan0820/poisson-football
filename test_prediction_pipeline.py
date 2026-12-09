@@ -748,6 +748,9 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("'⭐'.repeat(stars)", html)
         self.assertIn('rec-late', html)
         self.assertIn('p.late', html)
+        self.assertIn('rec-close', html)
+        self.assertIn('p.closing_plan', html)
+        self.assertIn('收盘预案', html)
         self.assertNotIn('水位差推荐', html)
         self.assertNotIn('水位差', html)
         self.assertNotIn("featured_class", html)
@@ -945,6 +948,30 @@ class ConfidenceBandTests(unittest.TestCase):
         import build_asian_water_feed as feed
         self.assertEqual(feed.confidence(0.21)['level'], 'C')
         self.assertEqual(feed.confidence(0.21)['stars'], 1)
+
+
+class ClosingPlanTests(unittest.TestCase):
+    """初盘即给收盘预案：三档口径必须与收盘回测一致，且只保留"买原向/放弃"两种动作。"""
+
+    def test_tiers_match_backtest(self):
+        import build_asian_water_feed as feed
+        c = feed.CLOSING_PLAN
+        self.assertEqual(c['S']['alive_rate'], 27.9)
+        self.assertEqual(c['S']['alive_hist'], 60.1)
+        self.assertEqual(c['B']['alive_rate'], 20.6)
+        self.assertEqual(c['B']['alive_hist'], 54.4)
+        self.assertEqual(c['C']['alive_hist'], 49.8)
+        for k in ('S', 'B', 'C'):
+            self.assertNotIn('反手买', c[k]['note'])
+            self.assertIn('不反手', c[k]['note'])
+
+    def test_level_by_spread_and_side(self):
+        import build_asian_water_feed as feed
+        self.assertEqual(feed.closing_plan(0.26, True)['level'], 'S')
+        self.assertEqual(feed.closing_plan(0.26, False)['level'], 'B')
+        self.assertEqual(feed.closing_plan(0.21, True)['level'], 'C')
+        self.assertEqual(feed.closing_plan(0.21, False)['level'], 'C')
+        self.assertEqual(feed.closing_plan(0.25, True)['level'], 'S')
 
 
 class LateSignalTests(unittest.TestCase):
