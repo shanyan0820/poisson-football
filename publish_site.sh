@@ -17,7 +17,7 @@ echo "===== $(date '+%F %T %Z') 开始采集并发布 ====="
 python3 check_daemon.py || echo "⚠ 最终采集调度异常，详见上方原因；本次会尝试重新拉起。"
 # 确保"开赛前1小时"最终采集调度存活（云主机若被回收，这里自动拉起）
 if ! pgrep -f final_daemon.py >/dev/null 2>&1; then
-  nohup python3 final_daemon.py >> final_daemon.log 2>&1 &
+  nohup python3 final_daemon.py >> final_daemon.log 2>&1 9>&- &   # 关掉锁 fd，避免常驻进程占住发布锁
   echo "已拉起最终采集调度 final_daemon.py"
 fi
 cd "$ROOT"
@@ -40,7 +40,7 @@ python3 - <<'PY'
 import json
 from pathlib import Path
 d = json.loads(Path('data/asian_water.json').read_text(encoding='utf-8'))
-assert d['lo'] == 0.20 and d['hi'] == 0.40
+assert d['lo'] == 0.20 and d['hi'] == 0.45
 assert d['stats']['recommended'] == len(d['items'])
 assert all(x['buy_water'] < x['other_water'] for x in d['items'])
 assert all(x['league'] != 'T1' for x in d['items'])
