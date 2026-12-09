@@ -13,8 +13,17 @@ fi
 exec > >(tee -a "$ROOT/publish_site.log") 2>&1
 
 echo "===== $(date '+%F %T %Z') 开始采集并发布 ====="
+# 确保"开赛前1小时"最终采集调度存活（云主机若被回收，这里自动拉起）
+if ! pgrep -f final_daemon.py >/dev/null 2>&1; then
+  nohup python3 final_daemon.py >> final_daemon.log 2>&1 &
+  echo "已拉起最终采集调度 final_daemon.py"
+fi
 cd "$ROOT"
-python3 fetch_yapan.py --refresh-rest --days 5
+if [ "${SKIP_FETCH:-0}" = "1" ]; then
+  echo "（跳过全量采集，沿用本次开赛前采集的日志）"
+else
+  python3 fetch_yapan.py --refresh-rest --days 5
+fi
 [[ -s locked_open.csv ]] || { echo "缺少 locked_open.csv，停止发布。"; exit 2; }
 
 cd "$REPO"

@@ -346,11 +346,24 @@ def main() -> int:
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--days', type=int, default=5)
     ap.add_argument('--sleep', type=float, default=0.7)
+    ap.add_argument('--near-hours', type=float, default=0,
+                    help='只采开球前 N 小时内的场次（0=不限），配合整点运行可实现每场开赛前必采一次')
+    ap.add_argument('--only-final', action='store_true',
+                    help='只采台账里已推荐（final=1）的场次，用于开赛前 1 小时最终采集')
     ap.add_argument('--refresh-rest', action='store_true',
                     help='先下载当季赛程 CSV（休息天数底稿），建议每天跑一次')
     a = ap.parse_args()
 
     want = set(a.leagues.split(',')) if a.leagues else set(LEAGUE_CN)
+    only_ids = set()
+    if a.only_final:
+        import csv as _csv
+        lockf = Path('locked_open.csv')
+        if lockf.exists():
+            for r in _csv.DictReader(lockf.open(encoding='utf-8-sig')):
+                if r.get('final') == '1' and r.get('watch_only') != '1' and r.get('match_id'):
+                    only_ids.add(r['match_id'])
+        print(f"  仅采集已推荐场次 {len(only_ids)} 场")
 
     if a.refresh_rest:
         print(f"刷新当季赛程底稿 {CUR_SEASON} …")
@@ -373,7 +386,17 @@ def main() -> int:
         dates = [(now + timedelta(days=i)).strftime('%Y-%m-%d') for i in range(a.days)]
 
     log = load_log()
-    seen = {(r['match_id'], r['snapshot_at'][:10]) for r in log}
+    last_seen = {}
+    for r in log:
+        try:
+            stamp = datetime.strptime(r['snapshot_at'], '%Y-%m-%d %H:%M')
+        except (ValueError, KeyError):
+            continue
+        last_seen[r['match_id']] = max(last_seen.get(r['match_id']) or stamp, stamp)
+    seen = set()
+    for k, v in last_seen.items():
+        if (now - v).total_seconds() < 3600:
+            seen.add(k)
     new_rows, errors = [], []
     day_stat = []
 
@@ -385,6 +408,8 @@ def main() -> int:
             continue
         games = parse_day(html, d)
         mine = [g for g in games if CN2DIV.get(g['league_cn']) in want]
+        if only_ids:
+            mine = [g for g in mine if g['match_id'] in only_ids]
         day_stat.append((d, len(games), len(mine)))
         unknown = sorted({g['league_cn'] for g in games} - set(CN2DIV))
         print(f"[{d}] 全部 {len(games)} 场 / 回测联赛 {len(mine)} 场")
@@ -393,11 +418,13 @@ def main() -> int:
 
         for g in mine:
             div = CN2DIV[g['league_cn']]
-            if (g['match_id'], d) in seen:
+            if g['match_id'] in seen:
                 continue
             ko = kickoff(d, g['time'])
             lead = (ko - now).total_seconds() / 3600
             if lead < 0:
+                continue
+            if a.near_hours and lead > a.near_hours:
                 continue
             try:
                 y = parse_yapan(get(f"/yapan/{g['match_id']}"))
