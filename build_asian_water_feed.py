@@ -74,20 +74,35 @@ LATE_BACKTEST = {
 #   开盘水差 0.20~0.24：2,914 场 → 存活 22.4%，存活段 652 场仅 49.8%、净 -41.5
 #   反手买对面：43.4%~50.3%，任何档位都不做
 CLOSING_PLAN = {
-    'S': {'level': 'S', 'tier': '让球方低水', 'alive_rate': 27.9,
-          'alive_hist': 60.1, 'alive_net': 48.4,
-          'note': '存活才买｜原低水且水差≥0.20 → 按原向买；翻高水或缩口 → 放弃；不反手'},
-    'B': {'level': 'B', 'tier': '受让方低水', 'alive_rate': 20.6,
-          'alive_hist': 54.4, 'alive_net': 20.5,
-          'note': '存活才买｜原低水且水差≥0.20 → 按原向买；翻高水或缩口 → 放弃；不反手'},
-    'C': {'level': 'C', 'tier': '⭐档 0.20~0.24', 'alive_rate': 22.4,
-          'alive_hist': 49.8, 'alive_net': -41.5,
-          'note': '收盘无价值｜存活段仅 49.8%，收盘一律放弃；不反手'},
+    'S': {'level': 'S', 'tier': '强档 · 买让球方低水',
+          'alive_rate': 27.9, 'alive_hist': 60.1, 'keep_hist': 62.9,
+          'plain': '收盘怎么买：没升盘 + 还是我们低水 + 水差≥0.20 + 水位＜0.86 → 继续买（历史 62.9%）；'
+                   '升盘 或 我们水位反超变高水 或 水差缩到 0.20 以下 或 我方水位涨到 0.86 以上 → 放弃；'
+                   '买对面只有 48.5%，不反手'},
+    'B': {'level': 'B', 'tier': '中档 · 买受让方低水',
+          'alive_rate': 20.6, 'alive_hist': 54.4, 'keep_hist': 56.7,
+          'plain': '收盘怎么买：没升盘 + 还是我们低水 + 水差≥0.20 + 水位＜0.86 → 可以买（历史 56.7%）；'
+                   '升盘 或 我们水位反超变高水 或 水差缩到 0.20 以下 或 我方水位涨到 0.86 以上 → 放弃；'
+                   '买对面只有 48.5%，不反手'},
+    'C': {'level': 'C', 'tier': '⭐档 0.20~0.24',
+          'alive_rate': 22.4, 'alive_hist': 49.8, 'keep_hist': 49.0,
+          'plain': '收盘怎么买：本档即便收盘存活也只有 49.0%，收盘一律放弃；'
+                   '翻高水、水差缩到 0.20 以下、水位涨到 0.86 以上都不要追；买对面只有 48.5%，不反手'},
 }
+
+# 收盘大白话口径（15 联赛 7 季 6,850 场，收盘盘口+收盘价，扣走盘）
+CLOSING_PLAYBOOK = [
+    {'cond': '没升盘 + 仍原低水 + 水差≥0.20 + 我方水位<0.86', 'action': '继续买', 'hist': 56.4},
+    {'cond': '盘口升盘（我们这边要让/受让更多）', 'action': '放弃', 'hist': 42.4},
+    {'cond': '我方水位反超成高水', 'action': '放弃', 'hist': 42.2},
+    {'cond': '水差缩到 0.20 以下', 'action': '放弃', 'hist': 48.5},
+    {'cond': '我方水位涨到 0.86 以上', 'action': '放弃', 'hist': 47.7},
+    {'cond': '反手买对面', 'action': '不做', 'hist': 48.5},
+]
 
 
 def closing_plan(spread_abs: float, buy_is_giver: bool) -> dict:
-    """初盘提示用：按开盘水差与买入侧给收盘预案。"""
+    """初盘提示用：按开盘水差与买入侧给收盘大白话预案。"""
     if spread_abs < 0.25 - 1e-9:
         return dict(CLOSING_PLAN['C'])
     return dict(CLOSING_PLAN['S' if buy_is_giver else 'B'])
@@ -181,6 +196,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'backtest': BACKTEST,
         'late_backtest': LATE_BACKTEST,
         'closing_backtest': {k: dict(v) for k, v in CLOSING_PLAN.items()},
+        'closing_playbook': CLOSING_PLAYBOOK,
         'items': items,
         'watch': watch,
     }
