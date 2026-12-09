@@ -188,7 +188,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     return {
         "version": VERSION, "generated_at": stamp,
         "rule": {"lo": 0.20, "hi": 0.40, "source": "平博单家初盘", "selection": "买低水方",
-                  "settle_basis": "一律按初盘结算；临场提示只作预警"},
+                  "settle_basis": "初盘锁定值与初盘水位；开赛前1小时提示只作预警，不参与结算"},
         "backtest": dict(BACKTEST), "summary": summarize(items),
         "by_league": by_league, "items": items,
     }
