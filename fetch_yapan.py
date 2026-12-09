@@ -180,6 +180,46 @@ def load_team_map() -> dict:
         return {}
 
 
+def kickoff_uk_date(date_s: str, time_s: str) -> str:
+    """北京日期+开球时间 → 英国当地日期（UK = 北京 − 8 小时，冬季口径）。
+
+    赛程底稿（football-data）按英国日历记日期；台账按北京日期记日期。
+    算休息天数必须回到同一套日历，否则凌晨场次会把"自己"当成上一场，
+    得出"休息 1 天"这种不可能的结论。
+    """
+    try:
+        dt = datetime.strptime(f"{date_s} {time_s}", '%Y-%m-%d %H:%M')
+    except (ValueError, TypeError):
+        return date_s
+    return (dt - timedelta(hours=8)).strftime('%Y-%m-%d')
+
+
+def seed_team_dates(divs: list[str], season: str = CUR_SEASON) -> dict[tuple[str, str], list[str]]:
+    """(联赛, 英文队名) → 该队全部比赛日期（含未来场次）。
+
+    休息天数要按"本场之前最近一场"取，所以这里存的是日期列表而不是单一最大值。
+    """
+    out: dict[tuple[str, str], list[str]] = {}
+    for div in divs:
+        p = CUR / f"mmz4281_{season}_{div}.csv"
+        if not p.exists():
+            continue
+        try:
+            txt = p.read_text(encoding='utf-8-sig', errors='ignore')
+        except OSError:
+            continue
+        for row in csv.DictReader(io.StringIO(txt)):
+            d = _fit_date(row.get('Date', ''))
+            if not d:
+                continue
+            for t in (row.get('HomeTeam', ''), row.get('AwayTeam', '')):
+                t = t.strip()
+                if not t:
+                    continue
+                out.setdefault((div, t), []).append(d)
+    return out
+
+
 def seed_team_last(divs: list[str], season: str = CUR_SEASON) -> dict:
     """(联赛, 英文队名) → 当季最后一场比赛日期。用于休息天数冷启动。"""
     out: dict[tuple[str, str], str] = {}
@@ -481,8 +521,8 @@ def main() -> int:
         today = datetime.now().strftime('%Y-%m-%d')
         divs_used = sorted({r['Div'] for r in allrows})
         zh2en = load_team_map()
-        team_last: dict[tuple[str, str], str] = seed_team_last(divs_used)
-        n_seed = len(team_last)
+        team_dates: dict[tuple[str, str], list[str]] = seed_team_dates(divs_used)
+        n_seed = len(team_dates)
         for r in allrows:
             if r['Date'] >= today:
                 continue
@@ -490,24 +530,35 @@ def main() -> int:
                 e = zh2en.get(t.strip())
                 if not e:
                     continue
-                k = (r['Div'], e)
-                if r['Date'] > team_last.get(k, ''):
-                    team_last[k] = r['Date']
+                team_dates.setdefault((r['Div'], e), []).append(
+                    kickoff_uk_date(r['Date'], r.get('Time', '')))
+        for k in team_dates:
+            team_dates[k] = sorted(set(team_dates[k]))
         if n_seed == 0:
             print("  ⚠ 当季赛程底稿为空（data/research/cache-current），"
                   "第5步休息过滤将退化为空转，请先 --refresh-rest")
 
-        def rest_days(div: str, team: str, date_s: str) -> float | None:
+        def rest_days(div: str, team: str, date_s: str, time_s: str = '') -> float | None:
+            """取该队在"本场之前"最近的一场（不能用全赛季最后一场，
+            否则补算已结束的场次时会拿到更晚的日期，休息过滤整条空转）。
+            全部按英国日历比较，避免凌晨场次把自己算成上一场。"""
             e = zh2en.get(team.strip())
-            last = team_last.get((div, e)) if e else None
-            if not last:
+            ds = team_dates.get((div, e)) if e else None
+            if not ds:
+                return None
+            uk = kickoff_uk_date(date_s, time_s)
+            prev = None
+            for d in ds:                # ds 已按日期升序
+                if d < uk:
+                    prev = d
+                else:
+                    break
+            if not prev:
                 return None
             try:
-                d0 = datetime.strptime(last, '%Y-%m-%d')
-                d1 = datetime.strptime(date_s, '%Y-%m-%d')
+                d0 = datetime.strptime(prev, '%Y-%m-%d')
+                d1 = datetime.strptime(uk, '%Y-%m-%d')
             except ValueError:
-                return None
-            if d0 >= d1:                # 同一天或未来的场次不能当"上一场"
                 return None
             return (d1 - d0).days
 
@@ -548,7 +599,7 @@ def main() -> int:
             # 第五步：下注方休息 ≤3 天不做（未知则放行并打标记）
             side_team = (r['HomeTeam'] if pick == 'HOME'
                          else r['AwayTeam'] if pick == 'AWAY' else '')
-            rd = rest_days(r['Div'], side_team, r['Date']) if side_team else None
+            rd = rest_days(r['Div'], side_team, r['Date'], r.get('Time', '')) if side_team else None
             rest_known = 1 if rd is not None else 0
             ok_rest = 1 if (rd is None or rd > AW_REST_MAX) else 0
             if rd is not None and rd <= AW_REST_MAX:
