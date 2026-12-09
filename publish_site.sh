@@ -13,6 +13,8 @@ fi
 exec > >(tee -a "$ROOT/publish_site.log") 2>&1
 
 echo "===== $(date '+%F %T %Z') 开始采集并发布 ====="
+# 云主机中断检查：心跳断档或 boot_id 变化（重启过）必须报警
+python3 check_daemon.py || echo "⚠ 最终采集调度异常，详见上方原因；本次会尝试重新拉起。"
 # 确保"开赛前1小时"最终采集调度存活（云主机若被回收，这里自动拉起）
 if ! pgrep -f final_daemon.py >/dev/null 2>&1; then
   nohup python3 final_daemon.py >> final_daemon.log 2>&1 &
