@@ -254,7 +254,9 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                      'verdict': '缺最终推荐（无临场采集，沿用初盘）'})
             else:
                 rec['final'].update({'status': 'pending', 'verdict': '待定（暂按初盘）'})
-        if info and info['lead_hours'] < max((float(r.get('lead_hours') or 999)) - 2, 0):
+        # 只有真正的临场采集（开球前约 1 小时）才作为「临场提示」展示，
+        # 更早的快照（lead_hours 远大于 1.5）只用于冻结初盘，不得冒充临场。
+        if info and info['lead_hours'] <= 1.6 + 1e-9:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             other_late = info['away_water'] if side == 'home' else info['home_water']
             alive = buy_late < other_late - 1e-9 and abs(info['spread']) >= 0.20 - 1e-9
