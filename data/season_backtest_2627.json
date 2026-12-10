@@ -1,22 +1,22 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4293,
+ "matches": 3868,
  "cutoff": "2026-12-09",
  "data_through": "2026-12-09",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 167,
-  "unit_profit": -3.83,
-  "roi": -0.0229,
-  "win_eq": 0.485,
+  "n": 155,
+  "unit_profit": -3.74,
+  "roi": -0.0241,
+  "win_eq": 0.4903,
   "counts": {
-   "full_win": 65,
-   "half_loss": 11,
-   "full_loss": 64,
+   "full_win": 60,
+   "half_loss": 10,
+   "full_loss": 60,
    "half_win": 16,
-   "push": 11
+   "push": 9
   }
  },
  "detail": [
@@ -214,22 +214,6 @@
   },
   {
    "date": "2026-09-05",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "比利亚雷亚尔",
-   "away": "拉科鲁尼亚",
-   "score": "2-3",
-   "line": -1.0,
-   "side": "home",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "主规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-05",
    "league_id": "T1",
    "league_name": "土超",
    "home": "埃尔祖鲁姆体育",
@@ -273,22 +257,6 @@
    "profit": -0.5,
    "sources": [
     "主规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-07",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "埃尔切",
-   "away": "皇家社会",
-   "score": "2-3",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.0,
-   "sources": [
-    "扩展确认"
    ],
    "line_source": "ah"
   },
@@ -680,22 +648,6 @@
   },
   {
    "date": "2026-09-20",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "比利亚雷亚尔",
-   "away": "莱万特",
-   "score": "3-1",
-   "line": -1.0,
-   "side": "home",
-   "result": "full_win",
-   "profit": 0.74,
-   "sources": [
-    "主规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-20",
    "league_id": "T1",
    "league_name": "土超",
    "home": "哥兹塔比",
@@ -916,22 +868,6 @@
    "profit": -1.0,
    "sources": [
     "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-11",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "皇家社会",
-   "away": "拉科鲁尼亚",
-   "score": "3-2",
-   "line": -1.0,
-   "side": "home",
-   "result": "push",
-   "profit": 0.0,
-   "sources": [
-    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1195,38 +1131,6 @@
   },
   {
    "date": "2026-10-24",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "马德里竞技",
-   "away": "拉科鲁尼亚",
-   "score": "1-0",
-   "line": -1.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.01,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-24",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "瓦伦西亚",
-   "away": "比利亚雷亚尔",
-   "score": "1-2",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.85,
-   "sources": [
-    "扩展确认"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-24",
    "league_id": "T1",
    "league_name": "土超",
    "home": "加济安泰普",
@@ -1302,22 +1206,6 @@
    "profit": 0.82,
    "sources": [
     "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-25",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "巴塞罗那",
-   "away": "皇家马德里",
-   "score": "1-2",
-   "line": -1.0,
-   "side": "home",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "主规律"
    ],
    "line_source": "ah"
   },
@@ -1625,22 +1513,6 @@
     "联赛规律Ⅰ"
    ],
    "line_source": "ah"
-  },
-  {
-   "date": "2026-11-01",
-   "league_id": "SWZ",
-   "league_name": "瑞士超",
-   "home": "卢加诺",
-   "away": "巴塞尔",
-   "score": "2-1",
-   "line": -1.0,
-   "side": "away",
-   "result": "push",
-   "profit": 0.0,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
   },
   {
    "date": "2026-11-01",
@@ -1990,38 +1862,6 @@
    "side": "home",
    "result": "half_win",
    "profit": 0.505,
-   "sources": [
-    "扩展确认"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-21",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "皇家马德里",
-   "away": "塞尔塔",
-   "score": "2-1",
-   "line": -2.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.81,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-21",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "塞维利亚",
-   "away": "皇家贝蒂斯",
-   "score": "1-1",
-   "line": 0.25,
-   "side": "away",
-   "result": "half_loss",
-   "profit": -0.5,
    "sources": [
     "扩展确认"
    ],
@@ -2557,22 +2397,6 @@
    "line_source": "ah"
   },
   {
-   "date": "2026-12-05",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "巴塞罗那",
-   "away": "塞尔塔",
-   "score": "4-1",
-   "line": -2.25,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "ah"
-  },
-  {
    "date": "2026-12-06",
    "league_id": "E0",
    "league_name": "英超",
@@ -2649,22 +2473,6 @@
    "profit": -1.0,
    "sources": [
     "扩展确认"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-12-06",
-   "league_id": "SP1",
-   "league_name": "西甲",
-   "home": "马德里竞技",
-   "away": "皇家贝蒂斯",
-   "score": "5-6",
-   "line": -1.0,
-   "side": "home",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "主规律"
    ],
    "line_source": "ah"
   },
