@@ -60,9 +60,50 @@ def confidence(spread_abs: float) -> dict:
 FINAL_RULE = {
     'when': '开赛前 1 小时',
     'basis': 'hint_only',
-    'note': '开球前 1 小时按当时盘口与水位给出一条提示（维持/放弃/买对方），只作预警参考，'
+    'note': '开球前 1 小时按当时盘口与水位给出一条提示（维持/放弃），只作预警参考，'
             '赛后统计一律按初盘锁定值与初盘水位结算。',
 }
+
+
+# 临场三档（五步筛选 6,680 场，临场盘口结算、扣走盘，basis=hint_only）
+#   情形1 初盘让球方高水（买受让方）：
+#     临场让球方仍高水        -> 优秀 2,266 场 54.36%、ROI +1.01%、7/7 季>50、最低季 51.1
+#     水位翻低水但盘口没变     -> 达标   508 场 50.22%、ROI +1.39%
+#     水位翻低水且降盘         -> 放弃 1,061 场 49.14%、ROI +0.73%、仅 2/7 季>50
+#     升盘（140 场）           -> 不明，沿用初盘
+#   情形2 初盘让球方低水（买让球方）：
+#     盘口没变                -> 达标 1,275 场 52.73%、ROI +0.62%、6/7 季>50
+#     升盘（让球加深）         -> 放弃 1,135 场 49.00%、ROI -1.71%、1/7 季>50
+#     降盘（87 场）            -> 不明，沿用初盘
+LATE_TIERS = {
+    'keep_strong': {'tier': '优秀', 'n': 2266, 'rate': 54.36, 'roi': 1.01},
+    'keep_weak': {'tier': '达标', 'n': 1843, 'rate': 52.04, 'roi': 1.03},
+    'drop': {'tier': '放弃', 'n': 2319, 'rate': 49.28, 'roi': -0.19},
+    'unknown': {'tier': '不明', 'n': 252, 'rate': 52.29, 'roi': 0.81},
+}
+
+
+def hint_tier(buy_is_giver: bool, open_line: float, late_line: float,
+              buy_late: float, other_late: float) -> str:
+    """按初盘让球方水向 × 临场盘口/水位变化给出临场档位键。"""
+    dline = abs(late_line) - abs(open_line)
+    move = 'up' if dline > 1e-9 else 'down' if dline < -1e-9 else 'flat'
+    high = buy_late > other_late + 1e-9
+    if buy_is_giver:
+        if move == 'up':
+            return 'drop'
+        if move == 'flat':
+            return 'keep_weak'
+        return 'unknown'
+    if move == 'up':
+        return 'unknown'
+    if not high:
+        return 'keep_strong'
+    return 'keep_weak' if move == 'flat' else 'drop'
+
+
+TIER_VERDICT = {'优秀': '维持买入·信号强', '达标': '维持买入·信号一般',
+                '放弃': '放弃·信号已废', '不明': '维持买入·信号不明'}
 
 
 LATE_BACKTEST = {
@@ -234,13 +275,13 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if info and info['lead_hours'] <= 1.5 + 1e-9:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
             f_other = info['away_water'] if side == 'home' else info['home_water']
-            fcase = closing_case(buy_is_giver, line, info['line'], f_buy, f_other)
-            fcs = CLOSING_CASES[fcase]
-            fside = ('away' if side == 'home' else 'home') if fcs['action'] == '买对方' else side
-            fwater = info['away_water'] if fside == 'away' else info['home_water']
-            rec['final'].update({'status': 'ready', 'case': fcase, 'case_name': fcs['name'],
-                                 'verdict': fcs['action'], 'side': fside,
+            key = hint_tier(buy_is_giver, line, info['line'], f_buy, f_other)
+            tier = LATE_TIERS[key]
+            fwater = info['away_water'] if side == 'away' else info['home_water']
+            rec['final'].update({'status': 'ready', 'tier': tier['tier'],
+                                 'verdict': TIER_VERDICT[tier['tier']], 'side': side,
                                  'line': info['line'], 'buy_water': round(fwater, 2),
+                                 'hist_rate': tier['rate'], 'hist_roi': tier['roi'],
                                  'lead_hours': info['lead_hours']})
         else:
             passed = False
@@ -266,7 +307,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             water_move = ('升' if buy_late > rec['buy_water'] + 1e-9
                           else '降' if buy_late < rec['buy_water'] - 1e-9 else '不变')
             case = closing_case(buy_is_giver, line, info['line'], buy_late, other_late)
-            cs = CLOSING_CASES[case]
+            key = hint_tier(buy_is_giver, line, info['line'], buy_late, other_late)
+            tinfo = LATE_TIERS[key]
             line_txt = f"{('客让' if line>0 else '主让')} {abs(line):.2f}→{('客让' if info['line']>0 else '主让')} {abs(info['line']):.2f}"
             water_txt = '；水位翻高水' if buy_late > other_late + 1e-9 else '；仍低水'
             rec['late'] = {
@@ -275,10 +317,11 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 'alive': alive,
                 'hist_rate': LATE_BACKTEST['alive' if alive else 'dead']['rate'],
                 'move': move, 'water_move': water_move,
-                'case': case, 'case_name': cs['name'],
-                'verdict': cs['action'], 'verdict_hist': cs['hist'],
+                'case': case, 'tier': tinfo['tier'], 'tier_rate': tinfo['rate'],
+                'tier_roi': tinfo['roi'],
+                'verdict': TIER_VERDICT[tinfo['tier']], 'verdict_hist': tinfo['rate'],
                 'plain': (f"{team} 盘口 {line_txt}，赔率 {rec['buy_water']:.2f}→{buy_late:.2f}"
-                          f"（{water_move}{water_txt}）→ {cs['action']}"),
+                          f"（{water_move}{water_txt}）→ {tinfo['tier']}档：{TIER_VERDICT[tinfo['tier']]}"),
             }
         items.append(rec)
 
@@ -295,6 +338,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch)},
         'backtest': BACKTEST,
         'late_backtest': LATE_BACKTEST,
+        'late_tiers': LATE_TIERS,
         'closing_backtest': {k: dict(v) for k, v in CLOSING_PLAN.items()},
         'closing_playbook': CLOSING_PLAYBOOK,
         'closing_cases': CLOSING_CASES,
