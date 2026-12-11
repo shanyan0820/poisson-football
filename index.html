@@ -109,11 +109,12 @@ function analysisHtml(r){
  const p=r.featured_prediction,f=p?.forecast,xg=p?.expected_goals,ah=r.asian_handicap,rankLine=r.ranking?.market_handicap,modelLine=xg?xg.away-xg.home:null,rk=r.ranking||{};
  const percent=v=>v==null?'—':(Number(v)*100).toFixed(1)+'%';
  // 盘口显示优先用平博初盘（推荐与结算的真实口径），其次真实机构盘口/1X2 换算；ESPN 点差不作亚盘。
- const aw=r.asian_water,feedLine=(aw&&aw.line!=null&&!Number.isNaN(Number(aw.line)))?Number(aw.line):null;
+ const pin=r.pin_open,pinLine=pin&&pin.line!=null?Number(pin.line):null;
  const ahLine=ah&&ah.home_line!=null?Number(ah.home_line):null;
  const ahIsSpread=!!(ah&&/pointSpread/.test(String(ah.source||'')));
+ // 统一口径：先取懂球帝平博初盘（真实初盘），没有才用 1X2 等效换算；两者都没有就显示未采集。
  let showLine=null,lineLabel='机构盘口';
- if(feedLine!=null&&feedLine!==0){showLine=feedLine;lineLabel='平博初盘'}
+ if(pinLine!=null&&!Number.isNaN(pinLine)){showLine=pinLine;lineLabel='平博初盘'}
  else if(ahLine!=null&&!Number.isNaN(ahLine)&&!ahIsSpread){showLine=ahLine;lineLabel=String(ah.source||'').startsWith('等效换算')?'等效盘口（1X2）':'机构盘口'}
  // 让球方按最终展示的那条线判定；没有盘口时退回市场盘口符号。
  const mh=rankLine==null?null:Number(rankLine);
@@ -146,6 +147,24 @@ function recommendationHtml(r){
   return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${conf}${fin}</div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}
 function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}
+function attachPin(records,feed,alias){
+ const lines=(feed.open_lines||[]),slots={},byName={};
+ lines.forEach(x=>{const k=`${x.league}|${x.kickoff}`;(slots[k]=slots[k]||[]).push(x);
+  const n=s=>String(s||'').replace(/\s/g,'');
+  byName[`${x.league}|${n(x.home)}|${n(x.away)}`]=x;
+  const h=alias[n(x.home)],a=alias[n(x.away)];
+  if(h)byName[`${x.league}|${n(h)}|${n(x.away)}`]=x;
+  if(a)byName[`${x.league}|${n(x.home)}|${n(a)}`]=x;
+  if(h&&a)byName[`${x.league}|${n(h)}|${n(a)}`]=x;
+ });
+ const n=s=>String(s||'').replace(/\s/g,'');
+ records.forEach(r=>{const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`;
+  const exact=byName[`${r.league_id}|${n(r.home)}|${n(r.away)}`];
+  if(exact){r.pin_open=exact;return}
+  const cand=slots[k]||[];
+  // 同一联赛同一分钟只有这一场时才允许兜底，避免同时段多场串盘。
+  r.pin_open=cand.length===1?cand[0]:null;
+ })}
 function attachAsian(records,feed){
  const map={},times={},recordTimes={};(feed.items||[]).forEach(x=>{map[asianKey(x.league,x.home,x.away)]=x;const k=`${x.league}|${x.kickoff}`;(times[k]=times[k]||[]).push(x)});
  records.forEach(r=>{const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`;recordTimes[k]=(recordTimes[k]||0)+1});
@@ -168,7 +187,10 @@ function filteredFixtures(){return DATA.fixtures.filter(r=>{if($('league').value
 function render(){const rows=filteredFixtures();$('fixtures').innerHTML=rows.length?rows.map(fixtureHtml).join(''):'<section class="card"><div class="untracked" style="margin:0">当前筛选条件下没有比赛。</div></section>';$('fixture-count').textContent=`显示 ${rows.length} 场 · 其中推荐 ${rows.filter(r=>r.asian_water).length} 场`}
 async function init(){try{
  const response=await fetch(`data/public_predictions.json?v=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`数据文件 HTTP ${response.status}`);DATA=await response.json();
- try{const ar=await fetch(`data/asian_water.json?v=${Date.now()}`,{cache:'no-store'});if(ar.ok){const feed=await ar.json();attachAsian(DATA.fixtures,feed);attachAsian(DATA.history||[],feed);}}catch(e){console.warn('模型数据暂不可用',e)}
+ try{const ar=await fetch(`data/asian_water.json?v=${Date.now()}`,{cache:'no-store'});if(ar.ok){const feed=await ar.json();
+  let alias={};try{const al=await fetch(`data/team_aliases.json?v=${Date.now()}`,{cache:'no-store'});if(al.ok)alias=await al.json();}catch(e){}
+  attachPin(DATA.fixtures,feed,alias);attachPin(DATA.history||[],feed,alias);
+  attachAsian(DATA.fixtures,feed);attachAsian(DATA.history||[],feed);}}catch(e){console.warn('模型数据暂不可用',e)}
  const names={};DATA.fixtures.forEach(r=>names[r.league_id]=r.league_name);const ids=Object.keys(names).sort((a,b)=>names[a].localeCompare(names[b],'zh-CN'));
  $('league').innerHTML='<option value="ALL">全部联赛</option>'+ids.map(id=>`<option value="${esc(id)}">${esc(names[id])}</option>`).join('');
  const featured=DATA.featured_model_id||DATA.backtest.global[0].model_id,config=DATA.models.find(m=>m.id===featured);$('model-note').textContent=`盘口推荐、概率与预期进球均由 ${config.name} 模型计算，每日 12 点、24 点更新。`;

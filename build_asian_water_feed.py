@@ -237,7 +237,7 @@ def late_signals(log_path: Path) -> dict:
 def build(lock: Path, log_path: Path | None = None) -> dict:
     rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
     late = late_signals(log_path) if log_path else {}
-    items, watch = [], []
+    items, watch, open_lines = [], [], []
     for r in rows:
         try:
             line = float(r['pin_open_line'] or 0)
@@ -255,6 +255,11 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             'home': r['HomeTeam'], 'away': r['AwayTeam'],
             'line': line, 'spread': sp,
         }
+        # 全部场次的平博初盘（不限是否推荐），供首页「机构盘口」统一取平博口径。
+        open_lines.append({k: rec[k] for k in ('league', 'league_cn', 'date', 'time',
+                                               'kickoff', 'match_id', 'home', 'away',
+                                               'line', 'spread')}
+                          | {'home_water': hw, 'away_water': aw})
         if r.get('watch_only') == '1':
             watch.append({**rec})
             continue
@@ -336,7 +341,9 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'version': 'asian-water-v1',
         'lo': 0.20, 'hi': 0.45,
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
-        'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch)},
+        'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
+                  'open_lines': len(open_lines)},
+        'open_lines': open_lines,
         'backtest': BACKTEST,
         'late_backtest': LATE_BACKTEST,
         'late_tiers': LATE_TIERS,
