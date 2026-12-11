@@ -811,7 +811,17 @@ def update_market_snapshot(record: dict, market: dict | None, now: datetime, fie
 
 def update_handicap_snapshot(record: dict, market: dict | None, now: datetime,
                              allow_simulated: bool = True) -> None:
-    """真实初盘优先；盘口来源或水位改变时，赛前重算依赖旧盘口的冻结选择。"""
+    """真实初盘优先；盘口来源或水位改变时，赛前重算依赖旧盘口的冻结选择。
+
+    历史台账里可能残留被当成亚盘写入的 ESPN DraftKings pointSpread（固定 ±0.5 的热门标记，
+    不是让球盘），赛前一律清掉，让它回退到 1X2 等效换算，避免旧快照一直沿用。
+    """
+    if ("pointSpread" in str((record.get("asian_handicap") or {}).get("source", ""))
+            and datetime.fromisoformat(record["kickoff_utc"]) > now):
+        record.pop("asian_handicap", None)
+        record.pop("asian_handicap_history", None)
+        for field in ("recommendation_selection", "integrated_selection", "rule_evaluations"):
+            record.pop(field, None)
     previous = record.get("asian_handicap") or {}
     previous_signature = (previous.get("home_line"), previous.get("source"),
                           market_side_odds(previous, "home"), market_side_odds(previous, "away"))
