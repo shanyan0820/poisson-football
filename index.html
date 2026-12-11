@@ -104,10 +104,18 @@ function statusBadge(r){if(r.actual)return'<span class="badge">已核对</span>'
 function settlementHtml(r){const s=r.market_settlement||{},pattern=r.pattern_selection;if(pattern?.status==='candidate'){const result=s.pattern?.result;return`<div class="settlement"><span>推荐结果：${resultName[result]||'结算待更新'}</span></div>`}const recommendation=s.recommendation,featured=s.integrated;if(!recommendation&&!featured)return'';return`<div class="settlement">${recommendation?`<span>模型信号：${resultName[recommendation.result]||'结算待更新'}</span>`:''}${featured?`<span>重点观察：${resultName[featured.result]||'结算待更新'}</span>`:''}</div>`}
 function selectionName(s){return s.side==='home'?'主队':'客队'}
 function tierShort(v){if(v==null)return'';const n=Number(v),side=n<0?'主':n>0?'客':'均';const a=Math.abs(n);if(a>=1.25)return side+'大胜档';if(a>=.75)return side+'胜负档';if(a>=.25)return side+'不败档';return'旗鼓相当档'}
+function heatLabel(v){if(v==null||Number.isNaN(Number(v)))return'';const n=Number(v);if(n>=1)return'过热';if(n>=.4)return'偏热';if(n>-0.4)return'中性';if(n>-1)return'偏冷';return'过冷'}
 function analysisHtml(r){
- const p=r.featured_prediction,f=p?.forecast,xg=p?.expected_goals,ah=r.asian_handicap,rankLine=r.ranking?.market_handicap,modelLine=xg?xg.away-xg.home:null;
+ const p=r.featured_prediction,f=p?.forecast,xg=p?.expected_goals,ah=r.asian_handicap,rankLine=r.ranking?.market_handicap,modelLine=xg?xg.away-xg.home:null,rk=r.ranking||{};
  const percent=v=>v==null?'—':(Number(v)*100).toFixed(1)+'%';
- const s=r.recommendation_selection,handicapLabel=ah?.source?.startsWith('等效换算')?'等效盘口（1X2）':'机构盘口',cells=[['市场盘口',rankLine==null?'—':signed(rankLine)+' 球','',tierShort(rankLine)],['模型盘口',modelLine==null?'—':signed(modelLine)+' 球','model',tierShort(modelLine)],[handicapLabel,ah?line(ah.home_line)+' 球':'—','',ah?tierShort(ah.home_line):''],['主胜概率',percent(f?.home_win),'',''],['平局概率',percent(f?.draw),'',''],['客胜概率',percent(f?.away_win),'','']];
+ // 让球方按真实机构盘口判定，缺盘口时退回市场盘口符号；热度只展示，不参与推荐与结算。
+ const ahLine=ah?Number(ah.home_line):null,mh=rankLine==null?null:Number(rankLine);
+ let giver=null;if(ahLine!=null&&!Number.isNaN(ahLine)&&ahLine!==0)giver=ahLine>0?'away':'home';
+ if(!giver&&mh!=null&&!Number.isNaN(mh)&&mh!==0)giver=mh<0?'home':'away';
+ const heat=giver?(giver==='home'?rk.home_heat:rk.away_heat):null,heatScore=heat?.score;
+ const heatText=heatScore==null?'—':`${giver==='home'?'主队':'客队'} ${heatLabel(heatScore)}`;
+ const heatNote=heat&&heat.gd_pg!=null?`${signed(heatScore)} · 净胜 ${signed(heat.gd_pg)}`:(heat&&heatScore==null?'样本不足':'');
+ const s=r.recommendation_selection,handicapLabel=ah?.source?.startsWith('等效换算')?'等效盘口（1X2）':'机构盘口',cells=[['让球方热度',heatText,'',heatNote],['模型盘口',modelLine==null?'—':signed(modelLine)+' 球','model',tierShort(modelLine)],[handicapLabel,ah?line(ah.home_line)+' 球':'—','',ah?tierShort(ah.home_line):''],['主胜概率',percent(f?.home_win),'',''],['平局概率',percent(f?.draw),'',''],['客胜概率',percent(f?.away_win),'','']];
  return`<div class="analysis-table">${cells.map(([label,value,cls,tier])=>`<div class="analysis-cell ${cls}"><span>${label}</span><b>${value}</b>${tier?`<small>${tier}</small>`:''}</div>`).join('')}</div>`;
 }
 function referenceScores(r){

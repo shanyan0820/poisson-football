@@ -364,11 +364,78 @@ def base_fixture(league: dict, home_source: str, away_source: str, kickoff: date
     }
 
 
+def strength_heat(prior: list[dict], teams: list[str], min_history: int = 15) -> dict:
+    """让球方热度：赛前累计场均净胜球、场均进球、场均射正差三项标准分均值。
+
+    标准化的均值与标准差只取"开球之前"的赛前快照序列，不用本场及之后结果，避免前视。
+    样本不足 min_history 或标准差为 0 时返回 None，不补造数值。
+    """
+    if not prior:
+        return {team: None for team in teams}
+    series = {"gd": [], "gf": [], "sotd": []}
+    cum: dict[str, dict] = {}
+
+    def fresh():
+        return {"n": 0, "gf": 0, "ga": 0, "sot": 0, "sota": 0, "sotn": 0}
+
+    for match in sorted(prior, key=lambda m: (m["date"], m.get("time") or "")):
+        pairs = (
+            (match["home"], match["home_goals"], match["away_goals"],
+             match.get("home_sot"), match.get("away_sot")),
+            (match["away"], match["away_goals"], match["home_goals"],
+             match.get("away_sot"), match.get("home_sot")),
+        )
+        for team, scored, conceded, sot, sota in pairs:
+            row = cum.setdefault(team, fresh())
+            if row["n"]:
+                series["gd"].append((row["gf"] - row["ga"]) / row["n"])
+                series["gf"].append(row["gf"] / row["n"])
+                if row["sotn"]:
+                    series["sotd"].append((row["sot"] - row["sota"]) / row["sotn"])
+            row["n"] += 1
+            row["gf"] += scored
+            row["ga"] += conceded
+            if sot is not None and sota is not None:
+                row["sot"] += sot
+                row["sota"] += sota
+                row["sotn"] += 1
+
+    def zscore(value, key):
+        sample = series[key]
+        if value is None or len(sample) < min_history:
+            return None
+        mean = sum(sample) / len(sample)
+        variance = sum((item - mean) ** 2 for item in sample) / len(sample)
+        if variance <= 0:
+            return None
+        return (value - mean) / math.sqrt(variance)
+
+    output = {}
+    for team in teams:
+        row = cum.get(team)
+        if not row or not row["n"]:
+            output[team] = None
+            continue
+        gd_pg = (row["gf"] - row["ga"]) / row["n"]
+        gf_pg = row["gf"] / row["n"]
+        sotd_pg = (row["sot"] - row["sota"]) / row["sotn"] if row["sotn"] else None
+        parts = [z for z in (zscore(gd_pg, "gd"), zscore(gf_pg, "gf"),
+                             zscore(sotd_pg, "sotd")) if z is not None]
+        output[team] = {
+            "score": sum(parts) / len(parts) if parts else None,
+            "gd_pg": gd_pg, "gf_pg": gf_pg, "sotd_pg": sotd_pg,
+            "played": row["n"], "samples": len(series["gd"]),
+        }
+    return output
+
+
 def ranking_snapshot(fixture: dict, league: dict) -> dict:
     """只用开球日期前赛果；市场盘=V2B赛季积分80%+近6场20%，双方均需满7轮。"""
     kickoff_date = datetime.fromisoformat(fixture["kickoff_beijing"]).date().isoformat()
     prior = [{"home": m["home_source"], "away": m["away_source"],
-              "home_goals": m["home_goals"], "away_goals": m["away_goals"]}
+              "home_goals": m["home_goals"], "away_goals": m["away_goals"],
+              "date": m["date"], "time": m.get("time"),
+              "home_sot": m.get("home_sot"), "away_sot": m.get("away_sot")}
              for m in league["matches"] if m["date"] < kickoff_date]
     table = standings(prior)
     ranks = {team["id"]: team for team in table}
@@ -379,8 +446,12 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
             "league_team_count": team_count,
             "market_handicap_method": "V2B：赛季场均积分盘80%＋近6场场均积分盘20%；积分盘=−(主队场均积分−客队场均积分)×2/3",
             "market_version": "points_form20"}
+    heat = strength_heat(prior, [fixture["home_source"], fixture["away_source"]])
+    heat_fields = {"home_heat": heat.get(fixture["home_source"]),
+                   "away_heat": heat.get(fixture["away_source"]),
+                   "heat_method": "让球方热度=赛前累计场均净胜球/场均进球/场均射正差三项标准分均值；仅用开球前赛前快照做标准化，样本不足15场不出数值；不参与推荐与结算"}
     if not home or not away or team_count <= 1:
-        return {**base, "home_rank": None, "away_rank": None, "rank_difference": None,
+        return {**base, **heat_fields, "home_rank": None, "away_rank": None, "rank_difference": None,
                 "rank_ratio": None, "rank_category": "unknown", "market_handicap": None,
                 "home_w3": None, "away_w3": None}
 
@@ -452,7 +523,8 @@ def ranking_snapshot(fixture: dict, league: dict) -> dict:
             "home_w3": recent_w3(fixture["home_source"]),
             "away_w3": recent_w3(fixture["away_source"]),
             "home_pts5": recent_pts(fixture["home_source"], 5),
-            "away_pts5": recent_pts(fixture["away_source"], 5)}
+            "away_pts5": recent_pts(fixture["away_source"], 5),
+            **heat_fields}
 
 
 def parse_asian_handicap(row: dict) -> dict | None:

@@ -281,6 +281,17 @@ def localize_matches(matches: list[dict]) -> list[dict]:
     return localized
 
 
+def optional_int(value) -> int | None:
+    """射正等可选字段：空值、非数字返回 None，不补造 0。"""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return int(float(text))
+    except (ValueError, TypeError):
+        return None
+
+
 def season_code(now: datetime | None = None) -> str:
     now = now or datetime.now(timezone.utc)
     start = now.year if now.month >= 7 else now.year - 1
@@ -337,6 +348,8 @@ def parse_matches(csv_text: str, league_id: str) -> list[dict]:
                 "away": away,
                 "home_goals": int(row["FTHG"]),
                 "away_goals": int(row["FTAG"]),
+                "home_sot": optional_int(row.get("HST")),
+                "away_sot": optional_int(row.get("AST")),
                 "order": order,
             })
         except (ValueError, TypeError) as exc:
