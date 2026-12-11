@@ -108,14 +108,21 @@ function heatLabel(v){if(v==null||Number.isNaN(Number(v)))return'';const n=Numbe
 function analysisHtml(r){
  const p=r.featured_prediction,f=p?.forecast,xg=p?.expected_goals,ah=r.asian_handicap,rankLine=r.ranking?.market_handicap,modelLine=xg?xg.away-xg.home:null,rk=r.ranking||{};
  const percent=v=>v==null?'—':(Number(v)*100).toFixed(1)+'%';
- // 让球方按真实机构盘口判定，缺盘口时退回市场盘口符号；热度只展示，不参与推荐与结算。
- const ahLine=ah?Number(ah.home_line):null,mh=rankLine==null?null:Number(rankLine);
- let giver=null;if(ahLine!=null&&!Number.isNaN(ahLine)&&ahLine!==0)giver=ahLine>0?'away':'home';
+ // 盘口显示优先用平博初盘（推荐与结算的真实口径），其次真实机构盘口/1X2 换算；ESPN 点差不作亚盘。
+ const aw=r.asian_water,feedLine=(aw&&aw.line!=null&&!Number.isNaN(Number(aw.line)))?Number(aw.line):null;
+ const ahLine=ah&&ah.home_line!=null?Number(ah.home_line):null;
+ const ahIsSpread=!!(ah&&/pointSpread/.test(String(ah.source||'')));
+ let showLine=null,lineLabel='机构盘口';
+ if(feedLine!=null&&feedLine!==0){showLine=feedLine;lineLabel='平博初盘'}
+ else if(ahLine!=null&&!Number.isNaN(ahLine)&&!ahIsSpread){showLine=ahLine;lineLabel=String(ah.source||'').startsWith('等效换算')?'等效盘口（1X2）':'机构盘口'}
+ // 让球方按最终展示的那条线判定；没有盘口时退回市场盘口符号。
+ const mh=rankLine==null?null:Number(rankLine);
+ let giver=null;if(showLine!=null&&showLine!==0)giver=showLine>0?'away':'home';
  if(!giver&&mh!=null&&!Number.isNaN(mh)&&mh!==0)giver=mh<0?'home':'away';
  const heat=giver?(giver==='home'?rk.home_heat:rk.away_heat):null,heatScore=heat?.score;
  const heatText=heatScore==null?'—':`${giver==='home'?'主队':'客队'} ${heatLabel(heatScore)}`;
  const heatNote=heat&&heat.gd_pg!=null?`${signed(heatScore)} · 净胜 ${signed(heat.gd_pg)}`:(heat&&heatScore==null?'样本不足':'');
- const s=r.recommendation_selection,handicapLabel=ah?.source?.startsWith('等效换算')?'等效盘口（1X2）':'机构盘口',cells=[['让球方热度',heatText,'',heatNote],['模型盘口',modelLine==null?'—':signed(modelLine)+' 球','model',tierShort(modelLine)],[handicapLabel,ah?line(ah.home_line)+' 球':'—','',ah?tierShort(ah.home_line):''],['主胜概率',percent(f?.home_win),'',''],['平局概率',percent(f?.draw),'',''],['客胜概率',percent(f?.away_win),'','']];
+ const s=r.recommendation_selection,cells=[['让球方热度',heatText,'',heatNote],['模型盘口',modelLine==null?'—':signed(modelLine)+' 球','model',tierShort(modelLine)],[lineLabel,showLine==null?'—':line(showLine)+' 球','',showLine==null?'':tierShort(showLine)],['主胜概率',percent(f?.home_win),'',''],['平局概率',percent(f?.draw),'',''],['客胜概率',percent(f?.away_win),'','']];
  return`<div class="analysis-table">${cells.map(([label,value,cls,tier])=>`<div class="analysis-cell ${cls}"><span>${label}</span><b>${value}</b>${tier?`<small>${tier}</small>`:''}</div>`).join('')}</div>`;
 }
 function referenceScores(r){

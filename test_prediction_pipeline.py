@@ -84,23 +84,19 @@ class EquivalentHandicapTests(unittest.TestCase):
                 "away": {"open": {"odds": "-105"}},
             },
         }]}
-        real = parse_espn_opening_asian_handicap(competition)
-        self.assertEqual(real["home_line"], .5)
-        self.assertAlmostEqual(real["home_odds"], 1 + 100 / 135)
-        self.assertAlmostEqual(real["away_odds"], 1 + 100 / 110)
-        self.assertIsNone(real["bet365_home_odds"])
-        self.assertIn("pointSpread.open", real["source"])
+        # 足球 pointSpread 是固定 ±0.5 的热门标记，不是亚盘：不采用，回退到 1X2 换算。
+        self.assertIsNone(parse_espn_opening_asian_handicap(competition))
         converted = fit_poisson_to_1x2(parse_espn_opening_1x2(competition))
         self.assertEqual(converted["home_line"], .25)
         record = {
-            "league_id": "I1", "league_name": "意甲", "handicap_source": "real",
+            "league_id": "I1", "league_name": "意甲", "handicap_source": "simulated",
             "predictions": {"stable": {"expected_goals": {"home": 1.0, "away": 1.4}, "forecast": forecast()}},
-            "asian_handicap": real, "opening_1x2": parse_espn_opening_1x2(competition), "ranking": {},
+            "asian_handicap": converted, "opening_1x2": parse_espn_opening_1x2(competition), "ranking": {},
         }
         public = public_record(record)
-        self.assertEqual(public["pattern_selection"]["institution_line"], .5)
-        self.assertEqual(public["handicap_analysis"]["market_line"], .5)
-        self.assertAlmostEqual(public["handicap_analysis"]["away_metrics"]["odds"], real["away_odds"])
+        self.assertEqual(public["pattern_selection"]["institution_line"], .25)
+        self.assertEqual(public["handicap_analysis"]["market_line"], .25)
+        self.assertTrue(str(converted["source"]).startswith("等效换算"))
 
     def test_poisson_fit_has_correct_sign_and_no_invented_asian_odds(self):
         balanced = fit_poisson_to_1x2({"home": 2.0, "draw": 2.0, "away": 2.0, "source": "test"})

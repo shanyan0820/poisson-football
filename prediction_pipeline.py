@@ -603,26 +603,12 @@ def _independent_poisson_outcomes(lambda_home: float, lambda_away: float) -> tup
 
 
 def parse_espn_opening_asian_handicap(competition: dict) -> dict | None:
-    """优先读取 ESPN 所载两队让球初盘；open 缺失时不拿 close 冒充初盘。"""
-    for offer in competition.get("odds") or []:
-        spread = (offer or {}).get("pointSpread") or {}
-        try:
-            home_line = float(str(spread["home"]["open"]["line"]).replace("+", ""))
-            away_line = float(str(spread["away"]["open"]["line"]).replace("+", ""))
-            home_odds = american_to_decimal(spread["home"]["open"]["odds"])
-            away_odds = american_to_decimal(spread["away"]["open"]["odds"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if abs(home_line + away_line) > 1e-9:
-            continue
-        provider = (offer.get("provider") or {}).get("name") or "ESPN provider"
-        return {
-            "home_line": home_line, "home_odds": home_odds, "away_odds": away_odds,
-            "bet365_home_odds": None, "bet365_away_odds": None,
-            "average_home_odds": None, "average_away_odds": None,
-            "provider": provider, "source": f"ESPN {provider} pointSpread.open 初盘",
-            "line_convention": "AHh 为主队让球数：负数表示主队让球，正数表示主队受让。",
-        }
+    """ESPN/DraftKings pointSpread 不是足球亚盘，禁止当机构盘口使用。
+
+    实测足球的 pointSpread 只把热门方记成固定 ±0.5（2026-12-11 的 17 场里 11 场 -0.5、
+    5 场 +0.5、1 场 -1.5），水位也等于主胜赔率，与真实亚盘（如同场平博主让 1.25）差两档以上。
+    因此这里恒返回 None，让上层回退到用 1X2 初盘换算的等效盘口，或直接使用平博初盘。
+    """
     return None
 
 
