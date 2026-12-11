@@ -188,7 +188,7 @@ function render(){const rows=filteredFixtures();$('fixtures').innerHTML=rows.len
 async function init(){try{
  const response=await fetch(`data/public_predictions.json?v=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`数据文件 HTTP ${response.status}`);DATA=await response.json();
  try{const ar=await fetch(`data/asian_water.json?v=${Date.now()}`,{cache:'no-store'});if(ar.ok){const feed=await ar.json();
-  let alias={};try{const al=await fetch(`data/team_aliases.json?v=${Date.now()}`,{cache:'no-store'});if(al.ok)alias=await al.json();}catch(e){}
+  const alias=feed.aliases||{};
   attachPin(DATA.fixtures,feed,alias);attachPin(DATA.history||[],feed,alias);
   attachAsian(DATA.fixtures,feed);attachAsian(DATA.history||[],feed);}}catch(e){console.warn('模型数据暂不可用',e)}
  const names={};DATA.fixtures.forEach(r=>names[r.league_id]=r.league_name);const ids=Object.keys(names).sort((a,b)=>names[a].localeCompare(names[b],'zh-CN'));

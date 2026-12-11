@@ -234,6 +234,13 @@ def late_signals(log_path: Path) -> dict:
     return out
 
 
+def _aliases() -> dict:
+    path = Path(__file__).resolve().parent / 'data' / 'team_aliases.json'
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
 def build(lock: Path, log_path: Path | None = None) -> dict:
     rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
     late = late_signals(log_path) if log_path else {}
@@ -344,6 +351,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
                   'open_lines': len(open_lines)},
         'open_lines': open_lines,
+        'aliases': _aliases(),
         'backtest': BACKTEST,
         'late_backtest': LATE_BACKTEST,
         'late_tiers': LATE_TIERS,
