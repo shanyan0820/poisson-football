@@ -1,41 +1,25 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4294,
+ "matches": 4135,
  "cutoff": "2026-12-09",
  "data_through": "2026-12-11",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 167,
-  "unit_profit": -3.83,
-  "roi": -0.0229,
-  "win_eq": 0.485,
+  "n": 165,
+  "unit_profit": -4.96,
+  "roi": -0.0301,
+  "win_eq": 0.4848,
   "counts": {
-   "full_win": 65,
    "half_loss": 11,
+   "full_win": 64,
    "full_loss": 64,
    "half_win": 16,
-   "push": 11
+   "push": 10
   }
  },
  "detail": [
-  {
-   "date": "2026-08-10",
-   "league_id": "SWE",
-   "league_name": "瑞典超",
-   "home": "天狼星",
-   "away": "布罗马博伊卡纳",
-   "score": "2-2",
-   "line": -1.0,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.13,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
-  },
   {
    "date": "2026-08-16",
    "league_id": "USA",
@@ -2122,22 +2106,6 @@
     "联赛规律Ⅰ"
    ],
    "line_source": "ah"
-  },
-  {
-   "date": "2026-11-23",
-   "league_id": "SWE",
-   "league_name": "瑞典超",
-   "home": "哈马比",
-   "away": "IFK哥德堡",
-   "score": "3-1",
-   "line": -2.0,
-   "side": "away",
-   "result": "push",
-   "profit": 0.0,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
   },
   {
    "date": "2026-11-24",
