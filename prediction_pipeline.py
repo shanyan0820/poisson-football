@@ -64,13 +64,13 @@ MAIN_ESPN_LEAGUES = {code: ESPN_RESULT_LEAGUES[code] for code in MAIN_FIXTURE_LE
 
 MODEL_CONFIGS = [
     {"id": "baseline", "name": "联赛均值基准", "description": "每场均使用截至赛前的联赛主、客队进球均值。", "baseline_only": True},
-    {"id": "current", "name": "球队风格·主客75%", "description": "同主客攻防率占75%、全部比赛25%，只借2场联赛均值的量防止小样本爆表。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}},
-    {"id": "stable", "name": "球队风格·主客80%", "description": "同主客攻防率占80%、全部比赛20%，2场先验。", "blend": .20, "prior_matches": 2.0, "weights": {"venue": .80, "all": .20}},
-    {"id": "form", "name": "球队风格·主客65%", "description": "同主客攻防率占65%、全部比赛35%，2场先验。", "blend": .35, "prior_matches": 2.0, "weights": {"venue": .65, "all": .35}},
-    {"id": "recent5", "name": "球队风格·主客70%", "description": "同主客攻防率占70%、全部比赛30%，2场先验。", "blend": .30, "prior_matches": 2.0, "weights": {"venue": .70, "all": .30}},
-    {"id": "low_prior", "name": "纯主客风格", "description": "只算同主客攻防率，仅借2场联赛均值兜底。", "blend": .10, "prior_matches": 2.0, "weights": {"venue": .90, "all": .10}},
-    {"id": "high_prior", "name": "球队风格·主客85%", "description": "同主客攻防率占85%、全部比赛15%，2场先验。", "blend": .15, "prior_matches": 2.0, "weights": {"venue": .85, "all": .15}},
-    {"id": "dixon_coles", "name": "球队风格·Dixon–Coles 修正", "description": "同主客75%、全部25%、2场先验，低比分相关系数 rho=-0.08。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}, "dixon_coles_rho": -.08},
+    {"id": "current", "name": "球队风格·主客75%", "description": "同主客攻防率占75%、全部比赛25%，只借2场联赛均值的量防止小样本爆表。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}, "form_k": .05, "form_metric": "points"},
+    {"id": "stable", "name": "球队风格·主客80%", "description": "同主客攻防率占80%、全部比赛20%，2场先验。", "blend": .20, "prior_matches": 2.0, "weights": {"venue": .80, "all": .20}, "form_k": .05, "form_metric": "points"},
+    {"id": "form", "name": "球队风格·主客65%", "description": "同主客攻防率占65%、全部比赛35%，2场先验。", "blend": .35, "prior_matches": 2.0, "weights": {"venue": .65, "all": .35}, "form_k": .05, "form_metric": "points"},
+    {"id": "recent5", "name": "球队风格·主客70%", "description": "同主客攻防率占70%、全部比赛30%，2场先验。", "blend": .30, "prior_matches": 2.0, "weights": {"venue": .70, "all": .30}, "form_k": .05, "form_metric": "points"},
+    {"id": "low_prior", "name": "纯主客风格", "description": "只算同主客攻防率，仅借2场联赛均值兜底。", "blend": .10, "prior_matches": 2.0, "weights": {"venue": .90, "all": .10}, "form_k": .05, "form_metric": "points"},
+    {"id": "high_prior", "name": "球队风格·主客85%", "description": "同主客攻防率占85%、全部比赛15%，2场先验。", "blend": .15, "prior_matches": 2.0, "weights": {"venue": .85, "all": .15}, "form_k": .05, "form_metric": "points"},
+    {"id": "dixon_coles", "name": "球队风格·Dixon–Coles 修正", "description": "同主客75%、全部25%、2场先验，低比分相关系数 rho=-0.08。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}, "dixon_coles_rho": -.08, "form_k": .05, "form_metric": "points"},
 ]
 
 MODEL_BY_ID = {m["id"]: m for m in MODEL_CONFIGS}
@@ -266,7 +266,7 @@ def compact_prediction(result: dict) -> dict:
 
 
 def predict_with_config(history: list[Match], home: str, away: str, config: dict) -> dict:
-    kwargs = {k: config[k] for k in ["weights", "prior_matches", "recent_matches", "dixon_coles_rho", "baseline_only", "blend"] if k in config}
+    kwargs = {k: config[k] for k in ["weights", "prior_matches", "recent_matches", "dixon_coles_rho", "baseline_only", "blend", "form_k", "form_matches", "form_metric"] if k in config}
     prediction = compact_prediction(analyze(history, home, away, **kwargs))
     if "dixon_coles_rho" in config:
         prediction["dixon_coles_rho"] = config["dixon_coles_rho"]
