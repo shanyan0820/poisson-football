@@ -66,9 +66,17 @@ class AsianWaterResultsTests(unittest.TestCase):
         self.assertEqual(result["items"][0]["buy_water"], 0.80)
         self.assertEqual(result["items"][0]["side"], "home")
 
-    def test_turkiye_never_enters_live_ledger(self):
+    def test_turkiye_non_structure_never_enters_live_ledger(self):
+        # 买主队（非结构档）的土超场次仍然只能观察
         with self.assertRaises(ValueError):
             freeze_item(feed_item(league="T1"), "")
+
+    def test_turkiye_structure_quota_enters_ledger(self):
+        # 主让 0.5 + 买客队（客队低水）属于结构档配额，允许入台账
+        item = freeze_item(feed_item(league="T1", side="away",
+                                     buy_water=0.75, other_water=1.00), "")
+        self.assertEqual(item["league"], "T1")
+        self.assertEqual(item["basis"], "open")
 
     def test_espn_prefix_names_still_settle(self):
         archive_data = archive(3, 2)
