@@ -45,7 +45,7 @@
 .rec-market{display:block;margin-top:5px;color:var(--ink);font-size:11px;font-weight:650;line-height:1.5}.rec-conf{display:inline-block;margin-top:7px;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.2px}
 .rec-conf.a{background:#e7f4ec;color:#0d7a55}
 .rec-conf.b{background:#fff3df;color:#8c5b13}
-.rec-conf.c{background:#f0f1f0;color:#68766f}
+.rec-conf.c{background:#f0f1f0;color:#68766f}.rec-structure{display:inline-block;margin-top:7px;margin-left:6px;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.2px;background:#e8f0ff;color:#1b4f9c;border:1px solid #c9dbff}
 .rec-conf i{font-style:normal;margin-left:5px;font-weight:700;opacity:.75}
 .rec-final.s{border-left-color:#0d7a55;color:#0d7a55}
 .rec-final.b{border-left-color:#c58b00;color:#8a5f00}
@@ -140,11 +140,13 @@ function recommendationHtml(r){
  const p=r.asian_water;
  if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
   const stars=p.confidence?(p.confidence.stars||1):0;
+  const st=p.structure;
+  const stBadge=st?`<span class="rec-structure" title="${esc(st.note||'')}｜7季 ${st.n} 注 · 赢盘 ${st.hist_rate}% · ROI +${st.hist_roi}%">${esc(st.label)} ${'⭐'.repeat(stars)}</span>`:'';
   const conf=p.confidence?`<span class="rec-conf ${String(p.confidence.level||'').toLowerCase()}">信心 ${'⭐'.repeat(stars)}</span>`:'';
   const fv=p.final?p.final.verdict:'';
   const lvl=fv==='维持买入'?'s':fv==='买对方'?'b':'c';
   const fin=p.final?`<span class="rec-final ${lvl}">临场提示 · 开赛前1小时（${p.final.due}）｜${esc(p.final.verdict||'待定')}</span>`:'';
-  return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${conf}${fin}</div>`}
+  return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${conf}${stBadge}${fin}</div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}
 function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}
 function attachPin(records,feed,alias){
