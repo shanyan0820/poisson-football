@@ -179,21 +179,12 @@ def team_profile(league_matches: list[Match], team: str, side: str,
         venue, overall_layer = layers["venue"], layers["all"]
         gf = (1 - blend) * venue["gf_adjusted"] + blend * overall_layer["gf_adjusted"]
         ga = (1 - blend) * venue["ga_adjusted"] + blend * overall_layer["ga_adjusted"]
-        form = _form_factor(league_matches, team, form_k, form_matches, form_metric,
-                            form_defense, form_clamp)
-        gf = gf * form["factor"]
-        ga = ga * form["factor_def"]
-        profile = {"name": team, "side": side, "gf": gf, "ga": ga,
-                   "layers": {"venue": venue, "all": {**overall_layer, "weight": blend}},
-                   "blend": blend, "form": form}
-        return profile
+        return {"name": team, "side": side, "gf": gf, "ga": ga,
+                "layers": {"venue": venue, "all": {**overall_layer, "weight": blend}},
+                "blend": blend, "form": None}
     gf = sum(v["gf_adjusted"] * v["weight"] for v in layers.values())
     ga = sum(v["ga_adjusted"] * v["weight"] for v in layers.values())
-    form = _form_factor(league_matches, team, form_k, form_matches, form_metric,
-                        form_defense, form_clamp)
-    gf = gf * form["factor"]
-    ga = ga * form["factor_def"]
-    return {"name": team, "side": side, "gf": gf, "ga": ga, "layers": layers, "form": form}
+    return {"name": team, "side": side, "gf": gf, "ga": ga, "layers": layers, "form": None}
 
 
 def _poisson_matrix(lambda_home: float, lambda_away: float,
@@ -276,8 +267,20 @@ def analyze(league_matches: list[Match], home: str, away: str,
         away_profile = team_profile(league_matches, away, "away", baselines, weights, prior_matches,
                                     recent_matches, blend, form_k, form_matches, form_metric,
                                     form_defense, form_clamp)
-        lambda_home = home_profile["gf"] * away_profile["ga"] / baselines["mu_home"]
-        lambda_away = away_profile["gf"] * home_profile["ga"] / baselines["mu_away"]
+        # 第一步：同主客（收缩后）算各自的基础预期进球
+        base_home = home_profile["gf"] * away_profile["ga"] / baselines["mu_home"]
+        base_away = away_profile["gf"] * home_profile["ga"] / baselines["mu_away"]
+        # 第二步：近 3 场状态各自修正自己的基础预期进球
+        home_form = _form_factor(league_matches, home, form_k, form_matches,
+                                 form_metric, form_defense, form_clamp)
+        away_form = _form_factor(league_matches, away, form_k, form_matches,
+                                 form_metric, form_defense, form_clamp)
+        home_profile["form"] = home_form
+        away_profile["form"] = away_form
+        home_profile["base_expected_goals"] = base_home
+        away_profile["base_expected_goals"] = base_away
+        lambda_home = base_home * home_form["factor"]
+        lambda_away = base_away * away_form["factor"]
         # 极少数球队同主客样本过少时，夹到泊松可算区间，避免整场预测缺失
         lambda_home = max(0.05, min(8.0, lambda_home))
         lambda_away = max(0.05, min(8.0, lambda_away))
@@ -287,6 +290,7 @@ def analyze(league_matches: list[Match], home: str, away: str,
         "home_profile": home_profile,
         "away_profile": away_profile,
         "forecast": poisson_forecast(lambda_home, lambda_away, dixon_coles_rho),
+        "base_expected_goals": {"home": locals().get("base_home"), "away": locals().get("base_away")},
         "parameters": {"weights": weights, "prior_matches": prior_matches, "blend": blend,
                        "recent_matches": recent_matches, "dixon_coles_rho": dixon_coles_rho,
                        "form_k": form_k, "form_matches": form_matches,
