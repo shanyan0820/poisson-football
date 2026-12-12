@@ -607,7 +607,10 @@ class ArchiveTests(unittest.TestCase):
         self.assertIsNotNone(view["featured_prediction"])
         self.assertEqual(view["recommendation_selection"]["status"], "skip")
         self.assertFalse(view["recommendation_selection"]["tracking_eligible"])
-        self.assertEqual(view["market_settlement"], {})
+        self.assertEqual(view["market_settlement"], {"rule_settlements": {}})
+        from league_pattern import PATTERN_VERSION as _PATTERN_VERSION
+        self.assertEqual(view["pattern_selection"]["rule_version"], _PATTERN_VERSION)
+        self.assertIsNone(view["pattern_selection"]["level"])
 
     def test_untracked_mapping_error_can_be_repaired_before_kickoff(self):
         broken = base_fixture(self.league, "Alpha", "Unknown FC",

@@ -1852,8 +1852,8 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
         result["recommendation_selection"] = dict(skip)
         result["integrated_selection"] = dict(skip)
         result["featured_selection"] = dict(skip)
-        result["pattern_selection"] = dict(skip)
-        result["market_settlement"] = {}
+        result["pattern_selection"] = {**skip, "rule_version": PATTERN_VERSION, "level": None}
+        result["market_settlement"] = {"rule_settlements": {}}
     return result
 
 
