@@ -1,22 +1,22 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 3896,
+ "matches": 3694,
  "cutoff": "2026-12-09",
  "data_through": "2026-12-11",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 165,
-  "unit_profit": -3.9,
-  "roi": -0.0236,
-  "win_eq": 0.4848,
+  "n": 111,
+  "unit_profit": -7.55,
+  "roi": -0.068,
+  "win_eq": 0.4505,
   "counts": {
-   "full_win": 64,
-   "half_loss": 11,
-   "full_loss": 63,
-   "half_win": 16,
-   "push": 11
+   "full_win": 39,
+   "full_loss": 45,
+   "push": 11,
+   "half_loss": 5,
+   "half_win": 11
   }
  },
  "detail": [
@@ -37,134 +37,6 @@
    "line_source": "odds"
   },
   {
-   "date": "2026-08-16",
-   "league_id": "USA",
-   "league_name": "美职联",
-   "home": "休斯敦迪纳摩",
-   "away": "洛杉矶银河",
-   "score": "1-0",
-   "line": -0.75,
-   "side": "away",
-   "result": "half_loss",
-   "profit": -0.5,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
-  },
-  {
-   "date": "2026-08-22",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "热那亚",
-   "away": "那不勒斯",
-   "score": "0-2",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.82,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-08-22",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "乌迪内斯",
-   "away": "科莫",
-   "score": "1-1",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-08-23",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "弗罗西诺内",
-   "away": "尤文图斯",
-   "score": "0-1",
-   "line": 1.25,
-   "side": "away",
-   "result": "half_loss",
-   "profit": -0.5,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-08-23",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "都灵",
-   "away": "AC米兰",
-   "score": "1-2",
-   "line": 0.75,
-   "side": "away",
-   "result": "half_win",
-   "profit": 0.48,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-08-29",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "蒙扎",
-   "away": "乌迪内斯",
-   "score": "2-3",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.98,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-08-30",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "卡利亚里",
-   "away": "国际米兰",
-   "score": "0-1",
-   "line": 1.25,
-   "side": "away",
-   "result": "half_loss",
-   "profit": -0.5,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-08-31",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "莱切",
-   "away": "罗马",
-   "score": "0-4",
-   "line": 1.0,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.77,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
    "date": "2026-09-04",
    "league_id": "DNK",
    "league_name": "丹超",
@@ -179,22 +51,6 @@
     "辅规律"
    ],
    "line_source": "odds"
-  },
-  {
-   "date": "2026-09-04",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "热那亚",
-   "away": "科莫",
-   "score": "1-4",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.97,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
   },
   {
    "date": "2026-09-05",
@@ -342,23 +198,6 @@
   },
   {
    "date": "2026-09-12",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "拉齐奥",
-   "away": "AC米兰",
-   "score": "2-2",
-   "line": 0.25,
-   "side": "away",
-   "result": "half_loss",
-   "profit": -0.5,
-   "sources": [
-    "主规律",
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-12",
    "league_id": "T1",
    "league_name": "土超",
    "home": "萨姆松体育",
@@ -423,22 +262,6 @@
   },
   {
    "date": "2026-09-13",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "萨索洛",
-   "away": "尤文图斯",
-   "score": "3-2",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-13",
    "league_id": "N1",
    "league_name": "荷甲",
    "home": "PSV埃因霍温",
@@ -466,22 +289,6 @@
    "profit": -1.0,
    "sources": [
     "主规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-14",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "都灵",
-   "away": "罗马",
-   "score": "0-2",
-   "line": 1.0,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.92,
-   "sources": [
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -514,22 +321,6 @@
    "profit": 0.0,
    "sources": [
     "主规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-19",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "威尼斯",
-   "away": "拉齐奥",
-   "score": "0-2",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.91,
-   "sources": [
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -626,55 +417,6 @@
    "profit": 0.43,
    "sources": [
     "主规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-20",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "佛罗伦萨",
-   "away": "那不勒斯",
-   "score": "1-1",
-   "line": 0.25,
-   "side": "away",
-   "result": "half_loss",
-   "profit": -0.5,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-20",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "弗罗西诺内",
-   "away": "科莫",
-   "score": "2-0",
-   "line": 1.0,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-09-20",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "帕尔马",
-   "away": "热那亚",
-   "score": "2-1",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "主规律",
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -807,23 +549,6 @@
    "line_source": "ah"
   },
   {
-   "date": "2026-10-10",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "热那亚",
-   "away": "佛罗伦萨",
-   "score": "2-1",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "主规律",
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
    "date": "2026-10-11",
    "league_id": "D2",
    "league_name": "德乙",
@@ -873,54 +598,6 @@
   },
   {
    "date": "2026-10-11",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "卡利亚里",
-   "away": "尤文图斯",
-   "score": "1-1",
-   "line": 1.0,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-11",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "莱切",
-   "away": "博洛尼亚",
-   "score": "1-2",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.87,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-11",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "萨索洛",
-   "away": "AC米兰",
-   "score": "1-1",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-11",
    "league_id": "SP1",
    "league_name": "西甲",
    "home": "皇家社会",
@@ -934,22 +611,6 @@
     "主规律"
    ],
    "line_source": "ah"
-  },
-  {
-   "date": "2026-10-15",
-   "league_id": "USA",
-   "league_name": "美职联",
-   "home": "圣路易斯城",
-   "away": "温哥华白浪",
-   "score": "0-0",
-   "line": -0.25,
-   "side": "away",
-   "result": "half_win",
-   "profit": 0.415,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
   },
   {
    "date": "2026-10-16",
@@ -1033,54 +694,6 @@
   },
   {
    "date": "2026-10-17",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "博洛尼亚",
-   "away": "国际米兰",
-   "score": "1-3",
-   "line": 1.0,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.98,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-17",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "威尼斯",
-   "away": "那不勒斯",
-   "score": "1-0",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-17",
-   "league_id": "NOR",
-   "league_name": "挪超",
-   "home": "维京",
-   "away": "腓特烈斯塔",
-   "score": "3-2",
-   "line": -1.25,
-   "side": "away",
-   "result": "half_win",
-   "profit": 0.445,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
-  },
-  {
-   "date": "2026-10-17",
    "league_id": "SC0",
    "league_name": "苏超",
    "home": "希伯尼安",
@@ -1108,39 +721,6 @@
    "profit": -1.0,
    "sources": [
     "联赛规律Ⅱ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-18",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "佛罗伦萨",
-   "away": "科莫",
-   "score": "1-3",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-19",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "帕尔马",
-   "away": "都灵",
-   "score": "0-3",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.05,
-   "sources": [
-    "主规律",
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1173,23 +753,6 @@
    "profit": -1.0,
    "sources": [
     "联赛规律Ⅱ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-24",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "卡利亚里",
-   "away": "博洛尼亚",
-   "score": "0-2",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.04,
-   "sources": [
-    "主规律",
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1275,38 +838,6 @@
   },
   {
    "date": "2026-10-25",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "莱切",
-   "away": "尤文图斯",
-   "score": "0-2",
-   "line": 1.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.96,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-25",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "乌迪内斯",
-   "away": "AC米兰",
-   "score": "0-2",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.82,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-25",
    "league_id": "SP1",
    "league_name": "西甲",
    "home": "巴塞罗那",
@@ -1350,86 +881,6 @@
    "profit": 0.86,
    "sources": [
     "主规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-27",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "萨索洛",
-   "away": "拉齐奥",
-   "score": "2-6",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.02,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-27",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "都灵",
-   "away": "科莫",
-   "score": "1-3",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.91,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-28",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "热那亚",
-   "away": "尤文图斯",
-   "score": "2-0",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-28",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "蒙扎",
-   "away": "那不勒斯",
-   "score": "1-4",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.92,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-28",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "威尼斯",
-   "away": "国际米兰",
-   "score": "0-2",
-   "line": 1.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.85,
-   "sources": [
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1515,38 +966,6 @@
   },
   {
    "date": "2026-10-31",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "AC米兰",
-   "away": "国际米兰",
-   "score": "3-1",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-31",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "乌迪内斯",
-   "away": "罗马",
-   "score": "2-5",
-   "line": 1.0,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.85,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-10-31",
    "league_id": "I2",
    "league_name": "意乙",
    "home": "摩德纳",
@@ -1595,39 +1014,6 @@
   },
   {
    "date": "2026-11-01",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "拉齐奥",
-   "away": "卡利亚里",
-   "score": "2-1",
-   "line": -1.25,
-   "side": "away",
-   "result": "half_win",
-   "profit": 0.395,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-01",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "莱切",
-   "away": "热那亚",
-   "score": "1-2",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.96,
-   "sources": [
-    "主规律",
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-01",
    "league_id": "SWZ",
    "league_name": "瑞士超",
    "home": "卢加诺",
@@ -1671,23 +1057,6 @@
    "profit": 0.425,
    "sources": [
     "主规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-02",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "萨索洛",
-   "away": "佛罗伦萨",
-   "score": "2-4",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.98,
-   "sources": [
-    "主规律",
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1741,6 +1110,22 @@
   },
   {
    "date": "2026-11-07",
+   "league_id": "ARG",
+   "league_name": "阿甲",
+   "home": "阿根廷青年人",
+   "away": "飓风",
+   "score": "0-2",
+   "line": -0.25,
+   "side": "away",
+   "result": "full_win",
+   "profit": 1.07,
+   "sources": [
+    "辅规律"
+   ],
+   "line_source": "odds"
+  },
+  {
+   "date": "2026-11-07",
    "league_id": "B1",
    "league_name": "比甲",
    "home": "拉卢维耶尔",
@@ -1773,22 +1158,6 @@
   },
   {
    "date": "2026-11-07",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "帕尔马",
-   "away": "博洛尼亚",
-   "score": "1-2",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.79,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-07",
    "league_id": "T1",
    "league_name": "土超",
    "home": "萨姆松体育",
@@ -1816,54 +1185,6 @@
    "profit": -1.0,
    "sources": [
     "联赛规律Ⅱ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-08",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "佛罗伦萨",
-   "away": "尤文图斯",
-   "score": "2-2",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-08",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "热那亚",
-   "away": "AC米兰",
-   "score": "1-2",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.77,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-08",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "蒙扎",
-   "away": "亚特兰大",
-   "score": "0-1",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.0,
-   "sources": [
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -1949,22 +1270,6 @@
   },
   {
    "date": "2026-11-21",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "帕尔马",
-   "away": "罗马",
-   "score": "1-5",
-   "line": 1.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.79,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-21",
    "league_id": "SC0",
    "league_name": "苏超",
    "home": "福尔柯克",
@@ -2013,6 +1318,22 @@
   },
   {
    "date": "2026-11-22",
+   "league_id": "ARG",
+   "league_name": "阿甲",
+   "home": "罗萨里奥中央",
+   "away": "门多萨体操",
+   "score": "3-1",
+   "line": -1.25,
+   "side": "away",
+   "result": "full_loss",
+   "profit": -1.0,
+   "sources": [
+    "辅规律"
+   ],
+   "line_source": "odds"
+  },
+  {
+   "date": "2026-11-22",
    "league_id": "E0",
    "league_name": "英超",
    "home": "利物浦",
@@ -2045,22 +1366,6 @@
   },
   {
    "date": "2026-11-22",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "亚特兰大",
-   "away": "国际米兰",
-   "score": "4-4",
-   "line": 1.0,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-22",
    "league_id": "T1",
    "league_name": "土超",
    "home": "特拉布宗体育",
@@ -2072,22 +1377,6 @@
    "profit": 0.7,
    "sources": [
     "辅规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-23",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "蒙扎",
-   "away": "佛罗伦萨",
-   "score": "3-0",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2140,22 +1429,6 @@
    "line_source": "ah"
   },
   {
-   "date": "2026-11-27",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "威尼斯",
-   "away": "博洛尼亚",
-   "score": "0-0",
-   "line": 0.25,
-   "side": "away",
-   "result": "half_loss",
-   "profit": -0.5,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
    "date": "2026-11-28",
    "league_id": "B1",
    "league_name": "比甲",
@@ -2186,38 +1459,6 @@
     "主规律"
    ],
    "line_source": "ah"
-  },
-  {
-   "date": "2026-11-28",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "都灵",
-   "away": "拉齐奥",
-   "score": "1-2",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.82,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-28",
-   "league_id": "NOR",
-   "league_name": "挪超",
-   "home": "博德闪耀",
-   "away": "奥斯陆KFUM",
-   "score": "6-0",
-   "line": -2.75,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
   },
   {
    "date": "2026-11-28",
@@ -2253,39 +1494,6 @@
   },
   {
    "date": "2026-11-29",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "萨索洛",
-   "away": "那不勒斯",
-   "score": "0-0",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-29",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "乌迪内斯",
-   "away": "佛罗伦萨",
-   "score": "1-0",
-   "line": 0.25,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "主规律",
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-29",
    "league_id": "SP2",
    "league_name": "西乙",
    "home": "阿尔梅里亚",
@@ -2297,38 +1505,6 @@
    "profit": -0.5,
    "sources": [
     "辅规律"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-30",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "卡利亚里",
-   "away": "AC米兰",
-   "score": "0-1",
-   "line": 0.75,
-   "side": "away",
-   "result": "half_win",
-   "profit": 0.425,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-11-30",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "莱切",
-   "away": "亚特兰大",
-   "score": "1-2",
-   "line": 0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.81,
-   "sources": [
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
@@ -2413,22 +1589,6 @@
    "line_source": "ah"
   },
   {
-   "date": "2026-12-04",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "博洛尼亚",
-   "away": "罗马",
-   "score": "1-0",
-   "line": 0.75,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
    "date": "2026-12-05",
    "league_id": "E0",
    "league_name": "英超",
@@ -2489,38 +1649,6 @@
    "profit": 0.395,
    "sources": [
     "联赛规律Ⅱ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-12-05",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "弗罗西诺内",
-   "away": "国际米兰",
-   "score": "4-4",
-   "line": 1.25,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
-   ],
-   "line_source": "ah"
-  },
-  {
-   "date": "2026-12-05",
-   "league_id": "I1",
-   "league_name": "意甲",
-   "home": "蒙扎",
-   "away": "科莫",
-   "score": "2-0",
-   "line": 1.25,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "联赛规律Ⅰ"
    ],
    "line_source": "ah"
   },
