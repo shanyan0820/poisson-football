@@ -64,13 +64,13 @@ MAIN_ESPN_LEAGUES = {code: ESPN_RESULT_LEAGUES[code] for code in MAIN_FIXTURE_LE
 
 MODEL_CONFIGS = [
     {"id": "baseline", "name": "联赛均值基准", "description": "每场均使用截至赛前的联赛主、客队进球均值。", "baseline_only": True},
-    {"id": "current", "name": "同主客底·全部微调25%", "description": "只用同主客攻防率做底，全部比赛数据按25%系数微调，6场先验（弱收缩，保留球队自身风格）。", "blend": .25, "prior_matches": 6.0, "weights": {"venue": .75, "all": .25}},
-    {"id": "stable", "name": "同主客底·全部微调20%", "description": "同主客攻防率做底，全部比赛按20%系数微调，5场先验。", "blend": .20, "prior_matches": 5.0, "weights": {"venue": .80, "all": .20}},
-    {"id": "form", "name": "同主客底·全部微调35%", "description": "同主客攻防率做底，全部比赛按35%系数微调，3场先验（更敏感）。", "blend": .35, "prior_matches": 3.0, "weights": {"venue": .65, "all": .35}},
-    {"id": "recent5", "name": "同主客底·全部微调30%", "description": "同主客攻防率做底，全部比赛按30%系数微调，5场先验。", "blend": .30, "prior_matches": 5.0, "weights": {"venue": .70, "all": .30}},
-    {"id": "low_prior", "name": "同主客底·最低收缩2场先验", "description": "同主客攻防率做底，全部比赛25%微调，先验降为2场（最保留球队自身风格）。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}},
-    {"id": "high_prior", "name": "同主客底·更贴主客15%", "description": "同主客攻防率做底，全部比赛只按15%微调，6场先验（最保留主场风格）。", "blend": .15, "prior_matches": 6.0, "weights": {"venue": .85, "all": .15}},
-    {"id": "dixon_coles", "name": "同主客底·Dixon–Coles 修正", "description": "同主客底25%微调、6场先验，低比分相关系数 rho=-0.08。", "blend": .25, "prior_matches": 6.0, "weights": {"venue": .75, "all": .25}, "dixon_coles_rho": -.08},
+    {"id": "current", "name": "球队风格·主客75%", "description": "同主客攻防率占75%、全部比赛25%，只借2场联赛均值的量防止小样本爆表。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}},
+    {"id": "stable", "name": "球队风格·主客80%", "description": "同主客攻防率占80%、全部比赛20%，2场先验。", "blend": .20, "prior_matches": 2.0, "weights": {"venue": .80, "all": .20}},
+    {"id": "form", "name": "球队风格·主客65%", "description": "同主客攻防率占65%、全部比赛35%，2场先验。", "blend": .35, "prior_matches": 2.0, "weights": {"venue": .65, "all": .35}},
+    {"id": "recent5", "name": "球队风格·主客70%", "description": "同主客攻防率占70%、全部比赛30%，2场先验。", "blend": .30, "prior_matches": 2.0, "weights": {"venue": .70, "all": .30}},
+    {"id": "low_prior", "name": "纯主客风格", "description": "只算同主客攻防率，仅借2场联赛均值兜底。", "blend": .10, "prior_matches": 2.0, "weights": {"venue": .90, "all": .10}},
+    {"id": "high_prior", "name": "球队风格·主客85%", "description": "同主客攻防率占85%、全部比赛15%，2场先验。", "blend": .15, "prior_matches": 2.0, "weights": {"venue": .85, "all": .15}},
+    {"id": "dixon_coles", "name": "球队风格·Dixon–Coles 修正", "description": "同主客75%、全部25%、2场先验，低比分相关系数 rho=-0.08。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}, "dixon_coles_rho": -.08},
 ]
 
 MODEL_BY_ID = {m["id"]: m for m in MODEL_CONFIGS}
