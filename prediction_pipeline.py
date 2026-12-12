@@ -63,14 +63,20 @@ ESPN_RESULT_LEAGUES = {
 MAIN_ESPN_LEAGUES = {code: ESPN_RESULT_LEAGUES[code] for code in MAIN_FIXTURE_LEAGUES}
 
 MODEL_CONFIGS = [
-    {"id": "baseline", "name": "联赛均值基准", "description": "每场均使用截至赛前的联赛主、客队进球均值。", "baseline_only": True},
-    {"id": "current", "name": "球队风格·主客75%", "description": "同主客攻防率占75%、全部比赛25%，只借2场联赛均值的量防止小样本爆表。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}, "form_k": .05, "form_metric": "points"},
-    {"id": "stable", "name": "球队风格·主客80%", "description": "同主客攻防率占80%、全部比赛20%，2场先验。", "blend": .20, "prior_matches": 2.0, "weights": {"venue": .80, "all": .20}, "form_k": .05, "form_metric": "points"},
-    {"id": "form", "name": "球队风格·主客65%", "description": "同主客攻防率占65%、全部比赛35%，2场先验。", "blend": .35, "prior_matches": 2.0, "weights": {"venue": .65, "all": .35}, "form_k": .05, "form_metric": "points"},
-    {"id": "recent5", "name": "球队风格·主客70%", "description": "同主客攻防率占70%、全部比赛30%，2场先验。", "blend": .30, "prior_matches": 2.0, "weights": {"venue": .70, "all": .30}, "form_k": .05, "form_metric": "points"},
-    {"id": "low_prior", "name": "纯主客风格", "description": "只算同主客攻防率，仅借2场联赛均值兜底。", "blend": .10, "prior_matches": 2.0, "weights": {"venue": .90, "all": .10}, "form_k": .05, "form_metric": "points"},
-    {"id": "high_prior", "name": "球队风格·主客85%", "description": "同主客攻防率占85%、全部比赛15%，2场先验。", "blend": .15, "prior_matches": 2.0, "weights": {"venue": .85, "all": .15}, "form_k": .05, "form_metric": "points"},
-    {"id": "dixon_coles", "name": "球队风格·Dixon–Coles 修正", "description": "同主客75%、全部25%、2场先验，低比分相关系数 rho=-0.08。", "blend": .25, "prior_matches": 2.0, "weights": {"venue": .75, "all": .25}, "dixon_coles_rho": -.08, "form_k": .05, "form_metric": "points"},
+    {"id": "current", "name": "纯主客·近况20%", "description": "只算同主客攻防率（2 场先验），近 3 场状态按每场积分差修正进攻，系数 0.20、上下限 0.70~1.30。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30)},
+    {"id": "form", "name": "纯主客·近况25%", "description": "同上，近况系数 0.25。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .25, "form_metric": "points", "form_clamp": (.70, 1.30)},
+    {"id": "stable", "name": "纯主客·近况30%", "description": "同上，近况系数 0.30。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .30, "form_metric": "points", "form_clamp": (.70, 1.30)},
+    {"id": "recent5", "name": "纯主客·近况35%", "description": "同上，近况系数 0.35。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .35, "form_metric": "points", "form_clamp": (.70, 1.30)},
+    {"id": "high_prior", "name": "纯主客·近况20%·先验1", "description": "同上，先验降到 1 场。",
+     "blend": 0.0, "prior_matches": 1.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30)},
+    {"id": "low_prior", "name": "纯主客·不收缩", "description": "同主客攻防率不做先验收缩（先验 0），近况系数 0.20。",
+     "blend": 0.0, "prior_matches": 0.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30)},
+    {"id": "dixon_coles", "name": "纯主客·近况20%·Dixon–Coles", "description": "同上，低比分相关系数 rho=-0.08。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30), "dixon_coles_rho": -.08},
 ]
 
 MODEL_BY_ID = {m["id"]: m for m in MODEL_CONFIGS}
@@ -266,7 +272,7 @@ def compact_prediction(result: dict) -> dict:
 
 
 def predict_with_config(history: list[Match], home: str, away: str, config: dict) -> dict:
-    kwargs = {k: config[k] for k in ["weights", "prior_matches", "recent_matches", "dixon_coles_rho", "baseline_only", "blend", "form_k", "form_matches", "form_metric"] if k in config}
+    kwargs = {k: config[k] for k in ["weights", "prior_matches", "recent_matches", "dixon_coles_rho", "baseline_only", "blend", "form_k", "form_matches", "form_metric", "form_defense", "form_clamp"] if k in config}
     prediction = compact_prediction(analyze(history, home, away, **kwargs))
     if "dixon_coles_rho" in config:
         prediction["dixon_coles_rho"] = config["dixon_coles_rho"]
@@ -332,7 +338,9 @@ def global_backtest(by_league: dict) -> list[dict]:
         for model in report["models"]:
             if not model["n"]:
                 continue
-            metric = totals[model["model_id"]]
+            metric = totals.get(model["model_id"])
+            if metric is None:
+                continue
             metric["n"] += model["n"]
             metric["hits"] += round(model["accuracy"] * model["n"])
             metric["brier_sum"] += model["brier"] * model["n"]
@@ -1444,8 +1452,11 @@ def tracked_summary(archive: dict) -> list[dict]:
         if not actual:
             continue
         for model_id, prediction in record.get("predictions", {}).items():
+            metric = metrics.get(model_id)
+            if metric is None:  # 归档里可能留有已下线模型的预测，跳过
+                continue
             score = score_prediction(prediction["forecast"], actual["outcome"])
-            add_metric(metrics[model_id], score)
+            add_metric(metric, score)
     return rank_metrics([finish_metric(model_id, metric) for model_id, metric in metrics.items()])
 
 

@@ -102,7 +102,8 @@ def recent_form(matches: list[Match], team: str, count: int = 3) -> dict:
 
 def _form_factor(league_matches: list[Match], team: str,
                  form_k: float | None, form_matches: int = 3,
-                 form_metric: str = "points") -> dict:
+                 form_metric: str = "points", form_defense: bool = False,
+                 form_clamp: tuple[float, float] = (0.80, 1.20)) -> dict:
     """近况修正系数。
 
     points：1 + k ×（近况场均积分 − 联赛平均每队每场积分）
@@ -118,7 +119,8 @@ def _form_factor(league_matches: list[Match], team: str,
     neutral_gf = (sum(m.home_goals + m.away_goals for m in league_matches)
                   / (2 * len(league_matches))) if league_matches else 1.35
     form.update({"neutral_ppg": neutral_ppg, "neutral_gf": neutral_gf,
-                 "factor": 1.0, "form_k": form_k or 0.0, "form_metric": form_metric})
+                 "factor": 1.0, "factor_def": 1.0, "form_k": form_k or 0.0,
+                 "form_metric": form_metric})
     if not form_k:
         return form
     if form_metric == "goals":
@@ -129,7 +131,10 @@ def _form_factor(league_matches: list[Match], team: str,
         if form["ppg"] is None:
             return form
         raw = form["ppg"] - neutral_ppg
-    form["factor"] = max(0.80, min(1.20, 1 + form_k * raw))
+    low, high = form_clamp
+    form["factor"] = max(low, min(high, 1 + form_k * raw))
+    form["factor_def"] = (max(low, min(high, 1 - form_k * raw)) if form_defense else 1.0)
+    form["form_defense"] = form_defense
     form["raw"] = raw
     return form
 
@@ -138,7 +143,9 @@ def team_profile(league_matches: list[Match], team: str, side: str,
                  baselines: dict, weights: dict | None = None,
                  prior_matches: float = PRIOR_MATCHES, recent_matches: int = 3,
                  blend: float | None = None, form_k: float | None = None,
-                 form_matches: int = 3, form_metric: str = "points") -> dict:
+                 form_matches: int = 3, form_metric: str = "points",
+                 form_defense: bool = False,
+                 form_clamp: tuple[float, float] = (0.80, 1.20)) -> dict:
     """side 为本场角色：主队只取历史主场，客队只取历史客场。
 
     blend 不为 None 时改用“同主客为底、全部样本按系数微调”的算法：
@@ -172,16 +179,20 @@ def team_profile(league_matches: list[Match], team: str, side: str,
         venue, overall_layer = layers["venue"], layers["all"]
         gf = (1 - blend) * venue["gf_adjusted"] + blend * overall_layer["gf_adjusted"]
         ga = (1 - blend) * venue["ga_adjusted"] + blend * overall_layer["ga_adjusted"]
-        form = _form_factor(league_matches, team, form_k, form_matches, form_metric)
+        form = _form_factor(league_matches, team, form_k, form_matches, form_metric,
+                            form_defense, form_clamp)
         gf = gf * form["factor"]
+        ga = ga * form["factor_def"]
         profile = {"name": team, "side": side, "gf": gf, "ga": ga,
                    "layers": {"venue": venue, "all": {**overall_layer, "weight": blend}},
                    "blend": blend, "form": form}
         return profile
     gf = sum(v["gf_adjusted"] * v["weight"] for v in layers.values())
     ga = sum(v["ga_adjusted"] * v["weight"] for v in layers.values())
-    form = _form_factor(league_matches, team, form_k, form_matches, form_metric)
+    form = _form_factor(league_matches, team, form_k, form_matches, form_metric,
+                        form_defense, form_clamp)
     gf = gf * form["factor"]
+    ga = ga * form["factor_def"]
     return {"name": team, "side": side, "gf": gf, "ga": ga, "layers": layers, "form": form}
 
 
@@ -251,7 +262,8 @@ def analyze(league_matches: list[Match], home: str, away: str,
             recent_matches: int = 3, dixon_coles_rho: float | None = None,
             baseline_only: bool = False, blend: float | None = None,
             form_k: float | None = None, form_matches: int = 3,
-            form_metric: str = "points") -> dict:
+            form_metric: str = "points", form_defense: bool = False,
+            form_clamp: tuple[float, float] = (0.80, 1.20)) -> dict:
     weights = weights or WEIGHTS
     baselines = league_baselines(league_matches)
     if baseline_only:
@@ -259,11 +271,16 @@ def analyze(league_matches: list[Match], home: str, away: str,
         home_profile = away_profile = None
     else:
         home_profile = team_profile(league_matches, home, "home", baselines, weights, prior_matches,
-                                    recent_matches, blend, form_k, form_matches, form_metric)
+                                    recent_matches, blend, form_k, form_matches, form_metric,
+                                    form_defense, form_clamp)
         away_profile = team_profile(league_matches, away, "away", baselines, weights, prior_matches,
-                                    recent_matches, blend, form_k, form_matches, form_metric)
+                                    recent_matches, blend, form_k, form_matches, form_metric,
+                                    form_defense, form_clamp)
         lambda_home = home_profile["gf"] * away_profile["ga"] / baselines["mu_home"]
         lambda_away = away_profile["gf"] * home_profile["ga"] / baselines["mu_away"]
+        # 极少数球队同主客样本过少时，夹到泊松可算区间，避免整场预测缺失
+        lambda_home = max(0.05, min(8.0, lambda_home))
+        lambda_away = max(0.05, min(8.0, lambda_away))
     return {
         "expected_goals": {"home": lambda_home, "away": lambda_away},
         "baselines": baselines,
@@ -273,7 +290,8 @@ def analyze(league_matches: list[Match], home: str, away: str,
         "parameters": {"weights": weights, "prior_matches": prior_matches, "blend": blend,
                        "recent_matches": recent_matches, "dixon_coles_rho": dixon_coles_rho,
                        "form_k": form_k, "form_matches": form_matches,
-                       "form_metric": form_metric,
+                       "form_metric": form_metric, "form_defense": form_defense,
+                       "form_clamp": list(form_clamp),
                        "baseline_only": baseline_only,
                        "model": "独立泊松；三层数据先分别收缩，再加权"},
     }
