@@ -35,6 +35,12 @@ REST_MAX = 3              # 下注方休息 <= 3 天不做
 # 观察不推：照常采集与展示，但不输出方向
 WATCH_ONLY = {'T1': '土超'}
 
+# 结构档配额：观察联赛里只开"主让 0.5 + 客队低水 + 水位差 0.20~0.45"这一格，
+# 不开整个联赛。依据：15 联赛该格 831 注 58.36%/+6.24%；土超该格 45 注
+# 55.56%/+0.82%，逐季 60/85.7/14.3/40/50/53.8/100% 波动极大。
+STRUCTURE_QUOTA = {'T1': '土超'}
+STRUCTURE_LINE = -0.50            # 主让半球（主队视角 line<0 即主让）
+
 # 允许出推荐的联赛（15 个）。不在此表内一律不出方向。
 LEAGUES = {
     'E0': '英超', 'E1': '英冠',
@@ -63,6 +69,21 @@ STAGE_TEXT = {
 def water(hk_odds: float) -> float:
     """十进制赔率 -> 香港盘水位"""
     return float(hk_odds) - 1.0
+
+
+def is_structure(line: float, home_odds: float, away_odds: float) -> bool:
+    """结构档：主让 0.50 + 客队低水 + |水位差| 落在 LO~HI（只认初盘口径）。"""
+    try:
+        hw, aw = water(home_odds), water(away_odds)
+    except (TypeError, ValueError):
+        return False
+    if hw <= 0 or aw <= 0:
+        return False
+    if abs(line - STRUCTURE_LINE) > EPS:
+        return False
+    if not (aw < hw - EPS):        # 客队必须低水
+        return False
+    return LO - EPS <= abs(hw - aw) <= HI + EPS
 
 
 def spread(line: float, home_water: float, away_water: float) -> float:
@@ -122,9 +143,12 @@ def judge(league: str, line: float, home_odds: float, away_odds: float,
     rest_days  : 下注方上一场联赛距今天数；None 表示未知（放行）
     """
     if league in WATCH_ONLY:
-        return Verdict('watch_only', None, line, None, None, None,
-                       STAGE_TEXT['watch_only'])
-    if league not in LEAGUES:
+        # 观察联赛仅"结构档"这一格放行，其余照旧不出方向
+        if not (league in STRUCTURE_QUOTA
+                and is_structure(line, home_odds, away_odds)):
+            return Verdict('watch_only', None, line, None, None, None,
+                           STAGE_TEXT['watch_only'])
+    if league not in LEAGUES and league not in STRUCTURE_QUOTA:
         return Verdict('league', None, line, None, None, None,
                        STAGE_TEXT['league'])
     if abs(line) < EPS:
@@ -231,8 +255,12 @@ def _self_test() -> None:
     assert judge('E0', -0.5, 1.70, 1.60, 8).status == 'out_of_band'
     # 休息 3 天
     assert judge('E0', -0.5, 1.61, 1.81, 3).status == 'rest'
-    # 土超
-    assert judge('T1', -0.5, 1.61, 1.81, 8).status == 'watch_only'
+    # 土超：只有结构档放行（主让 0.5 + 客队低水 + 水差 0.20）
+    v = judge('T1', -0.5, 1.81, 1.61, 8)
+    assert v.status == 'ok' and v.side == 'away', v
+    assert judge('T1', -0.75, 1.81, 1.61, 8).status == 'watch_only'
+    assert judge('T1', -0.5, 1.85, 1.81, 8).status == 'watch_only'
+    assert judge('T1', -0.5, 1.40, 1.81, 8).status == 'watch_only'
 
     # 结算：整球盘无半赢半输
     for hg in range(0, 5):

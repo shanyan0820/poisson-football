@@ -14,6 +14,7 @@ import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
+import asian_water_rules as rules
 from asian_water_rules import settle_home
 
 VERSION = "asian-water-results-v1"
@@ -75,6 +76,17 @@ def item_key(item: dict) -> str:
     return "|".join((item["league"], item["date"], item["home"], item["away"]))
 
 
+def is_structure_item(item: dict) -> bool:
+    """结构档：主让 0.5 + 买客队（客队低水）+ 水位差落在区间内。"""
+    try:
+        line = float(item["line"]); spread = abs(float(item["spread"]))
+    except (KeyError, TypeError, ValueError):
+        return False
+    return (abs(line - rules.STRUCTURE_LINE) <= rules.EPS
+            and item.get("side") == "away"
+            and rules.LO - rules.EPS <= spread <= rules.HI + rules.EPS)
+
+
 def freeze_item(raw: dict, feed_generated_at: str) -> dict:
     date = item_date(raw, feed_generated_at)
     item = {
@@ -90,8 +102,8 @@ def freeze_item(raw: dict, feed_generated_at: str) -> dict:
     }
     if item["side"] not in {"home", "away"}:
         raise ValueError(f"推荐方向无效：{raw}")
-    if item["league"] == "T1":
-        raise ValueError("土超只能观察，不能进入赛后实盘台账")
+    if item["league"] == "T1" and not is_structure_item(item):
+        raise ValueError("土超只能做结构档（主让 0.5 + 客队低水 + 水差 0.20~0.45），其余只能观察")
     if not item["buy_water"] < item["other_water"]:
         raise ValueError(f"买入方不是低水：{raw}")
     item["key"] = item_key(item)

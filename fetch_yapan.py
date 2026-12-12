@@ -46,6 +46,7 @@ from pathlib import Path
 from asian_water_rules import (
     EPS as AW_EPS, HI as AW_HI, LO as AW_LO,
     REST_MAX as AW_REST_MAX, line_ok as aw_line_ok,
+    STRUCTURE_QUOTA as AW_STRUCTURE_QUOTA, is_structure as aw_is_structure,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -87,6 +88,8 @@ CN2DIV = {v: k for k, v in LEAGUE_CN.items()}
 #   11 季里单季从 29.73%（19-20，42 条全错 25）晃到 66.67%（16-17）。
 #   与其余 15 联赛差 9.5 个点（z=2.87, p≈0.004）。
 # 恢复条件：连续两个赛季准确率回到 54% 以上再评估。改这里即恢复。
+# 观察联赛（照常采集、不出方向）。唯一例外：STRUCTURE_QUOTA 里联赛的结构档
+# （主让 0.5 + 客队低水 + 水差 0.20~0.45）放行出方向，规则见 asian_water_rules。
 WATCH_ONLY = {'T1': '土超'}
 
 # 中文盘口 -> 主队视角数值（正=主队受让）
@@ -607,7 +610,13 @@ def main() -> int:
 
             watch = 1 if r['Div'] in WATCH_ONLY else 0
             if watch:
-                pick = ''        # 观察不推：方向不再对外输出
+                struct = (r['Div'] in AW_STRUCTURE_QUOTA
+                          and linef is not None
+                          and aw_is_structure(linef, hf_, af_))
+                if struct:
+                    watch = 0     # 结构档配额：只放这一格，其余土超仍观察
+                else:
+                    pick = ''     # 观察不推：方向不再对外输出
             final = int(inb == 1 and ok_line == 1 and ok_rest == 1 and pick != '')
             rows.append({**r,
                          'in_base': inb, 'pick_side': pick, 'pass_line_rule': ok_line,
