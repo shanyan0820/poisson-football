@@ -55,6 +55,35 @@ def confidence(spread_abs: float) -> dict:
             return {'level': level, 'label': label, 'stars': stars, 'hist_rate': hist}
     return {'level': 'C', 'label': '低', 'stars': 1, 'hist_rate': 52.8}
 
+# ── 结构档 ─────────────────────────────────────────────────────────────
+# 主让 0.5（初盘 line=-0.50）+ 客队低水 + 水位差 0.20~0.45，剔除荷甲该格。
+# 15 联赛 7 季（1920~2526）：831 注，赢盘 58.36%，ROI +6.24%，6/7 季为正，
+# 训练段 +4.7%、样本外（2425+2526）185 注 +11.7%。
+# 决策为「结构档 + 常规档」两组并列展示：结构档信心 +1 星（上限 4 星），
+# hist_rate 改用结构档自身的历史赢盘率，普通档仍按水位差分三档。
+STRUCTURE_RULE = {
+    'label': '结构档',
+    'n': 831, 'rate': 58.36, 'roi': 6.24, 'seasons': '6/7', 'out_of_sample': 11.7,
+    'note': '主让 0.5 + 客队低水 + 水位差 0.20~0.45（15 联赛，剔荷甲该格）',
+    'exclude_div': ['N1'],
+    'star_bonus': 1, 'max_stars': 4,
+}
+
+
+def is_structure(div: str, line: float, spread_abs: float,
+                 home_water: float, away_water: float) -> bool:
+    """结构档判定：只认初盘口径，客队低水，水差落在 0.20~0.45，15 联赛（剔荷甲）。"""
+    return (abs(line + 0.50) < 1e-9
+            and away_water < home_water - 1e-9
+            and 0.20 - 1e-9 <= spread_abs <= 0.45 + 1e-9
+            and div not in STRUCTURE_RULE['exclude_div'])
+
+
+def structure_confidence(base: dict) -> dict:
+    stars = min(STRUCTURE_RULE['max_stars'], base['stars'] + STRUCTURE_RULE['star_bonus'])
+    return {**base, 'stars': stars, 'hist_rate': STRUCTURE_RULE['rate'],
+            'structure': True, 'structure_label': STRUCTURE_RULE['label']}
+
 
 # 临场信号（收盘/最近观测）：收盘我方仍低水且 |水位差| >= 0.20 -> 存活
 FINAL_RULE = {
@@ -279,10 +308,18 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             'buy_water': hw if side == 'home' else aw,
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
-            'confidence': confidence(abs(sp)),
+            'confidence': (structure_confidence(confidence(abs(sp)))
+                           if is_structure(r['Div'], line, abs(sp), hw, aw)
+                           else confidence(abs(sp))),
             'closing_plan': closing_plan(abs(sp), buy_is_giver,
                                           r['HomeTeam'] if side == 'home' else r['AwayTeam']),
         })
+        if rec['confidence'].get('structure'):
+            rec['structure'] = {'label': STRUCTURE_RULE['label'],
+                                'note': STRUCTURE_RULE['note'],
+                                'n': STRUCTURE_RULE['n'],
+                                'hist_rate': STRUCTURE_RULE['rate'],
+                                'hist_roi': STRUCTURE_RULE['roi']}
         info = late.get(r.get('match_id') or '')
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
         if info and info['lead_hours'] <= 1.5 + 1e-9:
@@ -349,10 +386,12 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'lo': 0.20, 'hi': 0.45,
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
-                  'open_lines': len(open_lines)},
+                  'open_lines': len(open_lines),
+                  'structure': len([x for x in items if x.get('structure')])},
         'open_lines': open_lines,
         'aliases': _aliases(),
         'backtest': BACKTEST,
+        'structure_rule': STRUCTURE_RULE,
         'late_backtest': LATE_BACKTEST,
         'late_tiers': LATE_TIERS,
         'closing_backtest': {k: dict(v) for k, v in CLOSING_PLAN.items()},
@@ -375,7 +414,8 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     s = data['stats']
-    print(f"✓ {out}  总{s['total']}场 / 推荐{s['recommended']}条 / 观察{s['watch_only']}场")
+    print(f"✓ {out}  总{s['total']}场 / 推荐{s['recommended']}条 / 观察{s['watch_only']}场"
+          f" / 结构档{s.get('structure', 0)}条")
 
 
 if __name__ == '__main__':
