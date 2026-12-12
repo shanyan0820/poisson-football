@@ -12,6 +12,7 @@ from prediction_pipeline import (
     parse_main_fixtures, parse_espn_opening_1x2, parse_espn_opening_asian_handicap, parse_opening_1x2, predicted_outcome, public_record, rolling_backtest, score_prediction,
     main_fixture_source_freshness, merge_fixture_sources, load_daily_fixtures, archived_window_fixtures,
     dedupe_fixture_records, build_reference_scores, reference_score_mode, settle_margin, split_quarter_line, summarize_market_rows, update_handicap_snapshot, update_prediction_archive,
+    fixture_key, inherit_results_across_name_spellings,
 )
 
 
@@ -576,6 +577,37 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(record["predictions"], frozen)
         self.assertEqual(record["status"], "awaiting_result")
         self.assertNotIn("status_reason", record)
+
+    def test_result_is_inherited_across_name_spellings(self):
+        """同一场两套源队名写法不同（Çorum FK/Corum、Amed SFK/Amedspor）时，赛果不能丢。"""
+        espn = base_fixture(self.league, "Çorum FK", "Amed SFK",
+                            datetime(2026, 11, 21, 12, tzinfo=timezone.utc), "ESPN scoreboard", "evt-9")
+        fd = base_fixture(self.league, "Corum", "Amedspor",
+                          datetime(2026, 11, 21, 12, tzinfo=timezone.utc), "football-data fixtures.csv")
+        actual = {"date": "2026-11-21", "home_goals": 0, "away_goals": 4, "outcome": "A",
+                  "source": "ESPN scoreboard"}
+        archive = {"version": 1, "matches": {
+            fixture_key(espn): {**espn, "actual": actual, "predictions": {}, "status": "finished_untracked"},
+            fixture_key(fd): {**fd, "actual": None, "predictions": {}, "status": "untracked"},
+        }}
+        inherit_results_across_name_spellings(archive)
+        self.assertEqual(archive["matches"][fixture_key(fd)]["actual"]["away_goals"], 4)
+        self.assertEqual(archive["matches"][fixture_key(fd)]["status"], "finished_untracked")
+
+    def test_late_first_read_gets_display_backfill_without_recommendation(self):
+        archive = update_prediction_archive({"version": 1, "matches": {}}, [self.fixture],
+                                            self.dataset, self.now + timedelta(days=2))
+        record = next(iter(archive["matches"].values()))
+        self.assertEqual(record["predictions"], {})
+        board = record.get("display_board")
+        self.assertTrue(board and board["predictions"])
+        self.assertEqual(board["cutoff_date"], "2026-11-20")
+        view = public_record(record, "stable", self.now + timedelta(days=2))
+        self.assertTrue(view["display_only"])
+        self.assertIsNotNone(view["featured_prediction"])
+        self.assertEqual(view["recommendation_selection"]["status"], "skip")
+        self.assertFalse(view["recommendation_selection"]["tracking_eligible"])
+        self.assertEqual(view["market_settlement"], {})
 
     def test_untracked_mapping_error_can_be_repaired_before_kickoff(self):
         broken = base_fixture(self.league, "Alpha", "Unknown FC",

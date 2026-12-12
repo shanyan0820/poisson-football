@@ -1235,6 +1235,77 @@ def consolidate_cross_source_duplicates(archive: dict, fixtures: list[dict]) -> 
             keeper.pop("status_reason", None)
 
 
+def team_loose_key(name: str) -> str:
+    """去音标、去符号、小写后的队名前 5 位，用于跨源同一场比赛的宽松比对。"""
+    if not name:
+        return ""
+    text = unicodedata.normalize("NFKD", str(name))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = re.sub(r"[^a-z0-9]+", "", text.lower())
+    return text[:5]
+
+
+def inherit_results_across_name_spellings(archive: dict) -> None:
+    """两套源对同一场的队名写法不同时（Çorum FK/Corum、Amed SFK/Amedspor），
+    用“联赛+日期+归一队名+开球时间相近”把已有赛果继承过来，避免赛果在首页丢失。"""
+    groups: dict[tuple, list[dict]] = {}
+    for record in archive.get("matches", {}).values():
+        if not record.get("kickoff_utc"):
+            continue
+        key = (record.get("league_id"), record.get("source_date"),
+               team_loose_key(record.get("home_source") or record.get("home")),
+               team_loose_key(record.get("away_source") or record.get("away")))
+        groups.setdefault(key, []).append(record)
+    for records in groups.values():
+        if len(records) < 2:
+            continue
+        donor = next((r for r in records if r.get("actual")), None)
+        if donor is None:
+            continue
+        donor_kickoff = datetime.fromisoformat(donor["kickoff_utc"])
+        for record in records:
+            if record.get("actual") or record is donor:
+                continue
+            if abs((datetime.fromisoformat(record["kickoff_utc"]) - donor_kickoff).total_seconds()) > 6 * 3600:
+                continue
+            record["actual"] = dict(donor["actual"])
+            record["status"] = "finished" if record.get("predictions") else "finished_untracked"
+
+
+def build_display_board(record: dict, leagues: dict, now: datetime) -> dict | None:
+    """赛前时点回算的展示用模型盘口。
+
+    只使用“严格早于本场比赛日”的联赛赛果，与 predict_with_config 的滚动口径一致，
+    因此不含本场及任何赛后信息，不构成前视。结果只用于页面展示，标注为回算盘口，
+    不写进 predictions，也不参与冻结推荐、赛果统计与模型评估。
+    """
+    league = leagues.get(record.get("league_id"))
+    if not league or not record.get("kickoff_beijing"):
+        return None
+    kick_date = datetime.fromisoformat(record["kickoff_beijing"]).date()
+    prior = [m for m in league["matches"]
+             if m.get("date") and date.fromisoformat(m["date"]) < kick_date]
+    prior.sort(key=lambda m: (m["date"], m.get("time") or "", m.get("order") or 0))
+    if len(prior) < MIN_HISTORY_MATCHES:
+        return None
+    history = [to_model_match(m, league["name"]) for m in prior]
+    predictions = {}
+    for config in MODEL_CONFIGS:
+        try:
+            predictions[config["id"]] = predict_with_config(
+                history, record["home"], record["away"], config)
+        except ValueError:
+            continue
+    if not predictions:
+        return None
+    return {
+        "predictions": predictions,
+        "cutoff_date": (kick_date - timedelta(days=1)).isoformat(),
+        "history_matches": len(prior),
+        "source": "赛前时点回算·仅展示，不计入赛前冻结样本与统计",
+    }
+
+
 def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict, now: datetime,
                               result_fixtures: list[dict] | None = None) -> dict:
     """已锁定预测永不重写；只补充赛程元数据和真实赛果。"""
@@ -1352,6 +1423,16 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
             record["status"] = "scheduled" if datetime.fromisoformat(fixture["kickoff_utc"]) > now else "awaiting_result"
         if not record.get("actual") and result_identity(fixture) in espn_postponed:
             record["result_status"] = "postponed"
+    # 赛程源在开赛后才首次给出该场时，不允许补造“赛前冻结”预测；但首页不能因此空白，
+    # 用严格早于开球日的历史回算一份展示用模型盘口，并明确标注不计入统计与推荐。
+    inherit_results_across_name_spellings(archive)
+    for fixture in fixtures:
+        record = archive["matches"].get(fixture_key(fixture))
+        if record is None or record.get("predictions") or record.get("display_board"):
+            continue
+        board = build_display_board(record, leagues, now)
+        if board:
+            record["display_board"] = board
     return archive
 
 
@@ -1574,9 +1655,18 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
     result = {k: record.get(k) for k in fields}
     result["handicap_source"] = record.get("handicap_source") or ("real" if record.get("asian_handicap") else "unavailable")
     featured = record.get("predictions", {}).get(featured_model_id)
+    board = record.get("display_board") or {}
+    display_only = False
+    if not featured and board.get("predictions"):
+        featured = board["predictions"].get(featured_model_id) or next(iter(board["predictions"].values()))
+        display_only = True
     handicap = compare_handicap(featured, record.get("asian_handicap"))
     result["featured_model_id"] = featured_model_id
     result["featured_prediction"] = featured
+    result["display_only"] = display_only
+    if display_only:
+        result["display_note"] = board.get("source")
+        result["display_cutoff_date"] = board.get("cutoff_date")
     result["handicap_analysis"] = handicap
     rules = record.get("rule_evaluations")
     if not rules or rules[0].get("rule_version") != RECOMMENDATION_RULE_VERSION:
@@ -1754,6 +1844,16 @@ def public_record(record: dict, featured_model_id: str = "stable", now: datetime
                                                        result.get("pattern_selection"))
     if record.get("status_reason"):
         result["status_reason"] = record["status_reason"]
+    if display_only:
+        # 回算盘口只作展示：不生成推荐、不结算、不进任何统计。
+        skip = {"status": "skip", "matched": False, "candidate_count": 0,
+                "tracking_eligible": False, "freeze_status": "display_backfill",
+                "reason": "赛前时点回算盘口，仅展示，不生成推荐。"}
+        result["recommendation_selection"] = dict(skip)
+        result["integrated_selection"] = dict(skip)
+        result["featured_selection"] = dict(skip)
+        result["pattern_selection"] = dict(skip)
+        result["market_settlement"] = {}
     return result
 
 
@@ -1832,6 +1932,11 @@ def main() -> None:
     public = build_public_dataset(dataset, archive, fixtures, coverage, now, run_mode)
     research, research_report = build_research_data(archive, research, public["featured_model_id"], now)
     public["market_tracking"]["research_summary"] = research_report["optimization"]
+    # 硬门禁：预测窗口内每场都必须有模型盘口，否则首页会出现空白卡片，宁可让本次生成失败。
+    gaps = [f for f in public["fixtures"] if not f.get("featured_prediction")]
+    if gaps:
+        detail = "；".join(f"{f['league_id']} {f['home']} vs {f['away']}" for f in gaps)
+        raise SystemExit(f"模型盘口缺失 {len(gaps)} 场（首页会空白）：{detail}")
     archive_path.write_text(json.dumps(archive, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     public_path.write_text(json.dumps(public, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     research_path.write_text(json.dumps(research, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

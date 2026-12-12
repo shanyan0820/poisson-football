@@ -27,6 +27,7 @@ FIXTURE_FIELDS = (
     "status", "status_reason", "actual", "asian_handicap", "opening_1x2",
     "ranking", "prediction_window_start", "prediction_window_end",
     "featured_model_id", "featured_prediction", "reference_scores",
+    "display_only", "display_note", "display_cutoff_date",
 )
 LIVE_RULE_PREFIX = "fusion-base35-two-layer"
 SELECTION_FIELDS = (
