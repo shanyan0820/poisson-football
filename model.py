@@ -81,7 +81,8 @@ def league_points_rate(matches: Iterable[Match]) -> float:
     if not n:
         return 1.35
     draws = sum(1 for m in rows if m.home_goals == m.away_goals)
-    return (3 * (n - draws) + 2 * draws) / n
+    # 每场总积分（胜3+负0 或 平1+1）除以 2 才是“每队每场积分”
+    return (3 * (n - draws) + 2 * draws) / (2 * n)
 
 
 def recent_form(matches: list[Match], team: str, count: int = 3) -> dict:
