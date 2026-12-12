@@ -1189,6 +1189,52 @@ def populate_record_predictions(record: dict, league: dict) -> None:
         record["status_reason"] = "历史样本不足，未生成预测。"
 
 
+def archive_identity(record: dict) -> tuple:
+    return (record.get("league_id"), record.get("home_source"), record.get("away_source"),
+            record.get("source_date"))
+
+
+def consolidate_cross_source_duplicates(archive: dict, fixtures: list[dict]) -> None:
+    """按跨源身份合并同一场比赛的重复记录。
+
+    ESPN 源记录带 source_event_id，键为 espn:…；football-data 赛程源没有事件ID，键为
+    fd:哈希。赛程源在开赛后切到 football-data 时，新键会按“不补造赛前预测”落成空记录，
+    首页随即丢失已冻结的预测与参考比分。这里把重复记录合并到赛程当次使用的键上，
+    保留已冻结预测、created_at 与赛前盘口，赛果仍按跨源身份同步。
+    """
+    matches = archive.setdefault("matches", {})
+    groups: dict[tuple, list[str]] = {}
+    for key, record in matches.items():
+        groups.setdefault(archive_identity(record), []).append(key)
+    fixture_keys = {archive_identity(fixture): fixture_key(fixture) for fixture in fixtures}
+    for identity, keys in groups.items():
+        if len(keys) < 2:
+            continue
+        keeper_key = max(keys, key=lambda k: (len(matches[k].get("predictions") or {}),
+                                              -keys.index(k)))
+        keeper = matches[keeper_key]
+        target = fixture_keys.get(identity, keeper_key)
+        for key in keys:
+            if key == keeper_key:
+                continue
+            other = matches[key]
+            for field, value in other.items():
+                if field == "key" or value in (None, {}, [], ""):
+                    continue
+                if keeper.get(field) in (None, {}, [], ""):
+                    keeper[field] = value
+            matches.pop(key, None)
+        if target != keeper_key:
+            matches[target] = keeper
+            matches.pop(keeper_key, None)
+        keeper["key"] = target
+        if keeper.get("actual"):
+            keeper["status"] = "finished" if keeper.get("predictions") else "finished_untracked"
+        elif keeper.get("predictions") and keeper.get("status") == "untracked":
+            keeper["status"] = "awaiting_result"
+            keeper.pop("status_reason", None)
+
+
 def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict, now: datetime,
                               result_fixtures: list[dict] | None = None) -> dict:
     """已锁定预测永不重写；只补充赛程元数据和真实赛果。"""
@@ -1201,6 +1247,7 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
     archive.setdefault("matches", {})
     leagues = {l["id"]: l for l in dataset["leagues"]}
     elo_maps = build_elo_maps(dataset)
+    consolidate_cross_source_duplicates(archive, fixtures)
     for saved in archive["matches"].values():
         if not saved.get("actual"):
             key = (saved.get("league_id"), saved.get("home_source"), saved.get("away_source"),
@@ -1219,15 +1266,30 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
             if saved.get(field, {}).get("market") == "total_goals":
                 saved.pop(field, None)
     # 每次运行先带上所有已开赛但未结算的旧记录；中午生成新周期前自然完成上一周期结算。
+    # 同一场比赛若已按当日赛程源的键登记，旧源键的同身份记录不再单独进入本轮，避免重复建档。
+    canonical = {archive_identity(fixture): fixture_key(fixture) for fixture in fixtures}
     by_key = {fixture_key(fixture): fixture for fixture in fixtures}
     for key, saved in archive["matches"].items():
         if key not in by_key and not saved.get("actual") and datetime.fromisoformat(saved["kickoff_utc"]) <= now:
+            identity = archive_identity(saved)
+            if identity in canonical and canonical[identity] != key:
+                continue
             by_key[key] = saved
     for fixture in by_key.values():
         league = leagues[fixture["league_id"]]
         fixture = {**fixture, "ranking": ranking_snapshot(fixture, league)}
         key = fixture_key(fixture)
         record = archive["matches"].get(key)
+        if record is None or not (record.get("predictions") or {}):
+            # 赛程源切换会换键：按跨源身份认领已冻结的同场记录，迁移到当前键，绝不新建空记录。
+            identity = archive_identity(fixture)
+            sibling_key = next((k for k, r in archive["matches"].items()
+                                if k != key and archive_identity(r) == identity and r.get("predictions")), None)
+            if sibling_key is not None:
+                adopted = archive["matches"].pop(sibling_key)
+                adopted["key"] = key
+                archive["matches"][key] = adopted
+                record = adopted
         if record is None:
             record = {**fixture, "key": key, "created_at": now.isoformat(timespec="seconds"),
                       "predictions": {}, "status": "untracked", "actual": None}

@@ -561,6 +561,22 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(record["status"], "untracked")
         self.assertEqual(record["predictions"], {})
 
+    def test_cross_source_duplicate_keeps_frozen_predictions_after_kickoff(self):
+        """赛程源在开赛后从 ESPN 切到 football-data 时，不能把已冻结预测降级为 untracked。"""
+        archive = update_prediction_archive({"version": 1, "matches": {}}, [self.fixture], self.dataset, self.now)
+        self.assertEqual(len(archive["matches"]), 1)
+        frozen = copy.deepcopy(next(iter(archive["matches"].values()))["predictions"])
+        self.assertTrue(frozen)
+        primary = base_fixture(self.league, "Alpha", "Beta",
+                               datetime(2026, 11, 21, 12, tzinfo=timezone.utc), "football-data fixtures.csv")
+        archive = update_prediction_archive(archive, [primary], self.dataset, self.now + timedelta(days=2))
+        self.assertEqual(len(archive["matches"]), 1)
+        key, record = next(iter(archive["matches"].items()))
+        self.assertFalse(key.startswith("espn:"))
+        self.assertEqual(record["predictions"], frozen)
+        self.assertEqual(record["status"], "awaiting_result")
+        self.assertNotIn("status_reason", record)
+
     def test_untracked_mapping_error_can_be_repaired_before_kickoff(self):
         broken = base_fixture(self.league, "Alpha", "Unknown FC",
                               datetime(2026, 11, 21, 12, tzinfo=timezone.utc), "ESPN scoreboard", "fixture-1")
