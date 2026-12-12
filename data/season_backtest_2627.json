@@ -1,25 +1,41 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4135,
+ "matches": 3896,
  "cutoff": "2026-12-09",
  "data_through": "2026-12-11",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
   "n": 165,
-  "unit_profit": -4.96,
-  "roi": -0.0301,
+  "unit_profit": -3.9,
+  "roi": -0.0236,
   "win_eq": 0.4848,
   "counts": {
-   "half_loss": 11,
    "full_win": 64,
-   "full_loss": 64,
+   "half_loss": 11,
+   "full_loss": 63,
    "half_win": 16,
-   "push": 10
+   "push": 11
   }
  },
  "detail": [
+  {
+   "date": "2026-08-10",
+   "league_id": "SWE",
+   "league_name": "瑞典超",
+   "home": "天狼星",
+   "away": "布罗马博伊卡纳",
+   "score": "2-2",
+   "line": -1.0,
+   "side": "away",
+   "result": "full_win",
+   "profit": 1.13,
+   "sources": [
+    "辅规律"
+   ],
+   "line_source": "odds"
+  },
   {
    "date": "2026-08-16",
    "league_id": "USA",
@@ -1725,22 +1741,6 @@
   },
   {
    "date": "2026-11-07",
-   "league_id": "ARG",
-   "league_name": "阿甲",
-   "home": "阿根廷青年人",
-   "away": "飓风",
-   "score": "0-2",
-   "line": -0.25,
-   "side": "away",
-   "result": "full_win",
-   "profit": 1.07,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
-  },
-  {
-   "date": "2026-11-07",
    "league_id": "B1",
    "league_name": "比甲",
    "home": "拉卢维耶尔",
@@ -2013,22 +2013,6 @@
   },
   {
    "date": "2026-11-22",
-   "league_id": "ARG",
-   "league_name": "阿甲",
-   "home": "罗萨里奥中央",
-   "away": "门多萨体操",
-   "score": "3-1",
-   "line": -1.25,
-   "side": "away",
-   "result": "full_loss",
-   "profit": -1.0,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
-  },
-  {
-   "date": "2026-11-22",
    "league_id": "E0",
    "league_name": "英超",
    "home": "利物浦",
@@ -2106,6 +2090,22 @@
     "联赛规律Ⅰ"
    ],
    "line_source": "ah"
+  },
+  {
+   "date": "2026-11-23",
+   "league_id": "SWE",
+   "league_name": "瑞典超",
+   "home": "哈马比",
+   "away": "IFK哥德堡",
+   "score": "3-1",
+   "line": -2.0,
+   "side": "away",
+   "result": "push",
+   "profit": 0.0,
+   "sources": [
+    "辅规律"
+   ],
+   "line_source": "odds"
   },
   {
    "date": "2026-11-24",
