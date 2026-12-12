@@ -106,8 +106,11 @@ def _form_factor(league_matches: list[Match], team: str,
                  form_clamp: tuple[float, float] = (0.80, 1.20)) -> dict:
     """近况修正系数。
 
-    points：1 + k ×（近况场均积分 − 联赛平均每队每场积分）
-    goals ：1 + k ×（近况场均进球 ÷ 联赛平均每队每场进球 − 1）
+    points ：1 + k ×（近况场均积分 − 联赛平均每队每场积分）（乘法，旧口径）
+    goals  ：1 + k ×（近况场均进球 ÷ 联赛平均每队每场进球 − 1）（乘法，旧口径）
+    points4：加法口径——以“1 胜 1 平 1 负 = 4 分”为中间线，
+             Δ = k ×（近况积分 − 4）/4，夹在 ±k 球内；
+             全负 −k 球、4 分不动、全胜 +k 球；最终 λ = 基础 λ + Δ
     """
     form = recent_form(league_matches, team, form_matches)
     neutral_ppg = league_points_rate(league_matches)
@@ -132,6 +135,19 @@ def _form_factor(league_matches: list[Match], team: str,
             return form
         raw = form["ppg"] - neutral_ppg
     low, high = form_clamp
+    if form_metric == "points4":
+        # 直接按“1 胜 1 平 1 负 = 4 分”定状态，加减固定球数，不再乘联赛均值
+        ppg = form.get("ppg")
+        if ppg is None:
+            return form
+        # 3 场 4 分 = 场均 1.333 分为中间线，按满刻度（3 胜或 3 负）归一
+        raw = (ppg - 4 / 3) / (4 / 3)
+        form["raw"] = raw
+        form["delta"] = max(-form_k, min(form_k, form_k * raw))
+        form["factor"] = 1.0
+        form["factor_def"] = 1.0
+        form["form_defense"] = form_defense
+        return form
     form["factor"] = max(low, min(high, 1 + form_k * raw))
     form["factor_def"] = (max(low, min(high, 1 - form_k * raw)) if form_defense else 1.0)
     form["form_defense"] = form_defense
@@ -279,8 +295,12 @@ def analyze(league_matches: list[Match], home: str, away: str,
         away_profile["form"] = away_form
         home_profile["base_expected_goals"] = base_home
         away_profile["base_expected_goals"] = base_away
-        lambda_home = base_home * home_form["factor"]
-        lambda_away = base_away * away_form["factor"]
+        if form_metric == "points4":
+            lambda_home = base_home + home_form.get("delta", 0.0)
+            lambda_away = base_away + away_form.get("delta", 0.0)
+        else:
+            lambda_home = base_home * home_form["factor"]
+            lambda_away = base_away * away_form["factor"]
         # 极少数球队同主客样本过少时，夹到泊松可算区间，避免整场预测缺失
         lambda_home = max(0.05, min(8.0, lambda_home))
         lambda_away = max(0.05, min(8.0, lambda_away))

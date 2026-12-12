@@ -63,22 +63,22 @@ ESPN_RESULT_LEAGUES = {
 MAIN_ESPN_LEAGUES = {code: ESPN_RESULT_LEAGUES[code] for code in MAIN_FIXTURE_LEAGUES}
 
 MODEL_CONFIGS = [
-    {"id": "current", "name": "纯主客·近况20%", "description": "只算同主客攻防率（2 场先验），近 3 场状态按每场积分差修正进攻，系数 0.20、上下限 0.70~1.30。",
-     "blend": 0.0, "prior_matches": 2.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30)},
-    {"id": "form", "name": "纯主客·近况25%", "description": "同上，近况系数 0.25。",
-     "blend": 0.0, "prior_matches": 2.0, "form_k": .25, "form_metric": "points", "form_clamp": (.70, 1.30)},
-    {"id": "stable", "name": "纯主客·近况30%", "description": "同上，近况系数 0.30。",
-     "blend": 0.0, "prior_matches": 2.0, "form_k": .30, "form_metric": "points", "form_clamp": (.70, 1.30)},
-    {"id": "recent5", "name": "纯主客·近况35%", "description": "同上，近况系数 0.35。",
-     "blend": 0.0, "prior_matches": 2.0, "form_k": .35, "form_metric": "points", "form_clamp": (.70, 1.30)},
-    {"id": "high_prior", "name": "纯主客·近况20%·先验1", "description": "同上，先验降到 1 场。",
-     "blend": 0.0, "prior_matches": 1.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30)},
-    {"id": "low_prior", "name": "纯主客·不收缩", "description": "同主客攻防率不做先验收缩（先验 0），近况系数 0.20。",
-     "blend": 0.0, "prior_matches": 0.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30)},
-    {"id": "dixon_coles", "name": "纯主客·近况20%·Dixon–Coles", "description": "同上，低比分相关系数 rho=-0.08。",
-     "blend": 0.0, "prior_matches": 2.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30), "dixon_coles_rho": -.08},
+    {"id": "current", "name": "纯主客·近况±0.20球", "description": "只算同主客攻防率（2 场先验），先出基础预期进球；近 3 场以“1 胜 1 平 1 负 = 4 分”为中间线，全负减 0.20 球、全胜加 0.20 球，中间按积分线性插值。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .20, "form_metric": "points4", "form_clamp": (.70, 1.30)},
+    {"id": "form", "name": "纯主客·近况±0.25球", "description": "同上，加减幅度 0.25 球。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .25, "form_metric": "points4", "form_clamp": (.70, 1.30)},
+    {"id": "stable", "name": "纯主客·近况±0.30球", "description": "同上，加减幅度 0.30 球。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .30, "form_metric": "points4", "form_clamp": (.70, 1.30)},
+    {"id": "recent5", "name": "纯主客·近况±0.35球", "description": "同上，加减幅度 0.35 球。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .35, "form_metric": "points4", "form_clamp": (.70, 1.30)},
+    {"id": "high_prior", "name": "纯主客·近况±0.20球·先验1", "description": "同上，先验降到 1 场。",
+     "blend": 0.0, "prior_matches": 1.0, "form_k": .20, "form_metric": "points4", "form_clamp": (.70, 1.30)},
+    {"id": "low_prior", "name": "纯主客·不收缩·近况±0.20球", "description": "同主客攻防率不做先验收缩（先验 0），近况系数 0.20。",
+     "blend": 0.0, "prior_matches": 0.0, "form_k": .20, "form_metric": "points4", "form_clamp": (.70, 1.30)},
+    {"id": "dixon_coles", "name": "纯主客·近况±0.20球·Dixon–Coles", "description": "同上，低比分相关系数 rho=-0.08。",
+     "blend": 0.0, "prior_matches": 2.0, "form_k": .20, "form_metric": "points4", "form_clamp": (.70, 1.30), "dixon_coles_rho": -.08},
     {"id": "baseline", "name": "对照·联赛均值基准", "description": "只按联赛主客均值出线，不用球队数据，仅作对照基准，不参与线上选取。",
-     "baseline_only": True, "benchmark": True, "blend": 0.0, "prior_matches": 2.0, "form_k": None, "form_metric": "points", "form_clamp": (.70, 1.30)},
+     "baseline_only": True, "benchmark": True, "blend": 0.0, "prior_matches": 2.0, "form_k": None, "form_metric": "points4", "form_clamp": (.70, 1.30)},
 ]
 
 MODEL_BY_ID = {m["id"]: m for m in MODEL_CONFIGS}
