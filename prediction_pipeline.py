@@ -64,14 +64,15 @@ MAIN_ESPN_LEAGUES = {code: ESPN_RESULT_LEAGUES[code] for code in MAIN_FIXTURE_LE
 
 MODEL_CONFIGS = [
     {"id": "baseline", "name": "联赛均值基准", "description": "每场均使用截至赛前的联赛主、客队进球均值。", "baseline_only": True},
-    {"id": "current", "name": "当前 50/40/10", "description": "主客场50%、全部40%、近3场10%，5场先验。", "weights": {"venue": .50, "all": .40, "recent": .10}, "prior_matches": 5.0, "recent_matches": 3},
-    {"id": "stable", "name": "稳健主客场", "description": "主客场60%、全部35%、近3场5%，8场先验。", "weights": {"venue": .60, "all": .35, "recent": .05}, "prior_matches": 8.0, "recent_matches": 3},
-    {"id": "form", "name": "近期状态增强", "description": "主客场40%、全部35%、近3场25%，5场先验。", "weights": {"venue": .40, "all": .35, "recent": .25}, "prior_matches": 5.0, "recent_matches": 3},
-    {"id": "recent5", "name": "近5场状态", "description": "主客场45%、全部35%、近5场20%，5场先验。", "weights": {"venue": .45, "all": .35, "recent": .20}, "prior_matches": 5.0, "recent_matches": 5},
-    {"id": "low_prior", "name": "低收缩 2场先验", "description": "保持50/40/10与近3场，先验强度降为2场。", "weights": {"venue": .50, "all": .40, "recent": .10}, "prior_matches": 2.0, "recent_matches": 3},
-    {"id": "high_prior", "name": "高收缩 10场先验", "description": "保持50/40/10与近3场，先验强度升为10场。", "weights": {"venue": .50, "all": .40, "recent": .10}, "prior_matches": 10.0, "recent_matches": 3},
-    {"id": "dixon_coles", "name": "Dixon–Coles 修正", "description": "当前50/40/10与5场先验，低比分相关系数 rho=-0.08。", "weights": {"venue": .50, "all": .40, "recent": .10}, "prior_matches": 5.0, "recent_matches": 3, "dixon_coles_rho": -.08},
+    {"id": "current", "name": "同主客底·全部微调25%", "description": "只用同主客攻防率做底，全部比赛数据按25%系数微调，8场先验。", "blend": .25, "prior_matches": 8.0, "weights": {"venue": .75, "all": .25}},
+    {"id": "stable", "name": "同主客底·全部微调20%", "description": "同主客攻防率做底，全部比赛按20%系数微调，8场先验（更稳）。", "blend": .20, "prior_matches": 8.0, "weights": {"venue": .80, "all": .20}},
+    {"id": "form", "name": "同主客底·全部微调35%", "description": "同主客攻防率做底，全部比赛按35%系数微调，5场先验（更敏感）。", "blend": .35, "prior_matches": 5.0, "weights": {"venue": .65, "all": .35}},
+    {"id": "recent5", "name": "同主客底·全部微调30%", "description": "同主客攻防率做底，全部比赛按30%系数微调，8场先验。", "blend": .30, "prior_matches": 8.0, "weights": {"venue": .70, "all": .30}},
+    {"id": "low_prior", "name": "同主客底·低收缩3场先验", "description": "同主客攻防率做底，全部比赛25%微调，先验降为3场。", "blend": .25, "prior_matches": 3.0, "weights": {"venue": .75, "all": .25}},
+    {"id": "high_prior", "name": "同主客底·高收缩12场先验", "description": "同主客攻防率做底，全部比赛25%微调，先验升为12场。", "blend": .25, "prior_matches": 12.0, "weights": {"venue": .75, "all": .25}},
+    {"id": "dixon_coles", "name": "同主客底·Dixon–Coles 修正", "description": "同主客底25%微调、8场先验，低比分相关系数 rho=-0.08。", "blend": .25, "prior_matches": 8.0, "weights": {"venue": .75, "all": .25}, "dixon_coles_rho": -.08},
 ]
+
 MODEL_BY_ID = {m["id"]: m for m in MODEL_CONFIGS}
 
 # ESPN 展示名到 football-data 队名。只做明确别名，不用模糊匹配冒充同一支球队。
@@ -265,7 +266,7 @@ def compact_prediction(result: dict) -> dict:
 
 
 def predict_with_config(history: list[Match], home: str, away: str, config: dict) -> dict:
-    kwargs = {k: config[k] for k in ["weights", "prior_matches", "recent_matches", "dixon_coles_rho", "baseline_only"] if k in config}
+    kwargs = {k: config[k] for k in ["weights", "prior_matches", "recent_matches", "dixon_coles_rho", "baseline_only", "blend"] if k in config}
     prediction = compact_prediction(analyze(history, home, away, **kwargs))
     if "dixon_coles_rho" in config:
         prediction["dixon_coles_rho"] = config["dixon_coles_rho"]

@@ -75,8 +75,13 @@ def _layer(rows: list[Match], team: str, side: str | None,
 
 def team_profile(league_matches: list[Match], team: str, side: str,
                  baselines: dict, weights: dict | None = None,
-                 prior_matches: float = PRIOR_MATCHES, recent_matches: int = 3) -> dict:
-    """side 为本场角色：主队只取历史主场，客队只取历史客场。"""
+                 prior_matches: float = PRIOR_MATCHES, recent_matches: int = 3,
+                 blend: float | None = None) -> dict:
+    """side 为本场角色：主队只取历史主场，客队只取历史客场。
+
+    blend 不为 None 时改用“同主客为底、全部样本按系数微调”的算法：
+    基础是同主客攻防率，全部样本率以 blend 为权重叠加，近况层不再单独计入。
+    """
     weights = weights or WEIGHTS
     venue_side = "home" if side == "home" else "away"
     if venue_side == "home":
@@ -94,10 +99,17 @@ def team_profile(league_matches: list[Match], team: str, side: str,
         venue_gf_base, venue_ga_base = baselines["mu_away"], baselines["mu_home"]
     overall = baselines["mu_team"]
     layers = {
-        "venue": _layer(venue_rows, team, None, venue_gf_base, venue_ga_base, weights["venue"], prior_matches),
-        "all": _layer(all_rows, team, None, overall, overall, weights["all"], prior_matches),
-        "recent": _layer(recent_rows, team, None, overall, overall, weights["recent"], prior_matches),
+        "venue": _layer(venue_rows, team, None, venue_gf_base, venue_ga_base, weights.get("venue", 0.0), prior_matches),
+        "all": _layer(all_rows, team, None, overall, overall, weights.get("all", 0.0), prior_matches),
+        "recent": _layer(recent_rows, team, None, overall, overall, weights.get("recent", 0.0), prior_matches),
     }
+    if blend is not None:
+        venue, overall_layer = layers["venue"], layers["all"]
+        gf = (1 - blend) * venue["gf_adjusted"] + blend * overall_layer["gf_adjusted"]
+        ga = (1 - blend) * venue["ga_adjusted"] + blend * overall_layer["ga_adjusted"]
+        return {"name": team, "side": side, "gf": gf, "ga": ga,
+                "layers": {"venue": venue, "all": {**overall_layer, "weight": blend}},
+                "blend": blend}
     gf = sum(v["gf_adjusted"] * v["weight"] for v in layers.values())
     ga = sum(v["ga_adjusted"] * v["weight"] for v in layers.values())
     return {"name": team, "side": side, "gf": gf, "ga": ga, "layers": layers}
@@ -167,15 +179,17 @@ def poisson_forecast(lambda_home: float, lambda_away: float,
 def analyze(league_matches: list[Match], home: str, away: str,
             weights: dict | None = None, prior_matches: float = PRIOR_MATCHES,
             recent_matches: int = 3, dixon_coles_rho: float | None = None,
-            baseline_only: bool = False) -> dict:
+            baseline_only: bool = False, blend: float | None = None) -> dict:
     weights = weights or WEIGHTS
     baselines = league_baselines(league_matches)
     if baseline_only:
         lambda_home, lambda_away = baselines["mu_home"], baselines["mu_away"]
         home_profile = away_profile = None
     else:
-        home_profile = team_profile(league_matches, home, "home", baselines, weights, prior_matches, recent_matches)
-        away_profile = team_profile(league_matches, away, "away", baselines, weights, prior_matches, recent_matches)
+        home_profile = team_profile(league_matches, home, "home", baselines, weights, prior_matches,
+                                    recent_matches, blend)
+        away_profile = team_profile(league_matches, away, "away", baselines, weights, prior_matches,
+                                    recent_matches, blend)
         lambda_home = home_profile["gf"] * away_profile["ga"] / baselines["mu_home"]
         lambda_away = away_profile["gf"] * home_profile["ga"] / baselines["mu_away"]
     return {
@@ -184,7 +198,7 @@ def analyze(league_matches: list[Match], home: str, away: str,
         "home_profile": home_profile,
         "away_profile": away_profile,
         "forecast": poisson_forecast(lambda_home, lambda_away, dixon_coles_rho),
-        "parameters": {"weights": weights, "prior_matches": prior_matches,
+        "parameters": {"weights": weights, "prior_matches": prior_matches, "blend": blend,
                        "recent_matches": recent_matches, "dixon_coles_rho": dixon_coles_rho,
                        "baseline_only": baseline_only,
                        "model": "独立泊松；三层数据先分别收缩，再加权"},
