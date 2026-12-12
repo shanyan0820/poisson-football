@@ -77,6 +77,8 @@ MODEL_CONFIGS = [
      "blend": 0.0, "prior_matches": 0.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30)},
     {"id": "dixon_coles", "name": "纯主客·近况20%·Dixon–Coles", "description": "同上，低比分相关系数 rho=-0.08。",
      "blend": 0.0, "prior_matches": 2.0, "form_k": .20, "form_metric": "points", "form_clamp": (.70, 1.30), "dixon_coles_rho": -.08},
+    {"id": "baseline", "name": "对照·联赛均值基准", "description": "只按联赛主客均值出线，不用球队数据，仅作对照基准，不参与线上选取。",
+     "baseline_only": True, "benchmark": True, "blend": 0.0, "prior_matches": 2.0, "form_k": None, "form_metric": "points", "form_clamp": (.70, 1.30)},
 ]
 
 MODEL_BY_ID = {m["id"]: m for m in MODEL_CONFIGS}
@@ -297,11 +299,14 @@ def finish_metric(model_id: str, metric: dict) -> dict:
         "accuracy": metric["hits"] / n if n else None,
         "brier": metric["brier_sum"] / n if n else None,
         "log_loss": metric["log_loss_sum"] / n if n else None,
+        "benchmark": bool(MODEL_BY_ID[model_id].get("benchmark")),
     }
 
 
 def rank_metrics(metrics: list[dict]) -> list[dict]:
-    return sorted(metrics, key=lambda m: (m["log_loss"] if m["log_loss"] is not None else math.inf,
+    # 对照基准不参与线上选取，排序时一律沉底，避免它靠 Log Loss 抢占 featured
+    return sorted(metrics, key=lambda m: (1 if m.get("benchmark") else 0,
+                                         m["log_loss"] if m["log_loss"] is not None else math.inf,
                                          m["brier"] if m["brier"] is not None else math.inf,
                                          -(m["accuracy"] or 0)))
 
@@ -1874,7 +1879,8 @@ def build_public_dataset(dataset: dict, archive: dict, fixtures: list[dict], cov
     window_start, window_end = prediction_window(now)
     by_league = {l["id"]: rolling_backtest(l) for l in dataset["leagues"]}
     global_report = global_backtest(by_league)
-    featured_model_id = next((m["model_id"] for m in global_report if m["n"]), "stable")
+    featured_model_id = next((m["model_id"] for m in global_report
+                              if m["n"] and not m.get("benchmark")), "stable")
     today_keys = {fixture_key(f) for f in fixtures}
     today = [public_record(record, featured_model_id, now) for key, record in archive["matches"].items() if key in today_keys]
     today.sort(key=lambda r: (r["kickoff_utc"], r["league_id"], r["home"]))
