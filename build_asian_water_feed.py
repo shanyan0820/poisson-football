@@ -67,6 +67,12 @@ STRUCTURE_RULE = {
     'note': '主让 0.5 + 客队低水 + 水位差 0.20~0.45（15 联赛，剔荷甲该格）',
     'exclude_div': ['N1'],
     'star_bonus': 1, 'max_stars': 4,
+    # 土超结构档配额（2026-12-12 放开）：45 注 55.56%/+0.82%，逐季
+    # 60/85.7/14.3/40/50/53.8/100%，波动极大，只开这一格、不开整个土超。
+    'quota': {
+        'T1': {'n': 45, 'rate': 55.56, 'roi': 0.82,
+               'note': '主让 0.5 + 客队低水 + 水位差 0.20~0.45（土超结构档配额，样本小波动大）'},
+    },
 }
 
 
@@ -79,9 +85,14 @@ def is_structure(div: str, line: float, spread_abs: float,
             and div not in STRUCTURE_RULE['exclude_div'])
 
 
-def structure_confidence(base: dict) -> dict:
+def structure_stats(div: str) -> dict:
+    """结构档历史数字：15 联赛用主口径，土超配额用土超自己的。"""
+    return STRUCTURE_RULE['quota'].get(div, STRUCTURE_RULE)
+
+
+def structure_confidence(base: dict, div: str) -> dict:
     stars = min(STRUCTURE_RULE['max_stars'], base['stars'] + STRUCTURE_RULE['star_bonus'])
-    return {**base, 'stars': stars, 'hist_rate': STRUCTURE_RULE['rate'],
+    return {**base, 'stars': stars, 'hist_rate': structure_stats(div)['rate'],
             'structure': True, 'structure_label': STRUCTURE_RULE['label']}
 
 
@@ -308,18 +319,19 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             'buy_water': hw if side == 'home' else aw,
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
-            'confidence': (structure_confidence(confidence(abs(sp)))
+            'confidence': (structure_confidence(confidence(abs(sp)), r['Div'])
                            if is_structure(r['Div'], line, abs(sp), hw, aw)
                            else confidence(abs(sp))),
             'closing_plan': closing_plan(abs(sp), buy_is_giver,
                                           r['HomeTeam'] if side == 'home' else r['AwayTeam']),
         })
         if rec['confidence'].get('structure'):
+            st = structure_stats(r['Div'])
             rec['structure'] = {'label': STRUCTURE_RULE['label'],
-                                'note': STRUCTURE_RULE['note'],
-                                'n': STRUCTURE_RULE['n'],
-                                'hist_rate': STRUCTURE_RULE['rate'],
-                                'hist_roi': STRUCTURE_RULE['roi']}
+                                'note': st.get('note', STRUCTURE_RULE['note']),
+                                'n': st['n'], 'hist_rate': st['rate'],
+                                'hist_roi': st['roi'],
+                                'quota': r['Div'] in STRUCTURE_RULE['quota']}
         info = late.get(r.get('match_id') or '')
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
         if info and info['lead_hours'] <= 1.5 + 1e-9:
