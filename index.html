@@ -167,8 +167,15 @@ function attachPin(records,feed,alias){
   // 同一联赛同一分钟只有这一场时才允许兜底，避免同时段多场串盘。
   r.pin_open=cand.length===1?cand[0]:null;
  })}
-function attachAsian(records,feed){
- const map={},times={},recordTimes={};(feed.items||[]).forEach(x=>{map[asianKey(x.league,x.home,x.away)]=x;const k=`${x.league}|${x.kickoff}`;(times[k]=times[k]||[]).push(x)});
+function attachAsian(records,feed,alias){
+ alias=alias||{};const nm=s=>String(s||'').replace(/\s/g,'');
+ const map={},times={},recordTimes={};(feed.items||[]).forEach(x=>{
+  const h=alias[nm(x.home)],a=alias[nm(x.away)];
+  [asianKey(x.league,x.home,x.away),
+   h?`${x.league}|${nm(h)}|${nm(x.away)}`:null,
+   a?`${x.league}|${nm(x.home)}|${nm(a)}`:null,
+   (h&&a)?`${x.league}|${nm(h)}|${nm(a)}`:null].forEach(k=>{if(k&&!map[k])map[k]=x});
+  const k=`${x.league}|${x.kickoff}`;(times[k]=times[k]||[]).push(x)});
  records.forEach(r=>{const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`;recordTimes[k]=(recordTimes[k]||0)+1});
  const used=new Set();records.forEach(r=>{const exact=map[asianKey(r.league_id,r.home,r.away)];if(exact){r.asian_water=exact;used.add(exact);return}
   // 队名简称不同时，只在"数据源与页面都只有这一场"时兜底，防止同时间比赛串方向。
@@ -192,7 +199,7 @@ async function init(){try{
  try{const ar=await fetch(`data/asian_water.json?v=${Date.now()}`,{cache:'no-store'});if(ar.ok){const feed=await ar.json();
   const alias=feed.aliases||{};
   attachPin(DATA.fixtures,feed,alias);attachPin(DATA.history||[],feed,alias);
-  attachAsian(DATA.fixtures,feed);attachAsian(DATA.history||[],feed);}}catch(e){console.warn('模型数据暂不可用',e)}
+  attachAsian(DATA.fixtures,feed,alias);attachAsian(DATA.history||[],feed,alias);}}catch(e){console.warn('模型数据暂不可用',e)}
  const names={};DATA.fixtures.forEach(r=>names[r.league_id]=r.league_name);const ids=Object.keys(names).sort((a,b)=>names[a].localeCompare(names[b],'zh-CN'));
  $('league').innerHTML='<option value="ALL">全部联赛</option>'+ids.map(id=>`<option value="${esc(id)}">${esc(names[id])}</option>`).join('');
  const featured=DATA.featured_model_id||DATA.backtest.global[0].model_id,config=DATA.models.find(m=>m.id===featured);$('model-note').textContent=`盘口推荐、概率与预期进球均由 ${config.name} 模型计算，每日 12 点、24 点更新。`;
