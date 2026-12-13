@@ -245,23 +245,27 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             item["status_note"] = "postponed" if key in postponed else None
         items.append(item)
     items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
+    # 0.25 档单独成组：items 保持"买低水方"口径（下游校验与页面排序不变）。
+    regular = [x for x in items if not x.get("quarter_dog")]
+    quarters = [x for x in items if x.get("quarter_dog")]
     by_league = {}
-    for league in sorted({x["league"] for x in items}):
-        by_league[league] = summarize([x for x in items if x["league"] == league],
-                                      only_counted=True)
+    for league in sorted({x["league"] for x in regular}):
+        by_league[league] = summarize([x for x in regular if x["league"] == league])
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
         "rule": {"lo": 0.20, "hi": 0.45, "source": "平博单家初盘", "selection": "买低水方；0.25 档买受让方（临场盘口未动才计入统计）",
                   "settle_basis": "初盘锁定值与初盘水位；开赛前1小时提示只作预警，不参与结算"},
-        "backtest": dict(BACKTEST), "summary": summarize(items, only_counted=True),
+        "backtest": dict(BACKTEST), "summary": summarize(regular),
+        "summary_counted": summarize(regular + quarters, only_counted=True),
         "summary_all": summarize(items),
-        "quarter": {
-            "n": sum(1 for x in items if x.get("quarter_dog")),
-            "counted": sum(1 for x in items if x.get("quarter_dog") and x.get("counted")),
-            "skipped": sum(1 for x in items if x.get("quarter_dog") and not x.get("counted")),
+        "quarter_summary": {
+            "n": len(quarters),
+            "counted": sum(1 for x in quarters if x.get("counted")),
+            "excluded": sum(1 for x in quarters if not x.get("counted")),
+            "settled": sum(1 for x in quarters if x.get("counted") and x.get("result")),
         },
-        "by_league": by_league, "items": items,
+        "by_league": by_league, "items": regular, "quarter_items": quarters,
     }
 
 
