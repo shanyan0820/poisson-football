@@ -139,12 +139,13 @@ function patternText(p){const pctv=v=>v==null?'—':(v*100).toFixed(1)+'%';const
 function recommendationHtml(r){
  const p=r.asian_water;
  if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
+  const qd=p.group==='quarter_dog';
   const stars=p.confidence?(p.confidence.stars||1):0;
   const st=p.structure;
-  const stBadge=st?`<span class="rec-structure" title="${esc(st.note||'')}｜7季 ${st.n} 注 · 赢盘 ${st.hist_rate}% · ROI +${st.hist_roi}%">${esc(st.label)} ${'⭐'.repeat(stars)}</span>`:'';
-  const conf=p.confidence?`<span class="rec-conf ${String(p.confidence.level||'').toLowerCase()}">信心 ${'⭐'.repeat(stars)}</span>`:'';
+  const stBadge=(!qd&&st)?`<span class="rec-structure" title="${esc(st.note||'')}｜7季 ${st.n} 注 · 赢盘 ${st.hist_rate}% · ROI +${st.hist_roi}%">${esc(st.label)} ${'⭐'.repeat(stars)}</span>`:'';
+  const conf=qd?`<span class="rec-conf b">0.25档 · 买受让方</span>`:(p.confidence?`<span class="rec-conf ${String(p.confidence.level||'').toLowerCase()}">信心 ${'⭐'.repeat(stars)}</span>`:'');
   const fv=p.final?p.final.verdict:'';
-  const lvl=fv==='维持买入'?'s':fv==='买对方'?'b':'c';
+  const lvl=qd?(fv.indexOf('确认')===0?'s':'c'):(fv==='维持买入'?'s':fv==='买对方'?'b':'c');
   const fin=p.final?`<span class="rec-final ${lvl}">临场提示 · 开赛前1小时（${p.final.due}）｜${esc(p.final.verdict||'待定')}</span>`:'';
   return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${conf}${stBadge}${fin}</div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}
