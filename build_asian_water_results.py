@@ -87,6 +87,29 @@ def is_structure_item(item: dict) -> bool:
             and rules.LO - rules.EPS <= spread <= rules.HI + rules.EPS)
 
 
+def is_quarter_item(item: dict) -> bool:
+    try:
+        return int(round(abs(float(item["line"])) * 4)) == 1
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def quarter_move_item(item: dict) -> str | None:
+    """临场（最后一次观测）盘口相对初盘的变动；无临场观测返回 None。"""
+    final = item.get("final") or {}
+    late = final.get("line")
+    try:
+        open_line = float(item["line"])
+        late_line = float(late)
+    except (TypeError, ValueError, KeyError):
+        return None
+    if abs(late_line - open_line) < rules.EPS:
+        return "flat"
+    if late_line * open_line < 0:
+        return "flip"
+    return "up" if abs(late_line) > abs(open_line) else "down"
+
+
 def freeze_item(raw: dict, feed_generated_at: str) -> dict:
     date = item_date(raw, feed_generated_at)
     item = {
@@ -104,8 +127,19 @@ def freeze_item(raw: dict, feed_generated_at: str) -> dict:
         raise ValueError(f"推荐方向无效：{raw}")
     if item["league"] == "T1" and not is_structure_item(item):
         raise ValueError("土超只能做结构档（主让 0.5 + 客队低水 + 水差 0.20~0.45），其余只能观察")
-    if not item["buy_water"] < item["other_water"]:
-        raise ValueError(f"买入方不是低水：{raw}")
+    item["quarter_dog"] = is_quarter_item(item)
+    if item["quarter_dog"]:
+        want = "away" if item["line"] < 0 else "home"
+        if item["side"] != want:
+            raise ValueError(f"0.25档方向必须是受让方：{raw}")
+        move = quarter_move_item(item)
+        item["quarter_move"] = move
+        # 临场盘口未动才计入统计；升盘/降盘/翻向按规则放弃，未下注。
+        item["counted"] = move == "flat"
+    else:
+        item["counted"] = True
+        if not item["buy_water"] < item["other_water"]:
+            raise ValueError(f"买入方不是低水：{raw}")
     item["key"] = item_key(item)
     return item
 
@@ -149,15 +183,19 @@ def settle_item(item: dict, actual: dict) -> dict:
     }
 
 
-def summarize(items: list[dict]) -> dict:
-    settled = [x for x in items if x.get("result")]
+def summarize(items: list[dict], only_counted: bool = False) -> dict:
+    settled = [x for x in items if x.get("result")
+               and (x.get("counted", True) if only_counted else True)]
     counts = {name: sum(x["result"] == name for x in settled) for name in RESULT_NAME.values()}
     wins = counts["full_win"] + 0.5 * counts["half_win"]
     losses = counts["full_loss"] + 0.5 * counts["half_loss"]
     profit = sum(float(x.get("profit") or 0) for x in settled)
+    counted = [x for x in items if x.get("counted", True)]
+    basis = counted if only_counted else items
     return {
-        "recommended": len(items), "settled": len(settled),
-        "pending": len(items) - len(settled),
+        "recommended": len(basis), "settled": len(settled),
+        "pending": len(basis) - len(settled),
+        "skipped": len(items) - len(counted),
         "profit": round(profit, 4), "roi": round(profit / len(settled), 6) if settled else None,
         "effective_win_rate": round(100 * wins / (wins + losses), 4) if wins + losses else None,
         "net_wins": round(wins - losses, 4), **counts,
@@ -169,9 +207,23 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     team_en = team_en or {}
     frozen = {}
     for old in (existing or {}).get("items", []):
-        frozen[old["key"]] = dict(old)
+        row = dict(old)
+        row.setdefault("quarter_dog", False)   # 已结算或非 0.25 档，保留历史口径
+        row.setdefault("counted", True)
+        frozen[old["key"]] = row
     for raw in feed.get("items", []):
         item = freeze_item(raw, feed.get("generated_at") or "")
+        old = frozen.get(item["key"])
+        if old is not None and item.get("quarter_dog"):
+            # 0.25 档：按受让方，并以临场盘口是否变动决定是否计入统计。
+            # 已结算的场次保留当时方向与赔付，只更新提示与"是否计入"标记。
+            if old.get("result") is None:
+                old.update({"side": item["side"], "buy_water": item["buy_water"],
+                            "other_water": item["other_water"]})
+            old.update({"final": item.get("final"), "quarter_dog": True,
+                        "quarter_move": item.get("quarter_move"),
+                        "counted": item.get("counted")})
+            continue
         # 已冻结的初盘、方向、水位不得被后续采集覆盖。
         frozen.setdefault(item["key"], item)
 
@@ -195,13 +247,20 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
     by_league = {}
     for league in sorted({x["league"] for x in items}):
-        by_league[league] = summarize([x for x in items if x["league"] == league])
+        by_league[league] = summarize([x for x in items if x["league"] == league],
+                                      only_counted=True)
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
-        "rule": {"lo": 0.20, "hi": 0.45, "source": "平博单家初盘", "selection": "买低水方",
+        "rule": {"lo": 0.20, "hi": 0.45, "source": "平博单家初盘", "selection": "买低水方；0.25 档买受让方（临场盘口未动才计入统计）",
                   "settle_basis": "初盘锁定值与初盘水位；开赛前1小时提示只作预警，不参与结算"},
-        "backtest": dict(BACKTEST), "summary": summarize(items),
+        "backtest": dict(BACKTEST), "summary": summarize(items, only_counted=True),
+        "summary_all": summarize(items),
+        "quarter": {
+            "n": sum(1 for x in items if x.get("quarter_dog")),
+            "counted": sum(1 for x in items if x.get("quarter_dog") and x.get("counted")),
+            "skipped": sum(1 for x in items if x.get("quarter_dog") and not x.get("counted")),
+        },
         "by_league": by_league, "items": items,
     }
 
