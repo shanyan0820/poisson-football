@@ -169,7 +169,7 @@ function attachPin(records,feed,alias){
   r.pin_open=cand.length===1?cand[0]:null;
  })}
 function attachAsian(records,feed){
- const map={},times={},recordTimes={};(feed.items||[]).forEach(x=>{map[asianKey(x.league,x.home,x.away)]=x;const k=`${x.league}|${x.kickoff}`;(times[k]=times[k]||[]).push(x)});
+ const map={},times={},recordTimes={};[...(feed.items||[]),...(feed.quarter_items||[])].forEach(x=>{map[asianKey(x.league,x.home,x.away)]=x;const k=`${x.league}|${x.kickoff}`;(times[k]=times[k]||[]).push(x)});
  records.forEach(r=>{const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`;recordTimes[k]=(recordTimes[k]||0)+1});
  const used=new Set();records.forEach(r=>{const exact=map[asianKey(r.league_id,r.home,r.away)];if(exact){r.asian_water=exact;used.add(exact);return}
   // 队名简称不同时，只在"数据源与页面都只有这一场"时兜底，防止同时间比赛串方向。

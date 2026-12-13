@@ -309,7 +309,7 @@ def _aliases() -> dict:
 def build(lock: Path, log_path: Path | None = None) -> dict:
     rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
     late = late_signals(log_path) if log_path else {}
-    items, watch, open_lines = [], [], []
+    items, quarter_items, watch, open_lines = [], [], [], []
     for r in rows:
         try:
             line = float(r['pin_open_line'] or 0)
@@ -445,19 +445,19 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 'plain': (f"{team} 盘口 {line_txt}，赔率 {rec['buy_water']:.2f}→{buy_late:.2f}"
                           f"（{water_move}{water_txt}）→ {tinfo['tier']}档：{TIER_VERDICT[tinfo['tier']]}"),
             }
-        items.append(rec)
+        (quarter_items if rec.get('group') == 'quarter_dog' else items).append(rec)
 
-    # 自检：常规档买的一边水位必须严格更低；0.25 档必须是受让方（可能是高水）
+    # 自检：items 仍是"买低水方"；quarter_items 方向必须是受让方（可能是高水）
     for it in items:
-        if it.get('group') == 'quarter_dog':
-            want = 'away' if it['line'] < 0 else 'home'
-            if it['side'] != want:
-                raise SystemExit(f"0.25档方向自检失败：{it['home']} vs {it['away']}")
-            continue
         if not it['buy_water'] < it['other_water']:
             raise SystemExit(f"方向自检失败：{it['home']} vs {it['away']}")
+    for it in quarter_items:
+        want = 'away' if it['line'] < 0 else 'home'
+        if it['side'] != want:
+            raise SystemExit(f"0.25档方向自检失败：{it['home']} vs {it['away']}")
 
     items.sort(key=lambda x: x['kickoff'])
+    quarter_items.sort(key=lambda x: x['kickoff'])
     return {
         'version': 'asian-water-v1',
         'lo': 0.20, 'hi': 0.45,
@@ -465,7 +465,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
                   'open_lines': len(open_lines),
                   'structure': len([x for x in items if x.get('structure')]),
-                  'quarter_dog': len([x for x in items if x.get('group') == 'quarter_dog'])},
+                  'quarter_dog': len(quarter_items)},
         'open_lines': open_lines,
         'aliases': _aliases(),
         'backtest': BACKTEST,
@@ -478,6 +478,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'closing_cases': CLOSING_CASES,
         'final_rule': FINAL_RULE,
         'items': items,
+        'quarter_items': quarter_items,
         'watch': watch,
     }
 

@@ -211,7 +211,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         row.setdefault("quarter_dog", False)   # 已结算或非 0.25 档，保留历史口径
         row.setdefault("counted", True)
         frozen[old["key"]] = row
-    for raw in feed.get("items", []):
+    for raw in list(feed.get("items", [])) + list(feed.get("quarter_items", [])):
         item = freeze_item(raw, feed.get("generated_at") or "")
         old = frozen.get(item["key"])
         if old is not None and item.get("quarter_dog"):
