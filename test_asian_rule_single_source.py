@@ -31,21 +31,7 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertAlmostEqual(rules.LO, 0.20)
         self.assertTrue(rules.line_ok(-0.75))     # 主让 0.75 放行
         self.assertTrue(rules.line_ok(0.50))      # 客让 0.50 放行
-        self.assertTrue(rules.line_ok(0.25))      # 客让 0.25 放行（0.25 档买受让方）
-
-    def test_quarter_judge_buys_underdog(self):
-        """0.25 档方向固定为受让方，不看水位高低。"""
-        # 主让 0.25，主队低水 -> 仍买客队（受让方）
-        v = rules.judge('E0', -0.25, 1.81, 2.02, None)
-        self.assertEqual(v.status, 'ok')
-        self.assertEqual(v.side, 'away')
-        # 客让 0.25，客队低水 -> 仍买主队（受让方）
-        v = rules.judge('E0', 0.25, 2.02, 1.81, None)
-        self.assertEqual(v.status, 'ok')
-        self.assertEqual(v.side, 'home')
-        # 主让 0.5 不受影响，仍买低水方
-        v = rules.judge('E0', -0.5, 1.81, 2.02, None)
-        self.assertEqual(v.side, 'home')
+        self.assertFalse(rules.line_ok(0.25))     # 客让 0.25 剔除
 
 
 if __name__ == "__main__":

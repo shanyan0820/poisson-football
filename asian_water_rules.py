@@ -5,12 +5,8 @@
 口径（与《上线锁定》《上线验收》完全一致）：
     步1 只做让球盘（盘口 != 0），平手盘不做
     步2 水位 = 十进制赔率 - 1；水位差 = 让球方水位 - 受让方水位（带符号）
-    步3 0.20 <= |水位差| <= 0.45
-    步4 盘口须在主让/客让各自的白名单档位内（见 _ALLOWED_Q）
-        例外：0.25 档（主让、客让都做）方向固定买受让方，不看水位高低，
-              属"临场确认型"规则——开球前约 1 小时盘口与初盘一致才买，
-              升盘 / 降盘 / 翻向一律放弃；赛后统计只计入盘口未动的场次
-    其余档位仍按"买水位低的一方"
+    步3 0.20 <= |水位差| <= 0.45，买水位低的一方
+    步4 主队让球 -> 不限盘口；客队让球 -> 盘口 >= 0.50（0.25 不做）
     步5 下注方上一场联赛距今 <= 3 天 -> 不做
 
 三条铁律：
@@ -109,27 +105,10 @@ def spread(line: float, home_water: float, away_water: float) -> float:
 #   剔除：主让 1.5(232场/51.3%，7 季仅 3 季过 50)、2.25/2.5/≥2.75（样本<80 或太差）；
 #         客让 0.25(53.5%，原本即剔)、0.75(271场/52.0%)、1.25(97场/45.1%)、≥1.75（样本不足）
 # 以"四分之一球"为单位存盘口档位，避免浮点比较误差。
-# 2026-12-13：0.25 档改为"买受让方"（临场确认型规则），主让/客让两侧同时放行。
-#   主让 0.25 买客队 3,070注 55.74%、7/7 季>50；不动子集 1,890注 58.25%、7/7
-#   客让 0.25 买主队 1,536注 54.01%、7/7 季>50；不动子集   945注 57.57%、7/7
-#   均以收盘盘口结算、扣走盘，样本 15 联赛 7 季、初盘水位差 0.20~0.45。
 _ALLOWED_Q = {
     'home': {1, 2, 3, 4, 5, 7, 8},     # 0.25 0.50 0.75 1.00 1.25 1.75 2.00
-    'away': {1, 2, 4, 6},              # 0.25 0.50 1.00 1.50
+    'away': {2, 4, 6},                 # 0.50 1.00 1.50
 }
-
-# 0.25 档（四分之一球）走"临场确认型"规则：方向固定为受让方。
-QUARTER_Q = 1
-
-
-def is_quarter_dog(line: float) -> bool:
-    """是否为 0.25 档（仅此档强制买受让方，其余仍按买低水方）。"""
-    return int(round(abs(line) * 4)) == QUARTER_Q
-
-
-def dog_side(line: float) -> str:
-    """受让方：主让→客队，客让→主队。"""
-    return 'away' if line < 0 else 'home'
 
 
 def line_ok(line: float) -> bool:
@@ -198,14 +177,6 @@ def judge(league: str, line: float, home_odds: float, away_odds: float,
     if rest_days is not None and rest_days <= REST_MAX:
         return Verdict('rest', None, line, sp, None, None, STAGE_TEXT['rest'])
 
-    # 0.25 档：方向固定为受让方（临场确认型规则，不看水位高低）
-    if is_quarter_dog(line):
-        d = dog_side(line)
-        return Verdict('ok', d, line, sp,
-                       hw if d == 'home' else aw,
-                       aw if d == 'home' else hw,
-                       STAGE_TEXT['ok'] + '（0.25档·买受让方，临场确认盘口未动）')
-
     side = 'home' if buy_home else 'away'
     return Verdict('ok', side, line, sp,
                    hw if buy_home else aw,
@@ -265,12 +236,8 @@ def _self_test() -> None:
     assert v.status == 'ok' and v.side == 'away', v
     # 客让 1.25 已剔
     assert judge('E0', 1.25, 1.80, 1.60, 8).status == 'line_branch'
-    # 客让 0.25 放行：方向固定受让方（主队），即便主队是低水也买主队
-    v = judge('E0', 0.25, 1.61, 1.81, 8)
-    assert v.status == 'ok' and v.side == 'home', v
-    # 主让 0.25 放行：方向固定受让方（客队），即便客队是低水也买客队
-    v = judge('E0', -0.25, 1.81, 1.61, 8)
-    assert v.status == 'ok' and v.side == 'away', v
+    # 客让 0.25 被盘口分支否掉
+    assert judge('E0', 0.25, 1.61, 1.81, 8).status == 'line_branch'
     # 主让 0.75 放行（买主队）
     v = judge('E0', -0.75, 1.60, 1.80, 8)
     assert v.status == 'ok' and v.side == 'home', v

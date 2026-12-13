@@ -38,31 +38,6 @@ LEAGUE_CN = {
 # 15 联赛 0.20 起 · 7 季 · 平博初盘 · 扣走盘
 BACKTEST = {'n': 6870, 'rate': 55.09, 'seasons': '7/7', 'low': 51.90, 'band': '0.20~0.45'}
 
-# 0.25 档（四分之一球）"买受让方"临场确认型规则
-#   15 联赛 7 季、初盘水位差 0.20~0.45、按收盘盘口结算、扣走盘
-#   全部 4,606 注 55.16%（主让买客 3,070/55.74 + 客让买主 1,536/54.01），7/7 季>50
-#   临场盘口未动 2,835 注 58.02%，7/7 季>50；盘口升/降/翻向一律放弃
-QUARTER_RULE = {
-    'label': '0.25档 · 买受让方（临场确认）',
-    'n': 4606, 'rate': 55.16, 'flat_n': 2835, 'flat_rate': 58.02, 'seasons': '7/7',
-    'note': '开盘锁定方向为受让方；开球前约1小时盘口与初盘一致才买，升盘/降盘/翻向放弃',
-}
-
-
-def _is_quarter(line: float) -> bool:
-    return int(round(abs(line) * 4)) == 1
-
-
-def quarter_move(open_line: float, late_line: float | None) -> str | None:
-    """临场盘口相对初盘的变动：flat 未动 / up 升盘 / down 降盘 / flip 方向翻转。"""
-    if late_line is None:
-        return None
-    if abs(late_line - open_line) < 1e-9:
-        return 'flat'
-    if late_line * open_line < 0:
-        return 'flip'
-    return 'up' if abs(late_line) > abs(open_line) else 'down'
-
 # 信心指数：按初盘水位差绝对值分三档（15 联赛 7 季回测，扣走盘）
 #   0.30~0.45  1,975 场 57.7%
 #   0.25~0.29  1,990 场 55.9%
@@ -309,7 +284,7 @@ def _aliases() -> dict:
 def build(lock: Path, log_path: Path | None = None) -> dict:
     rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
     late = late_signals(log_path) if log_path else {}
-    items, quarter_items, watch, open_lines = [], [], [], []
+    items, watch, open_lines = [], [], []
     for r in rows:
         try:
             line = float(r['pin_open_line'] or 0)
@@ -338,9 +313,6 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if r.get('final') != '1':
             continue
         side = 'home' if r['pick_side'] == 'HOME' else 'away'
-        if _is_quarter(line):
-            # 0.25 档方向一律为受让方；历史台账里的 pick_side 是旧"买低水方"口径，此处覆盖。
-            side = 'away' if line < 0 else 'home'
         buy_is_giver = (line < 0 and side == 'home') or (line > 0 and side == 'away')
         rec.update({
             'side': side,
@@ -360,35 +332,19 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                 'n': st['n'], 'hist_rate': st['rate'],
                                 'hist_roi': st['roi'],
                                 'quota': r['Div'] in STRUCTURE_RULE['quota']}
-        if _is_quarter(line):
-            rec['group'] = 'quarter_dog'
-            rec['group_label'] = QUARTER_RULE['label']
-            rec['quarter_rule'] = QUARTER_RULE
         info = late.get(r.get('match_id') or '')
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
         if info and info['lead_hours'] <= 1.5 + 1e-9:
-            if rec.get('group') == 'quarter_dog':
-                mv = quarter_move(line, info['line'])
-                ok = mv == 'flat'
-                rec['final'].update({
-                    'status': 'ready', 'quarter_move': mv, 'quarter_ok': ok,
-                    'tier': '确认' if ok else '放弃',
-                    'verdict': ('确认买入·盘口与初盘一致' if ok
-                                else '放弃·盘口已动（升盘/降盘/翻向）'),
-                    'side': side, 'line': info['line'],
-                    'hist_rate': QUARTER_RULE['flat_rate'] if ok else None,
-                    'lead_hours': info['lead_hours']})
-            else:
-                f_buy = info['home_water'] if side == 'home' else info['away_water']
-                f_other = info['away_water'] if side == 'home' else info['home_water']
-                key = hint_tier(buy_is_giver, line, info['line'], f_buy, f_other)
-                tier = LATE_TIERS[key]
-                fwater = info['away_water'] if side == 'away' else info['home_water']
-                rec['final'].update({'status': 'ready', 'tier': tier['tier'],
-                                     'verdict': TIER_VERDICT[tier['tier']], 'side': side,
-                                     'line': info['line'], 'buy_water': round(fwater, 2),
-                                     'hist_rate': tier['rate'], 'hist_roi': tier['roi'],
-                                     'lead_hours': info['lead_hours']})
+            f_buy = info['home_water'] if side == 'home' else info['away_water']
+            f_other = info['away_water'] if side == 'home' else info['home_water']
+            key = hint_tier(buy_is_giver, line, info['line'], f_buy, f_other)
+            tier = LATE_TIERS[key]
+            fwater = info['away_water'] if side == 'away' else info['home_water']
+            rec['final'].update({'status': 'ready', 'tier': tier['tier'],
+                                 'verdict': TIER_VERDICT[tier['tier']], 'side': side,
+                                 'line': info['line'], 'buy_water': round(fwater, 2),
+                                 'hist_rate': tier['rate'], 'hist_roi': tier['roi'],
+                                 'lead_hours': info['lead_hours']})
         else:
             passed = False
             try:
@@ -417,23 +373,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             tinfo = LATE_TIERS[key]
             line_txt = f"{('客让' if line>0 else '主让')} {abs(line):.2f}→{('客让' if info['line']>0 else '主让')} {abs(info['line']):.2f}"
             water_txt = '；水位翻高水' if buy_late > other_late + 1e-9 else '；仍低水'
-            if rec.get('group') == 'quarter_dog':
-                mv = quarter_move(line, info['line'])
-                ok = mv == 'flat'
-                mv_txt = {'flat': '盘口未动', 'up': '升盘', 'down': '降盘',
-                          'flip': '方向翻转'}[mv]
-                rec['late'] = {
-                    'lead_hours': info['lead_hours'], 'line': info['line'],
-                    'spread': info['spread'], 'buy_water': round(buy_late, 2),
-                    'alive': ok, 'move': mv_txt, 'water_move': water_move,
-                    'tier': '确认' if ok else '放弃',
-                    'hist_rate': QUARTER_RULE['flat_rate'] if ok else None,
-                    'verdict': '确认买入·盘口未动' if ok else '放弃·盘口已动',
-                    'plain': (f"{team}（受让方）盘口 {line_txt}，{mv_txt} → "
-                              f"{'确认买入' if ok else '放弃（盘口已动，不投）'}"),
-                }
-            else:
-                rec['late'] = {
+            rec['late'] = {
                 'lead_hours': info['lead_hours'], 'line': info['line'],
                 'spread': info['spread'], 'buy_water': round(buy_late, 2),
                 'alive': alive,
@@ -445,31 +385,24 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 'plain': (f"{team} 盘口 {line_txt}，赔率 {rec['buy_water']:.2f}→{buy_late:.2f}"
                           f"（{water_move}{water_txt}）→ {tinfo['tier']}档：{TIER_VERDICT[tinfo['tier']]}"),
             }
-        (quarter_items if rec.get('group') == 'quarter_dog' else items).append(rec)
+        items.append(rec)
 
-    # 自检：items 仍是"买低水方"；quarter_items 方向必须是受让方（可能是高水）
+    # 自检：买的一边水位必须严格更低，否则直接失败，不产出坏数据
     for it in items:
         if not it['buy_water'] < it['other_water']:
             raise SystemExit(f"方向自检失败：{it['home']} vs {it['away']}")
-    for it in quarter_items:
-        want = 'away' if it['line'] < 0 else 'home'
-        if it['side'] != want:
-            raise SystemExit(f"0.25档方向自检失败：{it['home']} vs {it['away']}")
 
     items.sort(key=lambda x: x['kickoff'])
-    quarter_items.sort(key=lambda x: x['kickoff'])
     return {
         'version': 'asian-water-v1',
         'lo': 0.20, 'hi': 0.45,
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
                   'open_lines': len(open_lines),
-                  'structure': len([x for x in items if x.get('structure')]),
-                  'quarter_dog': len(quarter_items)},
+                  'structure': len([x for x in items if x.get('structure')])},
         'open_lines': open_lines,
         'aliases': _aliases(),
         'backtest': BACKTEST,
-        'quarter_rule': QUARTER_RULE,
         'structure_rule': STRUCTURE_RULE,
         'late_backtest': LATE_BACKTEST,
         'late_tiers': LATE_TIERS,
@@ -478,7 +411,6 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'closing_cases': CLOSING_CASES,
         'final_rule': FINAL_RULE,
         'items': items,
-        'quarter_items': quarter_items,
         'watch': watch,
     }
 
