@@ -76,12 +76,12 @@ function render(){
  const rows=filtered(),s=summarize(rows),leagueName=$('league').selectedOptions[0].textContent;
  $('scope-title').textContent=`${leagueName} · 已结算`;
  $('live-rate').textContent=s.rate==null?'—':s.rate.toFixed(2)+'%';$('live-net').textContent=signed(s.net);
- $('live-note').textContent=`本赛季累计冻结 ${DATA.items.length} 场推荐，其中已结算 ${s.settled} 场，下方按比赛时间倒序列出。赢盘率=(全赢+赢半÷2)÷(全赢+赢半÷2+全输+输半÷2)，走盘不进入分母。`;
+ $('live-note').textContent=`本赛季累计冻结 ${DATA.items.length} 场推荐，其中已结算 ${s.settled} 场，下方按比赛时间倒序列出。赢盘率=(全赢+赢半÷2)÷(全赢+赢半÷2+全输+输半÷2)，走盘不进入分母。0.25档（买受让方）只计入临场盘口与初盘一致的场次，升盘/降盘/翻向的按规则放弃、不列入统计。`;
  const sorted=[...rows].sort((a,b)=>!!a.result-!!b.result||`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('match-list').innerHTML=sorted.map(matchHtml).join('');$('no-matches').classList.toggle('hidden',rows.length>0);
 }
 async function init(){try{
- const response=await fetch('data/asian_water_results.json?'+Date.now());if(!response.ok)throw new Error('赛后统计数据暂时无法读取');DATA=await response.json();
+ const response=await fetch('data/asian_water_results.json?'+Date.now());if(!response.ok)throw new Error('赛后统计数据暂时无法读取');DATA=await response.json();DATA.items=[...DATA.items,...(DATA.quarter_items||[])].filter(r=>r.counted!==false);
  if(DATA.version!=='asian-water-results-v1')throw new Error('统计版本不一致');
  const names={};DATA.items.forEach(r=>names[r.league]=r.league_cn);
  $('league').innerHTML='<option value="ALL">全部联赛</option>'+Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1],'zh-CN')).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('');
