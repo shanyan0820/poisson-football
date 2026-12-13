@@ -195,7 +195,7 @@ def summarize(items: list[dict], only_counted: bool = False) -> dict:
     return {
         "recommended": len(basis), "settled": len(settled),
         "pending": len(basis) - len(settled),
-        "skipped": len(items) - len(counted),
+        "excluded": len(items) - len(counted),
         "profit": round(profit, 4), "roi": round(profit / len(settled), 6) if settled else None,
         "effective_win_rate": round(100 * wins / (wins + losses), 4) if wins + losses else None,
         "net_wins": round(wins - losses, 4), **counts,
