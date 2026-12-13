@@ -63,14 +63,17 @@ def main() -> None:
     overrides = {}
     if OVERRIDES.exists():
         overrides = json.loads(OVERRIDES.read_text(encoding="utf-8"))
-    merged = {**learned, **overrides}
+    existing = {}
+    if OUTPUT.exists():
+        existing = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    merged = {**existing, **learned, **overrides}
     both = {}
     for dq, page in merged.items():
         both[dq] = page
         both.setdefault(page, dq)
     OUTPUT.write_text(json.dumps(both, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
                       encoding="utf-8")
-    print(f"ALIAS learned={len(learned)} overrides={len(overrides)} total={len(both)}")
+    print(f"ALIAS existing={len(existing)} learned={len(learned)} overrides={len(overrides)} total={len(both)}")
 
 
 if __name__ == "__main__":
