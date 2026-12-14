@@ -1,22 +1,22 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4294,
+ "matches": 3317,
  "cutoff": "2026-12-09",
- "data_through": "2026-12-11",
+ "data_through": "2026-12-09",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 167,
-  "unit_profit": -3.83,
-  "roi": -0.0229,
-  "win_eq": 0.485,
+  "n": 163,
+  "unit_profit": -4.74,
+  "roi": -0.029,
+  "win_eq": 0.4847,
   "counts": {
-   "full_win": 65,
-   "half_loss": 11,
+   "full_win": 64,
    "full_loss": 64,
-   "half_win": 16,
-   "push": 11
+   "half_loss": 10,
+   "half_win": 15,
+   "push": 10
   }
  },
  "detail": [
@@ -31,22 +31,6 @@
    "side": "away",
    "result": "full_win",
    "profit": 1.13,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
-  },
-  {
-   "date": "2026-08-16",
-   "league_id": "USA",
-   "league_name": "美职联",
-   "home": "休斯敦迪纳摩",
-   "away": "洛杉矶银河",
-   "score": "1-0",
-   "line": -0.75,
-   "side": "away",
-   "result": "half_loss",
-   "profit": -0.5,
    "sources": [
     "辅规律"
    ],
@@ -166,22 +150,6 @@
   },
   {
    "date": "2026-09-04",
-   "league_id": "DNK",
-   "league_name": "丹超",
-   "home": "维堡",
-   "away": "灵比",
-   "score": "0-2",
-   "line": -0.5,
-   "side": "away",
-   "result": "full_win",
-   "profit": 0.99,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
-  },
-  {
-   "date": "2026-09-04",
    "league_id": "I1",
    "league_name": "意甲",
    "home": "热那亚",
@@ -243,22 +211,6 @@
     "主规律"
    ],
    "line_source": "ah"
-  },
-  {
-   "date": "2026-09-06",
-   "league_id": "POL",
-   "league_name": "波超",
-   "home": "波兹南莱赫",
-   "away": "琴斯托霍瓦",
-   "score": "1-0",
-   "line": -1.0,
-   "side": "away",
-   "result": "push",
-   "profit": 0.0,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
   },
   {
    "date": "2026-09-06",
@@ -934,22 +886,6 @@
     "主规律"
    ],
    "line_source": "ah"
-  },
-  {
-   "date": "2026-10-15",
-   "league_id": "USA",
-   "league_name": "美职联",
-   "home": "圣路易斯城",
-   "away": "温哥华白浪",
-   "score": "0-0",
-   "line": -0.25,
-   "side": "away",
-   "result": "half_win",
-   "profit": 0.415,
-   "sources": [
-    "辅规律"
-   ],
-   "line_source": "odds"
   },
   {
    "date": "2026-10-16",
