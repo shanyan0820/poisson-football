@@ -86,13 +86,16 @@ class CellCodeTests(unittest.TestCase):
 class CloseHintTests(unittest.TestCase):
     def test_maintain_only_flat_plus_drop(self):
         self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80)['tier'], 'maintain')
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.84)['tier'], 'drop')   # 只降 0.01
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90)['tier'], 'drop')   # 升水
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.78)['tier'], 'drop')   # 盘口动了
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.84)['tier'], 'maintain')  # 升 0.01 属无明显升水
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.86)['tier'], 'maintain')  # 升 0.01 同上
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.88)['tier'], 'drop')      # 升 0.03 明显升水
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90)['tier'], 'drop')      # 升水 0.05
+        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.78)['tier'], 'drop')   # 盘口动了一律放弃
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.78)['tier'], 'maintain')  # 降水 0.07
 
     def test_label(self):
         self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80, '曼联')['label'], '维持 曼联')
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.78, '曼联')['label'], '放弃')
+        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.78, '曼联')['label'], '放弃')
 
     def test_no_reverse(self):
         for cl in (-0.25, -0.50, -1.00, 0.0):

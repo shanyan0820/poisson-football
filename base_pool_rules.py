@@ -17,7 +17,7 @@ from __future__ import annotations
 
 EPS = 1e-9
 WATER_EPS = 0.005          # 水位“不动”容差（与盘口无关）
-CLOSE_DROP_MIN = 0.02      # 收盘我方降水多少算“降水”
+CLOSE_RISE_MAX = 0.02      # 允许的升水上限：我方水位升不超过 0.02 仍算“没有明显升水”
 
 LEAGUE_ALLOWED = {'E0', 'E1', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2',
                   'F1', 'F2', 'N1', 'P1', 'B1', 'SC0', 'G1'}   # 土超 T1 不进
@@ -105,17 +105,19 @@ def close_hint(open_line: float, close_line: float,
                open_buy: float, close_buy: float,
                buy_team: str | None = None,
                other_team: str | None = None) -> dict:
-    """收盘只给出 维持 / 放弃；研究里没有站得住的反手格，因此不输出反手。"""
+    """收盘只给出 维持 / 放弃；研究里没有站得住的反手格，因此不输出反手。
+
+    维持格 = 收盘盘口不动 且 我方水位没有明显升（升幅 ≤ 0.02，含降水与持平）。
+    七季 1,681 注 54.35%、7/7 季过 50、最低季 51.7；盘口一动一律放弃。
+    """
     line_flat = abs(close_line - open_line) < EPS
-    drop = open_buy - close_buy
-    if line_flat and drop >= CLOSE_DROP_MIN - EPS:
-        tier, why = 'maintain', '收盘盘口不动 + 我方降水≥0.02'
-    elif not line_flat:
+    rise = close_buy - open_buy
+    if not line_flat:
         tier, why = 'drop', '收盘盘口已动'
-    elif drop <= -WATER_EPS:
-        tier, why = 'drop', '收盘我方升水'
+    elif rise <= CLOSE_RISE_MAX + EPS:
+        tier, why = 'maintain', '收盘盘口不动 + 我方水位未明显升'
     else:
-        tier, why = 'drop', '收盘水位几乎不动'
+        tier, why = 'drop', '收盘我方明显升水'
     out = {'tier': tier, 'why': why}
     if buy_team:
         out['label'] = (f'维持 {buy_team}' if tier == 'maintain' else '放弃')
