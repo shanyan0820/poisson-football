@@ -58,25 +58,30 @@ class AsianWaterResultsTests(unittest.TestCase):
         self.assertEqual(summary["settled"], 3)
         self.assertEqual(summary["effective_win_rate"], 50.0)
 
-    def test_existing_freeze_cannot_be_overwritten(self):
+    def test_settled_ledger_row_is_never_rewritten(self):
+        # 已结算的历史行固定不动（旧价格、旧方向都保留）
         old = freeze_item(feed_item(), "2026-12-06T12:00:00+08:00")
+        old["result"], old["profit"] = "full_win", 0.80
         changed = feed_item(buy_water=0.50, side="away")
         result = build_results({"items": [changed]}, archive(), {"items": [old]}, TEAMS)
         self.assertEqual(len(result["items"]), 1)
         self.assertEqual(result["items"][0]["buy_water"], 0.80)
         self.assertEqual(result["items"][0]["side"], "home")
+        self.assertEqual(result["items"][0]["result"], "full_win")
 
-    def test_turkiye_non_structure_never_enters_live_ledger(self):
-        # 买主队（非结构档）的土超场次仍然只能观察
-        with self.assertRaises(ValueError):
-            freeze_item(feed_item(league="T1"), "")
+    def test_pending_row_is_refreshed_by_new_feed(self):
+        # 未结算的旧推荐：新一次采集给出同一场的新判定时以新判定为准
+        old = freeze_item(feed_item(), "2026-12-06T12:00:00+08:00")
+        changed = feed_item(buy_water=0.50, side="away")
+        result = build_results({"items": [changed]}, archive(), {"items": [old]}, TEAMS)
+        self.assertEqual(result["items"][0]["buy_water"], 0.50)
+        self.assertEqual(result["items"][0]["side"], "away")
 
-    def test_turkiye_structure_quota_enters_ledger(self):
-        # 主让 0.5 + 买客队（客队低水）属于结构档配额，允许入台账
-        item = freeze_item(feed_item(league="T1", side="away",
-                                     buy_water=0.75, other_water=1.00), "")
-        self.assertEqual(item["league"], "T1")
-        self.assertEqual(item["basis"], "open")
+    def test_turkiye_never_enters_live_ledger(self):
+        # 两步法只做 15 个联赛，土超一律只观察
+        for side, bw in (("home", 0.99), ("away", 0.75)):
+            with self.assertRaises(ValueError):
+                freeze_item(feed_item(league="T1", side=side, buy_water=bw, other_water=1.00), "")
 
     def test_espn_prefix_names_still_settle(self):
         archive_data = archive(3, 2)

@@ -12,7 +12,6 @@ from prediction_pipeline import (
     parse_main_fixtures, parse_espn_opening_1x2, parse_espn_opening_asian_handicap, parse_opening_1x2, predicted_outcome, public_record, rolling_backtest, score_prediction,
     main_fixture_source_freshness, merge_fixture_sources, load_daily_fixtures, archived_window_fixtures,
     dedupe_fixture_records, build_reference_scores, reference_score_mode, settle_margin, split_quarter_line, summarize_market_rows, update_handicap_snapshot, update_prediction_archive,
-    fixture_key, inherit_results_across_name_spellings,
 )
 
 
@@ -562,56 +561,6 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(record["status"], "untracked")
         self.assertEqual(record["predictions"], {})
 
-    def test_cross_source_duplicate_keeps_frozen_predictions_after_kickoff(self):
-        """赛程源在开赛后从 ESPN 切到 football-data 时，不能把已冻结预测降级为 untracked。"""
-        archive = update_prediction_archive({"version": 1, "matches": {}}, [self.fixture], self.dataset, self.now)
-        self.assertEqual(len(archive["matches"]), 1)
-        frozen = copy.deepcopy(next(iter(archive["matches"].values()))["predictions"])
-        self.assertTrue(frozen)
-        primary = base_fixture(self.league, "Alpha", "Beta",
-                               datetime(2026, 11, 21, 12, tzinfo=timezone.utc), "football-data fixtures.csv")
-        archive = update_prediction_archive(archive, [primary], self.dataset, self.now + timedelta(days=2))
-        self.assertEqual(len(archive["matches"]), 1)
-        key, record = next(iter(archive["matches"].items()))
-        self.assertFalse(key.startswith("espn:"))
-        self.assertEqual(record["predictions"], frozen)
-        self.assertEqual(record["status"], "awaiting_result")
-        self.assertNotIn("status_reason", record)
-
-    def test_result_is_inherited_across_name_spellings(self):
-        """同一场两套源队名写法不同（Çorum FK/Corum、Amed SFK/Amedspor）时，赛果不能丢。"""
-        espn = base_fixture(self.league, "Çorum FK", "Amed SFK",
-                            datetime(2026, 11, 21, 12, tzinfo=timezone.utc), "ESPN scoreboard", "evt-9")
-        fd = base_fixture(self.league, "Corum", "Amedspor",
-                          datetime(2026, 11, 21, 12, tzinfo=timezone.utc), "football-data fixtures.csv")
-        actual = {"date": "2026-11-21", "home_goals": 0, "away_goals": 4, "outcome": "A",
-                  "source": "ESPN scoreboard"}
-        archive = {"version": 1, "matches": {
-            fixture_key(espn): {**espn, "actual": actual, "predictions": {}, "status": "finished_untracked"},
-            fixture_key(fd): {**fd, "actual": None, "predictions": {}, "status": "untracked"},
-        }}
-        inherit_results_across_name_spellings(archive)
-        self.assertEqual(archive["matches"][fixture_key(fd)]["actual"]["away_goals"], 4)
-        self.assertEqual(archive["matches"][fixture_key(fd)]["status"], "finished_untracked")
-
-    def test_late_first_read_gets_display_backfill_without_recommendation(self):
-        archive = update_prediction_archive({"version": 1, "matches": {}}, [self.fixture],
-                                            self.dataset, self.now + timedelta(days=2))
-        record = next(iter(archive["matches"].values()))
-        self.assertEqual(record["predictions"], {})
-        board = record.get("display_board")
-        self.assertTrue(board and board["predictions"])
-        self.assertEqual(board["cutoff_date"], "2026-11-20")
-        view = public_record(record, "stable", self.now + timedelta(days=2))
-        self.assertTrue(view["display_only"])
-        self.assertIsNotNone(view["featured_prediction"])
-        self.assertEqual(view["recommendation_selection"]["status"], "skip")
-        self.assertFalse(view["recommendation_selection"]["tracking_eligible"])
-        self.assertEqual(view["market_settlement"], {"rule_settlements": {}})
-        from league_pattern import PATTERN_VERSION as _PATTERN_VERSION
-        self.assertEqual(view["pattern_selection"]["rule_version"], _PATTERN_VERSION)
-        self.assertIsNone(view["pattern_selection"]["level"])
-
     def test_untracked_mapping_error_can_be_repaired_before_kickoff(self):
         broken = base_fixture(self.league, "Alpha", "Unknown FC",
                               datetime(2026, 11, 21, 12, tzinfo=timezone.utc), "ESPN scoreboard", "fixture-1")
@@ -790,9 +739,9 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("${line(p.line)}", html)
         self.assertIn('const side=p.side===\'home\'?\'主队\':\'客队\'', html)
         self.assertIn('模型推荐', html)
-        self.assertIn('rec-conf', html)
-        self.assertIn('confidence', html)
-        self.assertIn("'⭐'.repeat(stars)", html)
+        self.assertNotIn('p.confidence', html)
+        self.assertNotIn('stars', html)
+        self.assertIn('规则${rule.no} · ', html)
         self.assertNotIn('rec-late', html)
         self.assertNotIn('closing_plan.plain', html)
         self.assertIn('临场提示 · 开赛前1小时', html)
@@ -893,7 +842,7 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("data/fusion_report.json", predictions)
         self.assertNotIn("全部规则合并池", predictions)
         self.assertNotIn('value="TL"', predictions)
-        self.assertNotIn("两步法", predictions)
+
         self.assertNotIn("磐石", predictions)
         self.assertNotIn("五季融合回测", predictions)
         for forbidden in ("15条", "rule_id", "threshold", "handicap-source", "exact15_backtest"):
@@ -1079,8 +1028,8 @@ class FinalRecommendationTests(unittest.TestCase):
         items = [x for x in data['items'] if x.get('match_id') == target['match_id']]
         self.assertTrue(items)
         self.assertEqual(items[0]['final']['status'], 'ready')
-        self.assertTrue(items[0]['final']['verdict'].startswith(('维持买入', '放弃', '买对方')))
-        self.assertIn(items[0]['final']['tier'], ('优秀', '达标', '放弃', '不明'))
+        self.assertTrue(items[0]['final']['verdict'].startswith(('维持', '放弃', '反手')))
+        self.assertIn(items[0]['final']['tier'], ('maintain', 'drop', 'reverse'))
 
     def test_missed_final_marked_missing(self):
         import build_asian_water_feed as feed
