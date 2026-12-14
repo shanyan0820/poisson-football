@@ -19,10 +19,10 @@ from asian_water_rules import settle_home
 
 VERSION = "asian-water-results-v1"
 BACKTEST = {
-    "leagues": 15, "seasons": 7, "n": 6870,
-    "effective_win_rate": 55.09, "net_wins": 611.5,
-    "positive_seasons": 7, "lowest_season_rate": 51.90,
-    "band": "0.20~0.45", "push_excluded": True,
+    "leagues": 15, "seasons": 7, "n": 8481,
+    "effective_win_rate": 56.23, "net_wins": 1567.5,
+    "positive_seasons": 7, "lowest_season_rate": 53.60,
+    "band": "两步法23条候选池（买低水方，初盘盘口结算）", "push_excluded": True,
 }
 RESULT_NAME = {
     1.0: "full_win", 0.5: "half_win", 0.0: "push",
@@ -97,13 +97,13 @@ def freeze_item(raw: dict, feed_generated_at: str) -> dict:
         "side": raw["side"], "buy_water": float(raw["buy_water"]),
         "other_water": float(raw["other_water"]), "rest": raw.get("rest"),
         "frozen_at": raw.get("frozen_at") or feed_generated_at,
-        "final": raw.get("final"), "basis": "open",
+        "final": raw.get("final"), "rule": raw.get("rule"), "basis": "open",
         "result": None, "score": None, "profit": None,
     }
     if item["side"] not in {"home", "away"}:
         raise ValueError(f"推荐方向无效：{raw}")
-    if item["league"] == "T1" and not is_structure_item(item):
-        raise ValueError("土超只能做结构档（主让 0.5 + 客队低水 + 水差 0.20~0.45），其余只能观察")
+    if item["league"] == "T1":
+        raise ValueError("土超不进推荐（两步法只做 15 个联赛）")
     if not item["buy_water"] < item["other_water"]:
         raise ValueError(f"买入方不是低水：{raw}")
     item["key"] = item_key(item)
@@ -167,13 +167,20 @@ def summarize(items: list[dict]) -> dict:
 def build_results(feed: dict, archive: dict, existing: dict | None = None,
                   team_en: dict | None = None, now: datetime | None = None) -> dict:
     team_en = team_en or {}
-    frozen = {}
+    frozen, pending_old = {}, {}
     for old in (existing or {}).get("items", []):
-        frozen[old["key"]] = dict(old)
+        if old.get("result") is not None:
+            # 已结算的台账永不改写，保证历史沉淀。
+            frozen[old["key"]] = dict(old)
+        else:
+            pending_old.setdefault(old["key"], dict(old))
     for raw in feed.get("items", []):
         item = freeze_item(raw, feed.get("generated_at") or "")
         # 已冻结的初盘、方向、水位不得被后续采集覆盖。
         frozen.setdefault(item["key"], item)
+    # 未结算的旧推荐：新 feed 里没有同一场时继续保留，避免丢记录。
+    for key, item in pending_old.items():
+        frozen.setdefault(key, item)
 
     actuals, loose, postponed = result_index(archive, team_en)
     items = []
@@ -191,6 +198,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             item.setdefault("score", None)
             item.setdefault("profit", None)
             item["status_note"] = "postponed" if key in postponed else None
+        item["rule_version"] = "two-step-v1" if item.get("rule") else "v1-legacy"
         items.append(item)
     items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
     by_league = {}
@@ -199,9 +207,11 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
-        "rule": {"lo": 0.20, "hi": 0.45, "source": "平博单家初盘", "selection": "买低水方",
+        "rule": {"rule_set": "two-step-v1（23条候选池）", "source": "平博单家初盘", "selection": "买低水方（第一步）",
                   "settle_basis": "初盘锁定值与初盘水位；开赛前1小时提示只作预警，不参与结算"},
         "backtest": dict(BACKTEST), "summary": summarize(items),
+        "by_version": {v: summarize([x for x in items if x.get("rule_version") == v])
+                       for v in ("two-step-v1", "v1-legacy")},
         "by_league": by_league, "items": items,
     }
 
