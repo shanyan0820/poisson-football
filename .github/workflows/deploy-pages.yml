@@ -58,17 +58,18 @@ jobs:
           p = Path('data/asian_water.json')
           assert p.is_file() and p.stat().st_size > 0, '缺少云主机水位差推荐feed'
           d = json.loads(p.read_text(encoding='utf-8'))
-          assert d['rule_set'].startswith('two-step'), 'feed 不是两步法口径'
+          assert d['rule_set'].startswith('base-pool'), 'feed 不是底池 v3 口径'
+          from base_pool_rules import POOL_CODES
           assert d['stats']['recommended'] == len(d['items'])
           assert all(x['buy_water'] < x['other_water'] for x in d['items'])
           assert all(x['league'] != 'T1' for x in d['items'])
-          assert all(x.get('rule') and 1 <= x['rule']['no'] <= 23 for x in d['items'])
+          assert all(x.get('rule') and x['rule']['code'] in POOL_CODES for x in d['items'])
           print(f"Cloud feed OK: {d['stats']}")
           PY
       - name: Fetch real results and generate league data
         run: python generate_data.py
       - name: Run model and prediction tests
-        run: python -m unittest test_generate_data test_prediction_pipeline test_research_model test_seven_tier_backtest test_public_site_data test_two_layer_ext test_asian_water_results test_two_step_rules test_asian_rule_single_source -v
+        run: python -m unittest test_generate_data test_prediction_pipeline test_research_model test_seven_tier_backtest test_public_site_data test_two_layer_ext test_asian_water_results test_two_step_rules test_asian_rule_single_source test_base_pool_rules -v
       - name: Select full prediction or result-only mode
         id: mode
         run: |
