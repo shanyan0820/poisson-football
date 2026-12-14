@@ -33,41 +33,35 @@
 .metric{border:1px solid var(--line);border-radius:11px;padding:12px 6px;text-align:center;background:#fafbfa}
 .metric b{display:block;font-size:24px;color:var(--green);line-height:1.2}
 .metric span{display:block;font-size:10px;color:var(--muted);margin-top:4px}
-.rec-row{border:1px solid var(--line);border-radius:12px;padding:10px 11px;margin-top:9px;background:#fff}
-.rec-row:first-of-type{margin-top:0}
-.rec-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:var(--muted)}
-.rec-top .time{font-weight:800;color:var(--ink);font-size:11px}
-.rec-teams{display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;gap:4px;margin-top:6px;font-size:14px;font-weight:800}
-.rec-home{text-align:right}.rec-away{text-align:left}.rec-vs{text-align:center;color:var(--muted);font-size:9px}
-.rec-grid{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;background:#f6f8f6;border-radius:9px;overflow:hidden}
-.rec-cell{padding:7px 4px;text-align:center;border-right:1px solid var(--line);min-width:0}
-.rec-cell:last-child{border-right:0}
-.rec-cell span{display:block;font-size:9px;color:var(--muted)}
-.rec-cell b{display:block;font-size:12px;margin-top:2px;overflow-wrap:anywhere}
-.rec-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.tag{font-size:10px;font-weight:800;border-radius:99px;padding:3px 8px;background:#f0f1f0;color:var(--muted)}
+
+.match{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:#fff}
+.match:first-of-type{margin-top:0}
+.m-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
+.m-teams{text-align:center;font-size:17px;font-weight:800;margin:9px 0 11px;letter-spacing:.2px;overflow-wrap:anywhere}
+.m-grid{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:1px;background:var(--line);border-radius:10px;overflow:hidden}
+.m-cell{background:#f8faf8;padding:9px 5px;text-align:center;min-width:0}
+.m-cell span{display:block;font-size:10px;color:var(--muted)}
+.m-cell b{display:block;font-size:14px;margin-top:3px;overflow-wrap:anywhere}
+.tag{font-size:10px;font-weight:800;border-radius:99px;padding:3px 9px;background:#eff1f0;color:var(--muted);white-space:nowrap}
 .tag.buy{background:var(--soft);color:var(--green)}
 .tag.watch{background:#fff5e3;color:#8a5f00}
+.tag.drop{background:#fdefee;color:#a5312a}
+.tag.win{background:var(--soft);color:var(--green)}
+.tag.loss{background:#fdefee;color:#a5312a}
+.tag.half{background:#fff5e3;color:#8a5f00}
+.tag.push{background:#eff1f0;color:var(--muted)}
 .empty{text-align:center;color:var(--muted);font-size:12px;background:#f5f6f5;border-radius:10px;padding:14px;margin-top:9px}
-.scroll{max-height:260px;overflow-y:auto;margin-top:9px;border:1px solid var(--line);border-radius:12px}
+.scroll{max-height:320px;overflow-y:auto;margin-top:9px;padding-right:2px}
 .scroll::-webkit-scrollbar{width:4px}.scroll::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
-.row{display:grid;grid-template-columns:62px minmax(0,1.6fr) minmax(0,1fr) 54px;gap:6px;align-items:center;padding:8px 9px;border-bottom:1px solid var(--line);font-size:11px;background:#fff}
-.row:last-child{border-bottom:0}
-.row .when{color:var(--muted);font-size:10px;line-height:1.3}
-.row .teams{font-weight:750;overflow-wrap:anywhere;line-height:1.35}
-.row .teams small{display:block;font-size:9px;color:var(--muted);font-weight:500;margin-top:2px}
-.row .pick{font-size:10px;color:var(--muted);overflow-wrap:anywhere;line-height:1.35}
-.row .res{text-align:right;font-weight:800;font-size:11px;white-space:nowrap}
-.win{color:var(--green)}.loss{color:var(--red)}.half{color:var(--amber)}.push{color:var(--muted)}
 .footer{text-align:center;color:var(--muted);font-size:10px;margin-top:16px}
 .hidden{display:none!important}
-@media(max-width:560px){.wrap{padding-left:9px;padding-right:9px}.card{padding:12px}.brand h1{font-size:20px}.metric b{font-size:21px}}
+@media(max-width:560px){.wrap{padding-left:9px;padding-right:9px}.card{padding:12px}.brand h1{font-size:20px}.metric b{font-size:21px}.m-teams{font-size:16px}}
 </style>
 </head>
 <body>
 <header class="hero"><div class="hero-inner">
   <div class="brand"><h1>老杨足球实验室</h1><span class="live">Market Signal Model</span></div>
-  <p>今日推荐 · 初盘与临场双口径（含次日凌晨场次）</p>
+  <p>今日推荐 · 初盘与临场双口径</p>
   <div class="hero-meta"><span class="updated" id="updated">正在读取数据…</span><span class="updated" id="match-count"></span></div>
 </div></header>
 <main class="wrap">
@@ -78,7 +72,7 @@
   <section class="card">
     <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
     <div id="today-list"></div>
-    <p class="hint">平博初盘为 15:00 冻结时的盘口与水位；平博临场盘为开赛前 20 分钟首采、8 分钟复核的收盘盘口与水位，临场结论按收盘价结算。</p>
+    <p class="hint">平博初盘为每天 15:00 冻结时的盘口；平博临场盘为开赛前 20 分钟的收盘盘口，临场结论按收盘价结算。</p>
   </section>
 
   <section class="card">
@@ -120,36 +114,43 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const num=v=>Number(v||0);
 const SEASON_START='2026-07-01';
 const RESULT_NAME={full_win:'全赢',half_win:'赢半',push:'走盘',half_loss:'输半',full_loss:'全输'};
-const RESULT_CLS={full_win:'win',half_win:'win',half_loss:'loss',full_loss:'loss',push:'push'};
-function lineText(v){if(v==null||v==='')return'—';const n=num(v);if(Math.abs(n)<1e-9)return'平手';return(n>0?'客让 ':'主让 ')+Math.abs(n).toFixed(2)}
-function waterText(v){return v==null||v===''?'—':num(v).toFixed(2)}
+const RESULT_TONE={full_win:'win',half_win:'win',half_loss:'half',full_loss:'loss',push:'push'};
+function lineText(v){
+  if(v==null||v==='')return'—';
+  const n=num(v);if(Math.abs(n)<1e-9)return'平手';
+  const body=n.toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1');
+  return (n>0?'客让 ':'主让 ')+body+' 球';
+}
 function todayKey(offset=0){const d=new Date(Date.now()+offset*86400000);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
 function winrate(rows,field){
  const w=c=>c==='full_win'?1:c==='half_win'?.5:0,l=c=>c==='full_loss'?1:c==='half_loss'?.5:0;
  let wins=0,losses=0;rows.forEach(r=>{wins+=w(r[field]);losses+=l(r[field])});
  const eff=wins+losses;return{eff,net:wins-losses,rate:eff?100*wins/eff:null};
 }
+function liveState(x){
+  const f=x.final||{},team=x.side==='home'?x.home:x.away;
+  if(f.status!=='ready')return{cell:f.status==='missing'?'未采集':'待采集',tag:'待采',tone:'',line:'待采集'};
+  if(f.tier==='buy')return{cell:'推荐 '+team,tag:'收盘可买',tone:'buy',line:lineText(f.line)};
+  if(f.tier==='drop')return{cell:'放弃',tag:'放弃',tone:'drop',line:lineText(f.line)};
+  return{cell:'观察 '+team,tag:'观察',tone:'watch',line:lineText(f.line)};
+}
 function todayHtml(x){
- const f=x.final||{},tier=f.tier,side=x.side,team=side==='home'?x.home:x.away;
- const openCell=`${lineText(x.line)}<br>${esc(team)} ${waterText(x.buy_water)} / ${waterText(x.other_water)}`;
- const liveCell=f.line!=null?`${lineText(f.line)}<br>${esc(team)} ${waterText(f.buy_water)} / ${waterText(f.other_water)}`:'待采集';
- let tagCls='',tagText=f.status==='ready'?(tier==='buy'?'收盘可买':'观察不下注'):(f.status==='missing'?'未采集':'待定');
- if(tier==='buy')tagCls='buy';else if(f.status==='ready')tagCls='watch';
- const liveTag=f.status==='ready'&&f.close_gap!=null?`（水差 ${num(f.close_gap).toFixed(2)}）`:'';
- return `<div class="rec-row">
-  <div class="rec-top"><span class="time">${esc(x.date.slice(5))} ${esc(x.time)}</span><span>${esc(x.league_cn||x.league)}</span></div>
-  <div class="rec-teams"><span class="rec-home">${esc(x.home)}</span><span class="rec-vs">VS</span><span class="rec-away">${esc(x.away)}</span></div>
-  <div class="rec-grid">
-    <div class="rec-cell"><span>平博初盘</span><b>${openCell}</b></div>
-    <div class="rec-cell"><span>平博临场盘</span><b>${liveCell}</b></div>
+  const team=x.side==='home'?x.home:x.away,st=liveState(x);
+  return `<div class="match">
+  <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="tag ${st.tone}">临场 ${esc(st.tag)}</span></div>
+  <div class="m-teams">${esc(x.home)} <span style="color:#98a49f;font-size:12px">vs</span> ${esc(x.away)}</div>
+  <div class="m-grid" style="--cols:2">
+    <div class="m-cell"><span>平博初盘</span><b>${lineText(x.line)}</b></div>
+    <div class="m-cell"><span>平博临场盘</span><b>${st.line}</b></div>
+    <div class="m-cell"><span>初盘推荐</span><b>${esc(team)}</b></div>
+    <div class="m-cell"><span>临场推荐</span><b>${esc(st.cell)}</b></div>
   </div>
-  <div class="rec-tags"><span class="tag">初盘推荐 ${esc(team)}</span><span class="tag ${tagCls}">临场 ${tagText}${tier?' · '+esc(team):''}${liveTag}</span></div>
  </div>`;
 }
 function renderToday(feed){
  const now=Date.now();
  const kick=x=>new Date(`${x.date}T${(x.time||'00:00')}:00+08:00`).getTime();
- const items=(feed.items||[]).filter(x=>{const k=kick(x);return k>=now-2*3600*1000&&k<=now+30*3600*1000});
+ const items=(feed.items||[]).filter(x=>{const k=kick(x);return k>=now&&k<=now+30*3600*1000});
  const list=$('today-list');
  $('today-title').textContent=`今日推荐 · ${todayKey().slice(5)}`;
  if(!items.length){list.innerHTML='<div class="empty">今日暂无推荐场次。</div>';$('match-count').textContent='';return}
@@ -160,13 +161,16 @@ function renderToday(feed){
 function detailHtml(r,basis){
  const team=r.side==='home'?r.home:r.away;
  const line=basis==='open'?r.line:r.close_line;
- const water=basis==='open'?r.buy_water:r.close_water;
  const result=basis==='open'?r.result:r.close_result;
- const name=RESULT_NAME[result]||'—';
- return `<div class="row"><div class="when">${esc((r.date||'').slice(5))}<br>${esc(r.time||'')}</div>
-  <div class="teams">${esc(r.home)} vs ${esc(r.away)}<small>${esc(r.league_cn||r.league)}</small></div>
-  <div class="pick">${esc(team)} ${lineText(line)}<br><small>水位 ${waterText(water)}</small></div>
-  <div class="res ${RESULT_CLS[result]||'push'}">${esc(r.score||'—')}<br>${name}</div></div>`;
+ return `<div class="match">
+  <div class="m-top"><span>${esc((r.date||'').slice(5))} ${esc(r.time||'')} · ${esc(r.league_cn||r.league)}</span><span class="tag ${RESULT_TONE[result]||'push'}">${esc(RESULT_NAME[result]||'—')}</span></div>
+  <div class="m-teams">${esc(r.home)} <span style="color:#98a49f;font-size:12px">vs</span> ${esc(r.away)}</div>
+  <div class="m-grid" style="--cols:3">
+    <div class="m-cell"><span>盘口</span><b>${lineText(line)}</b></div>
+    <div class="m-cell"><span>比分</span><b>${esc(r.score||'—')}</b></div>
+    <div class="m-cell"><span>推荐球队</span><b>${esc(team)}</b></div>
+  </div>
+ </div>`;
 }
 function renderSeason(results){
  const opens=(results.items||[]).filter(r=>r.rule_version==='base-pool-v3'&&r.date>=SEASON_START&&r.result);

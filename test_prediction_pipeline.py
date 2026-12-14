@@ -726,7 +726,7 @@ class PageContractTests(unittest.TestCase):
         html = self.read("index.html")
         for title in ("今日推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计", "七赛季 15 联赛统计"):
             self.assertIn(title, html)
-        for label in ("平博初盘", "平博临场盘", "初盘推荐", "净胜场次", "赢盘率", "有效场次"):
+        for label in ("平博初盘", "平博临场盘", "初盘推荐", "临场推荐", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "有效场次"):
             self.assertIn(label, html)
         self.assertIn("Market Signal Model", html)
 
@@ -744,8 +744,11 @@ class PageContractTests(unittest.TestCase):
         html = self.read("index.html")
         self.assertIn('id="open-list"', html)
         self.assertIn('id="close-list"', html)
-        self.assertIn("max-height:260px;overflow-y:auto", html)
+        self.assertIn("max-height:320px;overflow-y:auto", html)
         self.assertIn("可上下滚动", html)
+        # 明细与今日推荐一律不展示赔率/水位
+        self.assertNotIn("水位", html)
+        self.assertNotIn("赔率", html)
 
     def test_homepage_has_no_rule_content(self):
         html = self.read("index.html")
