@@ -20,8 +20,9 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertNotIn("ts_judge(", src)
 
     def test_pool_shape_v3(self):
-        self.assertEqual(len(B.POOL_CELLS), 12)
-        self.assertEqual(B.POOL_STATS['n'], 9834)
+        self.assertEqual(len(B.POOL_CELLS), 11)
+        self.assertEqual(B.POOL_STATS['n'], 9227)
+        self.assertNotIn('S3G', B.POOL_CODES)
         self.assertNotIn('T1', B.LEAGUE_ALLOWED)
         self.assertEqual(len(B.LEAGUE_ALLOWED), 15)
 

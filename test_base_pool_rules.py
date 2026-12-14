@@ -40,7 +40,7 @@ class CellCodeTests(unittest.TestCase):
         self.assertEqual(bp.cell_code(-0.50, 0.95, 0.70), 'S2R')
         self.assertEqual(bp.cell_code(-0.25, 0.95, 0.70), 'S1R')
         self.assertEqual(bp.cell_code(0.75, 0.70, 0.95), 'S3R')   # 客让0.75、主队受让且低水
-        self.assertEqual(bp.cell_code(0.75, 0.95, 0.70), 'S3G')
+        self.assertIsNone(bp.cell_code(0.75, 0.95, 0.70))   # 0.75 让方低水已剔除
         self.assertEqual(bp.cell_code(1.00, 0.95, 0.70), 'S4G')   # 客让1.00、客队让方低水
         self.assertEqual(bp.cell_code(1.00, 0.70, 0.95), 'S4R')
 
@@ -95,8 +95,8 @@ class CloseHintTests(unittest.TestCase):
         # 降盘 + 升水 -> 信号弱（仅受方低水成立）
         self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='recv')['tier'], 'weak')
         self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='giver')['tier'], 'drop')
-        # 升盘 + 升水 -> 反买（仅让方低水成立）
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='giver')['tier'], 'reverse')
+        # 升盘 + 升水 -> 反买档已下线，一律放弃
+        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='giver')['tier'], 'drop')
         self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='recv')['tier'], 'drop')
         # 盘口动了但水位没升 / 翻盘 -> 放弃
         self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.80)['tier'], 'drop')
@@ -107,10 +107,10 @@ class CloseHintTests(unittest.TestCase):
     def test_label(self):
         self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80, '曼联', '切尔西')['label'], '信号强 维持 曼联')
         self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90, '曼联', '切尔西')['label'], '信号弱 维持 曼联')
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.90, '曼联', '切尔西', role='giver')['label'], '反买 切尔西')
+        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.90, '曼联', '切尔西', role='giver')['label'], '放弃')
         self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.78, '曼联', '切尔西')['label'], '放弃')
 
-    def test_reverse_only_up_plus_rise(self):
+    def test_no_reverse_any_more(self):
         for cl in (-0.25, -0.50, 0.0, 0.25):
             for cb in (0.70, 0.80, 0.85, 0.90):
                 self.assertNotEqual(bp.close_hint(-0.50, cl, 0.85, cb, role='giver')['tier'], 'reverse')
@@ -118,7 +118,7 @@ class CloseHintTests(unittest.TestCase):
 @unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
                      '本地无七季缓存，跳过全量回放（云主机上跑）')
 class FullReplayTests(unittest.TestCase):
-    """全量七季回放：格子判定 + 赢盘率必须与冻结成绩一致（9,834 / 54.35%）"""
+    """全量七季回放：格子判定 + 赢盘率必须与冻结成绩一致（9,227 / 54.48%）"""
 
     def test_replay(self):
         import collections
@@ -147,11 +147,11 @@ class FullReplayTests(unittest.TestCase):
                         n += 1
                         counts[{1.0: 'fw', 0.5: 'hw', 0.0: 'push', -0.5: 'hl', -1.0: 'fl'}[u]] += 1
                         counts[code] += 1
-        self.assertEqual(n, 9834)
+        self.assertEqual(n, 9227)
         wr = winrate((counts['fw'], counts['hw'], counts['hl'], counts['fl']))
-        self.assertAlmostEqual(wr, 54.35, places=2)
+        self.assertAlmostEqual(wr, 54.48, places=2)
         expected = {'S1R': 3066, 'S1G': 1607, 'S2R': 1194, 'S2G': 602,
-                    'S3R': 639, 'S3G': 607, 'S4R': 645, 'S4G': 418,
+                    'S3R': 639, 'S4R': 645, 'S4G': 418,
                     'D5R': 500, 'D6R': 88, 'D7R': 121, 'D8R': 347}
         for code, cnt in expected.items():
             self.assertEqual(counts[code], cnt, code)

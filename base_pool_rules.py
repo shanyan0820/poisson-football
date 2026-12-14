@@ -8,6 +8,7 @@
 
 格子编码：
   S<档><角色>  浅盘 0.25/0.50/0.75/1.00 × R=受让方低水 / G=让球方低水，水差 ≥0.20
+               例外：0.75 只做受让方低水（S3G 已剔除：607 注 52.34%、4/7 季、最低季 43.5）
   D5R  1.25 受方低水，水差 [0.10,0.20) ∪ [0.25,0.40)
   D6R  1.50 主让、受方低水，水差 [0.25,0.40)
   D7R  1.75 主让、受方低水，水差 [0.10,0.20) ∪ [0.25,0.40)
@@ -29,7 +30,6 @@ POOL_CELLS = {
     'S2R': {'name': '浅盘0.50 受方低水≥0.20', 'q': 2, 'role': 'recv', 'n': 1194, 'wr': 56.78, 'pos': '7/7', 'low': 52.1},
     'S2G': {'name': '浅盘0.50 让方低水≥0.20', 'q': 2, 'role': 'giver', 'n': 602, 'wr': 54.49, 'pos': '7/7', 'low': 50.5},
     'S3R': {'name': '浅盘0.75 受方低水≥0.20', 'q': 3, 'role': 'recv', 'n': 639, 'wr': 54.59, 'pos': '6/7', 'low': 48.8},
-    'S3G': {'name': '浅盘0.75 让方低水≥0.20', 'q': 3, 'role': 'giver', 'n': 607, 'wr': 52.34, 'pos': '4/7', 'low': 43.5},
     'S4R': {'name': '浅盘1.00 受方低水≥0.20', 'q': 4, 'role': 'recv', 'n': 645, 'wr': 54.98, 'pos': '5/7', 'low': 46.5},
     'S4G': {'name': '浅盘1.00 让方低水≥0.20', 'q': 4, 'role': 'giver', 'n': 418, 'wr': 54.15, 'pos': '5/7', 'low': 43.5},
     'D5R': {'name': '深盘1.25 受方低水0.10-0.20/0.25-0.40', 'q': 5, 'role': 'recv', 'n': 500, 'wr': 53.83, 'pos': '6/7', 'low': 50.0},
@@ -37,7 +37,7 @@ POOL_CELLS = {
     'D7R': {'name': '深盘1.75 主让 受方低水0.10-0.20/0.25-0.40', 'q': 7, 'role': 'recv', 'n': 121, 'wr': 57.82, 'pos': '5/7', 'low': 48.5},
     'D8R': {'name': '深盘2.00+ 受方低水0.10-0.20/0.25-0.40', 'q': 8, 'role': 'recv', 'n': 347, 'wr': 55.61, 'pos': '7/7', 'low': 51.9},
 }
-POOL_STATS = {'n': 9834, 'wr': 54.35, 'pos': '7/7', 'low': 53.2}
+POOL_STATS = {'n': 9227, 'wr': 54.48, 'pos': '7/7', 'low': 53.0}
 POOL_CODES = tuple(POOL_CELLS)
 
 SHALLOW_SP = 0.20
@@ -66,6 +66,8 @@ def cell_code(line: float, home_water: float, away_water: float) -> str | None:
     if q <= 4:
         if sp < SHALLOW_SP - EPS:
             return None
+        if q == 3 and is_giver:
+            return None          # 0.75 让方低水已剔除
         return f'S{q}{"G" if is_giver else "R"}'
     if is_giver:
         return None
@@ -114,10 +116,9 @@ def line_move(open_line: float, close_line: float) -> str:
 
 
 CLOSE_TIERS = {
-    'strong': {'name': '信号强', 'n': 1681, 'wr': 54.35, 'pos': '7/7', 'low': 51.7},
-    'weak': {'name': '信号弱', 'n': 6115, 'wr': 51.08, 'pos': '5/7', 'low': 49.2},
-    'reverse': {'name': '反买', 'n': 1417, 'wr': 52.08, 'pos': '5/7', 'low': 47.3},
-    'drop': {'name': '放弃', 'n': 620, 'wr': None, 'pos': None, 'low': None},
+    'strong': {'name': '信号强', 'n': 1607, 'wr': 54.76, 'pos': '7/7', 'low': 51.3},
+    'weak': {'name': '信号弱', 'n': 5893, 'wr': 51.23, 'pos': '5/7', 'low': 49.5},
+    'drop': {'name': '放弃', 'n': 1726, 'wr': None, 'pos': None, 'low': None},
 }
 
 
@@ -125,12 +126,12 @@ def close_tier(open_line: float, close_line: float, open_buy: float,
                close_buy: float, role: str | None = None) -> tuple[str, str]:
     """收盘四档（七季 9,833 注收盘结算统计）：
 
-    强档 strong  盘口不动 + 我方升幅 ≤0.02（持平或降水）1,681 注 54.35%、7/7、最低 51.7
-    弱档 weak    盘口不动 + 我方升水 >0.02（3,774 注 51.45%、6/7、49.9）
-                 + 降盘 + 我方升水（仅受方低水 2,341 注 50.41%、5/7、46.1）
-                 合并 6,115 注 51.08%、5/7、最低季 49.2
-    反买 reverse 升盘 + 我方升水 + 让球方低水 1,417 注 52.08%、5/7、最低 47.3，买对手
-    放弃 drop    其余 620 注（升盘不升水、降盘不升水、翻盘、反买里的受方低水）
+    强档 strong  盘口不动 + 我方升幅 ≤0.02（持平或降水）1,607 注 54.76%、7/7、最低 51.3
+    弱档 weak    盘口不动 + 我方升水 >0.02 + 降盘 + 我方升水（仅受方低水）
+                 合并 5,893 注 51.23%、5/7、最低季 49.5
+    放弃 drop    其余 1,726 注（升盘/降盘不升水、翻盘、升盘升水）
+                 注：反买档（升盘+升水+让方低水）在剔除 S3G 后只剩 1,151 注、4/7 季、
+                 最低季 47.2，不达逐季门槛，已并入放弃，不再输出“反买”。
     """
     move = line_move(open_line, close_line)
     rise = close_buy - open_buy
@@ -143,9 +144,7 @@ def close_tier(open_line: float, close_line: float, open_buy: float,
             return 'weak', '降盘 + 我方升水'
         return 'drop', '降盘升水但为让方低水（53 注样本不足）'
     if move == 'up' and rise > CLOSE_RISE_MAX + EPS:
-        if role == 'giver':
-            return 'reverse', '升盘 + 我方升水（让方低水），反手买对手'
-        return 'drop', '升盘升水但为受方低水（177 注 4/7 季，不做）'
+        return 'drop', '升盘 + 我方升水（反买档已下线）'
     if move == 'flip':
         return 'drop', '盘口翻盘'
     return 'drop', '盘口动了但水位没升'
