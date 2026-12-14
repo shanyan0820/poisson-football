@@ -84,24 +84,36 @@ class CellCodeTests(unittest.TestCase):
 
 
 class CloseHintTests(unittest.TestCase):
-    def test_maintain_only_flat_plus_drop(self):
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80)['tier'], 'maintain')
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.84)['tier'], 'maintain')  # 升 0.01 属无明显升水
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.86)['tier'], 'maintain')  # 升 0.01 同上
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.88)['tier'], 'drop')      # 升 0.03 明显升水
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90)['tier'], 'drop')      # 升水 0.05
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.78)['tier'], 'drop')   # 盘口动了一律放弃
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.78)['tier'], 'maintain')  # 降水 0.07
+    def test_tiers(self):
+        # 盘口不动 + 我方不升水 -> 信号强
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80)['tier'], 'strong')
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.84)['tier'], 'strong')  # 升 0.01 仍算不升水
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.78)['tier'], 'strong')  # 降水
+        # 盘口不动 + 明显升水 -> 信号弱
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.88)['tier'], 'weak')
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90)['tier'], 'weak')
+        # 降盘 + 升水 -> 信号弱（仅受方低水成立）
+        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='recv')['tier'], 'weak')
+        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='giver')['tier'], 'drop')
+        # 升盘 + 升水 -> 反买（仅让方低水成立）
+        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='giver')['tier'], 'reverse')
+        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='recv')['tier'], 'drop')
+        # 盘口动了但水位没升 / 翻盘 -> 放弃
+        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.80)['tier'], 'drop')
+        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.80)['tier'], 'drop')
+        self.assertEqual(bp.close_hint(-0.50, 0.25, 0.85, 0.90)['tier'], 'drop')
+        self.assertEqual(bp.close_hint(-0.50, 0.0, 0.85, 0.90, role='recv')['tier'], 'weak')
 
     def test_label(self):
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80, '曼联')['label'], '维持 曼联')
-        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.78, '曼联')['label'], '放弃')
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80, '曼联', '切尔西')['label'], '信号强 维持 曼联')
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90, '曼联', '切尔西')['label'], '信号弱 维持 曼联')
+        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.90, '曼联', '切尔西', role='giver')['label'], '反买 切尔西')
+        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.78, '曼联', '切尔西')['label'], '放弃')
 
-    def test_no_reverse(self):
-        for cl in (-0.25, -0.50, -1.00, 0.0):
-            for cb in (0.70, 0.80, 0.90, 1.00):
-                self.assertNotEqual(bp.close_hint(-0.50, cl, 0.85, cb)['tier'], 'reverse')
-
+    def test_reverse_only_up_plus_rise(self):
+        for cl in (-0.25, -0.50, 0.0, 0.25):
+            for cb in (0.70, 0.80, 0.85, 0.90):
+                self.assertNotEqual(bp.close_hint(-0.50, cl, 0.85, cb, role='giver')['tier'], 'reverse')
 
 @unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
                      '本地无七季缓存，跳过全量回放（云主机上跑）')

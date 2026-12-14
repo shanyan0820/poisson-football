@@ -143,8 +143,8 @@ function recommendationHtml(r){
   const rule=p.rule;
   const ruleBadge=rule?`<span class="rec-structure" title="底池 ${esc(rule.name)}｜7季 ${rule.n} 注 · 赢盘 ${rule.wr}% · 过50季 ${rule.pos} · 最低季 ${rule.low}%">底池 · ${esc(rule.name)}</span>`:'';
   const tier=p.final?p.final.tier:null;
-  const fLabel=tier==='maintain'?`维持 ${buyTeam}`:tier==='reverse'?`反手 ${otherTeam}`:tier==='drop'?'放弃':(p.final?(p.final.verdict||'待定'):'');
-  const lvl=tier==='maintain'?'s':tier==='reverse'?'b':'c';
+  const fLabel=tier==='strong'?`信号强 · 维持 ${buyTeam}`:tier==='weak'?`信号弱 · 维持 ${buyTeam}`:tier==='reverse'?`反买 ${otherTeam}`:tier==='drop'?'放弃':(p.final?(p.final.verdict||'待定'):'');
+  const lvl=tier==='strong'?'s':(tier==='weak'||tier==='reverse')?'b':'c';
   const fin=p.final?`<span class="rec-final ${lvl}">临场提示 · 开赛前1小时（${p.final.due}）｜${esc(fLabel)}</span>`:'';
   return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${ruleBadge}${fin}</div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}

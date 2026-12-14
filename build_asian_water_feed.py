@@ -350,13 +350,14 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         })
         buy_team = rec['home'] if side == 'home' else rec['away']
         other_team = rec['away'] if side == 'home' else rec['home']
+        role = POOL_CELLS[rule_code]['role'] if rule_code else None
         info = late.get(r.get('match_id') or '')
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
         if info and info['lead_hours'] <= 1.5 + 1e-9:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
             hint = close_hint(line, info['line'], rec['buy_water'], f_buy,
-                              buy_team=_cn(buy_team), other_team=_cn(other_team))
-            label = ('维持 ' + _cn(buy_team)) if hint['tier'] == 'maintain' else '放弃'
+                              buy_team=_cn(buy_team), other_team=_cn(other_team), role=role)
+            label = hint['label']
             rec['final'].update({'status': 'ready', 'tier': hint['tier'],
                                  'verdict': label, 'label': label, 'why': hint['why'],
                                  'side': side, 'line': info['line'],
@@ -379,8 +380,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if info and info['lead_hours'] <= 1.6 + 1e-9:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             hint = close_hint(line, info['line'], rec['buy_water'], buy_late,
-                              buy_team=_cn(buy_team), other_team=_cn(other_team))
-            label = ('维持 ' + _cn(buy_team)) if hint['tier'] == 'maintain' else '放弃'
+                              buy_team=_cn(buy_team), other_team=_cn(other_team), role=role)
+            label = hint['label']
             move = ('升盘' if abs(info['line']) > abs(line) + 1e-9
                     else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
             water_move = ('升' if buy_late > rec['buy_water'] + 1e-9

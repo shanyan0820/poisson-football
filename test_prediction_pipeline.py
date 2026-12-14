@@ -1028,8 +1028,8 @@ class FinalRecommendationTests(unittest.TestCase):
         items = [x for x in data['items'] if x.get('match_id') == target['match_id']]
         self.assertTrue(items)
         self.assertEqual(items[0]['final']['status'], 'ready')
-        self.assertTrue(items[0]['final']['verdict'].startswith(('维持', '放弃', '反手')))
-        self.assertIn(items[0]['final']['tier'], ('maintain', 'drop', 'reverse'))
+        self.assertTrue(items[0]['final']['verdict'].startswith(('信号强', '信号弱', '反买', '放弃')))
+        self.assertIn(items[0]['final']['tier'], ('strong', 'weak', 'reverse', 'drop'))
 
     def test_missed_final_marked_missing(self):
         import build_asian_water_feed as feed

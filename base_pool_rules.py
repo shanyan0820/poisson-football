@@ -101,24 +101,72 @@ def judge(league: str, line: float, home_odds: float, away_odds: float,
 
 # ------------------------------------------------------------------ 收盘提示
 
+
+def line_move(open_line: float, close_line: float) -> str:
+    """收盘盘口相对初盘的走向：flat 不变 / up 升盘（让球方让更多）/ down 降盘 / flip 翻盘。"""
+    if abs(close_line - open_line) < EPS:
+        return 'flat'
+    if open_line == 0 or close_line == 0:
+        return 'down' if close_line == 0 or abs(close_line) < abs(open_line) else 'up'
+    if (close_line > 0) != (open_line > 0) and abs(close_line) > EPS:
+        return 'flip'
+    return 'up' if abs(close_line) > abs(open_line) + EPS else 'down'
+
+
+CLOSE_TIERS = {
+    'strong': {'name': '信号强', 'n': 1681, 'wr': 54.35, 'pos': '7/7', 'low': 51.7},
+    'weak': {'name': '信号弱', 'n': 6115, 'wr': 51.08, 'pos': '5/7', 'low': 49.2},
+    'reverse': {'name': '反买', 'n': 1417, 'wr': 52.08, 'pos': '5/7', 'low': 47.3},
+    'drop': {'name': '放弃', 'n': 620, 'wr': None, 'pos': None, 'low': None},
+}
+
+
+def close_tier(open_line: float, close_line: float, open_buy: float,
+               close_buy: float, role: str | None = None) -> tuple[str, str]:
+    """收盘四档（七季 9,833 注收盘结算统计）：
+
+    强档 strong  盘口不动 + 我方升幅 ≤0.02（持平或降水）1,681 注 54.35%、7/7、最低 51.7
+    弱档 weak    盘口不动 + 我方升水 >0.02（3,774 注 51.45%、6/7、49.9）
+                 + 降盘 + 我方升水（仅受方低水 2,341 注 50.41%、5/7、46.1）
+                 合并 6,115 注 51.08%、5/7、最低季 49.2
+    反买 reverse 升盘 + 我方升水 + 让球方低水 1,417 注 52.08%、5/7、最低 47.3，买对手
+    放弃 drop    其余 620 注（升盘不升水、降盘不升水、翻盘、反买里的受方低水）
+    """
+    move = line_move(open_line, close_line)
+    rise = close_buy - open_buy
+    if move == 'flat':
+        if rise <= CLOSE_RISE_MAX + EPS:
+            return 'strong', '盘口不动 + 我方水位未明显升'
+        return 'weak', '盘口不动 + 我方升水'
+    if move == 'down' and rise > CLOSE_RISE_MAX + EPS:
+        if role == 'recv':
+            return 'weak', '降盘 + 我方升水'
+        return 'drop', '降盘升水但为让方低水（53 注样本不足）'
+    if move == 'up' and rise > CLOSE_RISE_MAX + EPS:
+        if role == 'giver':
+            return 'reverse', '升盘 + 我方升水（让方低水），反手买对手'
+        return 'drop', '升盘升水但为受方低水（177 注 4/7 季，不做）'
+    if move == 'flip':
+        return 'drop', '盘口翻盘'
+    return 'drop', '盘口动了但水位没升'
+
+
 def close_hint(open_line: float, close_line: float,
                open_buy: float, close_buy: float,
                buy_team: str | None = None,
-               other_team: str | None = None) -> dict:
-    """收盘只给出 维持 / 放弃；研究里没有站得住的反手格，因此不输出反手。
-
-    维持格 = 收盘盘口不动 且 我方水位没有明显升（升幅 ≤ 0.02，含降水与持平）。
-    七季 1,681 注 54.35%、7/7 季过 50、最低季 51.7；盘口一动一律放弃。
-    """
-    line_flat = abs(close_line - open_line) < EPS
-    rise = close_buy - open_buy
-    if not line_flat:
-        tier, why = 'drop', '收盘盘口已动'
-    elif rise <= CLOSE_RISE_MAX + EPS:
-        tier, why = 'maintain', '收盘盘口不动 + 我方水位未明显升'
+               other_team: str | None = None,
+               role: str | None = None) -> dict:
+    """临场提示：信号强维持 / 信号弱维持 / 反买对手 / 放弃（只作预警，不参与结算）。"""
+    tier, why = close_tier(open_line, close_line, open_buy, close_buy, role)
+    out = {'tier': tier, 'why': why, 'line_move': line_move(open_line, close_line),
+           'water_rise': round(close_buy - open_buy, 3)}
+    if tier == 'reverse':
+        out['side'] = 'other'
+        out['label'] = f'反买 {other_team}' if other_team else '反买'
+    elif tier == 'strong':
+        out['label'] = f'信号强 维持 {buy_team}' if buy_team else '信号强'
+    elif tier == 'weak':
+        out['label'] = f'信号弱 维持 {buy_team}' if buy_team else '信号弱'
     else:
-        tier, why = 'drop', '收盘我方明显升水'
-    out = {'tier': tier, 'why': why}
-    if buy_team:
-        out['label'] = (f'维持 {buy_team}' if tier == 'maintain' else '放弃')
+        out['label'] = '放弃'
     return out
