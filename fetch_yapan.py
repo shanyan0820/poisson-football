@@ -48,6 +48,8 @@ from asian_water_rules import (
     REST_MAX as AW_REST_MAX, line_ok as aw_line_ok,
     STRUCTURE_QUOTA as AW_STRUCTURE_QUOTA, is_structure as aw_is_structure,
 )
+# 两步法第一步：15 联赛 + 命中 23 条之一 -> 推荐（结算按初盘）
+from two_step_rules import judge as ts_judge
 
 ROOT = Path(__file__).resolve().parent
 LOG = ROOT / "yapan_log.csv"
@@ -112,7 +114,8 @@ LOG_FIELDS = [
 ]
 
 LOCK_FIELDS = LOG_FIELDS + ['pick_side', 'in_base', 'pass_line_rule',
-                            'rest_pick', 'pass_rest', 'rest_known', 'watch_only', 'final']
+                            'rest_pick', 'pass_rest', 'rest_known', 'watch_only', 'final',
+                            'rule_no']
 
 
 # ---------------------------------------------------------------- 抓取
@@ -578,51 +581,34 @@ def main() -> int:
             except (ValueError, KeyError, TypeError):
                 spf, linef = None, None
             r = {**r, 'pin_open_spread': '' if spf is None else spf}
-            # 平手盘（盘口为 0）不做，规则第一步即排除
-            if spf is None or linef is None or abs(linef) < 1e-9:
-                inb = 0
-                spf = None
-            else:
-                inb = int(AW_LO - AW_EPS <= abs(spf) <= AW_HI + AW_EPS)
-            pick = ''
-            if spf is not None and inb == 1:
-                # 买低水方：水位差<0 表示让球方水位更低 → 买让球方；>0 → 买受让方
-                # 让球方是主队(line<0)还是客队(line>0)必须分开，否则客让场次方向会反
-                fav_is_home = linef < 0
-                buy_fav = spf < 0
-                pick = 'HOME' if (buy_fav == fav_is_home) else 'AWAY'
-            # 步4 盘口分支（主让不限 / 客让只做 ≥0.50），判定与回测同一函数
+            # 两步法第一步：15 联赛 + 非平手盘 + 命中 23 条之一 → 推荐，方向买低水方
+            # 日志里 pin_open_h/a 存的是香港水位，judge 要十进制赔率 -> 各加 1
+            verdict = (ts_judge(r['Div'], linef, hf_ + 1.0, af_ + 1.0)
+                       if linef is not None else {'status': 'no_line', 'rule': None, 'side': None})
+            rule_no = verdict.get('rule') or ''
             if linef is None:
-                ok_line = ''
-            else:
-                ok_line = int(aw_line_ok(linef))
-            if ok_line == 0:
-                pick = ''            # 第二步判定否掉，不再给方向
+                spf = None
+            inb = 1 if verdict['status'] == 'ok' else 0
+            pick = ('HOME' if verdict.get('side') == 'home'
+                    else 'AWAY' if verdict.get('side') == 'away' else '')
+            ok_line = inb
 
-            # 第五步：下注方休息 ≤3 天不做（未知则放行并打标记）
+            # 休息天数只记录、不参与判定（23 条统计口径不含休息日）
             side_team = (r['HomeTeam'] if pick == 'HOME'
                          else r['AwayTeam'] if pick == 'AWAY' else '')
             rd = rest_days(r['Div'], side_team, r['Date'], r.get('Time', '')) if side_team else None
             rest_known = 1 if rd is not None else 0
-            ok_rest = 1 if (rd is None or rd > AW_REST_MAX) else 0
-            if rd is not None and rd <= AW_REST_MAX:
-                pick = ''
+            ok_rest = 1
 
             watch = 1 if r['Div'] in WATCH_ONLY else 0
             if watch:
-                struct = (r['Div'] in AW_STRUCTURE_QUOTA
-                          and linef is not None
-                          and aw_is_structure(linef, hf_, af_))
-                if struct:
-                    watch = 0     # 结构档配额：只放这一格，其余土超仍观察
-                else:
-                    pick = ''     # 观察不推：方向不再对外输出
-            final = int(inb == 1 and ok_line == 1 and ok_rest == 1 and pick != '')
+                pick = ''     # 观察不推：方向不再对外输出
+            final = int(inb == 1 and ok_line == 1 and ok_rest == 1 and pick != '' and watch == 0)
             rows.append({**r,
                          'in_base': inb, 'pick_side': pick, 'pass_line_rule': ok_line,
                          'rest_pick': '' if rd is None else rd,
                          'pass_rest': ok_rest, 'rest_known': rest_known,
-                         'watch_only': watch, 'final': final})
+                         'watch_only': watch, 'final': final, 'rule_no': rule_no})
         rows.sort(key=lambda x: (x['Date'], x['Time']))
 
         # 自检：买的那一边水位必须严格更低（抓方向反了的错误）

@@ -28,6 +28,9 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
+# 两步法：第一步 23 条出推荐与结算，第二步只出临场提示（维持/放弃/反手）
+from two_step_rules import late_hint, RULE_STATS, POOL_STATS, RULES23, LEAGUES15
+
 LEAGUE_CN = {
     'E0': '英超', 'E1': '英冠', 'SP1': '西甲', 'SP2': '西乙',
     'I1': '意甲', 'I2': '意乙', 'D1': '德甲', 'D2': '德乙',
@@ -35,8 +38,29 @@ LEAGUE_CN = {
     'B1': '比甲', 'SC0': '苏超', 'G1': '希腊超', 'T1': '土超',
 }
 
-# 15 联赛 0.20 起 · 7 季 · 平博初盘 · 扣走盘
-BACKTEST = {'n': 6870, 'rate': 55.09, 'seasons': '7/7', 'low': 51.90, 'band': '0.20~0.45'}
+# 两步法第一步 · 23 条候选池 · 15 联赛 · 7 季 · 平博初盘 · 扣走盘
+BACKTEST = {'n': POOL_STATS['n'], 'rate': POOL_STATS['wr'], 'seasons': POOL_STATS['pos'],
+            'low': POOL_STATS['low'], 'band': '23条'}
+
+
+def _en2zh() -> dict:
+    """英文队名 -> 中文队名，用于临场提示文案。"""
+    path = Path(__file__).resolve().parent / '球队中英对照.json'
+    if not path.exists():
+        return {}
+    try:
+        zh2en = json.loads(path.read_text(encoding='utf-8'))
+    except (ValueError, OSError):
+        return {}
+    return {str(v): k for k, v in zh2en.items()}
+
+
+_EN2ZH = _en2zh()
+
+
+def _cn(team: str) -> str:
+    return _EN2ZH.get((team or '').strip(), team)
+
 
 # 信心指数：按初盘水位差绝对值分三档（15 联赛 7 季回测，扣走盘）
 #   0.30~0.45  1,975 场 57.7%
@@ -313,37 +337,32 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if r.get('final') != '1':
             continue
         side = 'home' if r['pick_side'] == 'HOME' else 'away'
-        buy_is_giver = (line < 0 and side == 'home') or (line > 0 and side == 'away')
+        try:
+            rule_no = int(r.get('rule_no') or 0) or None
+        except (ValueError, TypeError):
+            rule_no = None
         rec.update({
             'side': side,
             'buy_water': hw if side == 'home' else aw,
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
-            'confidence': (structure_confidence(confidence(abs(sp)), r['Div'])
-                           if is_structure(r['Div'], line, abs(sp), hw, aw)
-                           else confidence(abs(sp))),
-            'closing_plan': closing_plan(abs(sp), buy_is_giver,
-                                          r['HomeTeam'] if side == 'home' else r['AwayTeam']),
+            # 命中的是 23 条里的哪一条（含 7 季初盘统计），供卡片展示依据
+            'rule': ({'no': rule_no, **RULE_STATS[rule_no]} if rule_no in RULE_STATS else None),
         })
-        if rec['confidence'].get('structure'):
-            st = structure_stats(r['Div'])
-            rec['structure'] = {'label': STRUCTURE_RULE['label'],
-                                'note': st.get('note', STRUCTURE_RULE['note']),
-                                'n': st['n'], 'hist_rate': st['rate'],
-                                'hist_roi': st['roi'],
-                                'quota': r['Div'] in STRUCTURE_RULE['quota']}
+        buy_team = rec['home'] if side == 'home' else rec['away']
+        other_team = rec['away'] if side == 'home' else rec['home']
         info = late.get(r.get('match_id') or '')
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
         if info and info['lead_hours'] <= 1.5 + 1e-9:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
-            f_other = info['away_water'] if side == 'home' else info['home_water']
-            key = hint_tier(buy_is_giver, line, info['line'], f_buy, f_other)
-            tier = LATE_TIERS[key]
-            fwater = info['away_water'] if side == 'away' else info['home_water']
-            rec['final'].update({'status': 'ready', 'tier': tier['tier'],
-                                 'verdict': TIER_VERDICT[tier['tier']], 'side': side,
-                                 'line': info['line'], 'buy_water': round(fwater, 2),
-                                 'hist_rate': tier['rate'], 'hist_roi': tier['roi'],
+            hint = late_hint(rule_no, line, info['line'], rec['buy_water'], f_buy,
+                             buy_team=buy_team, other_team=other_team)
+            label = ('维持 ' + _cn(buy_team)) if hint['tier'] == 'maintain' \
+                else ('反手 ' + _cn(other_team)) if hint['tier'] == 'reverse' else '放弃'
+            rec['final'].update({'status': 'ready', 'tier': hint['tier'],
+                                 'verdict': label, 'label': label, 'why': hint['why'],
+                                 'side': side, 'line': info['line'],
+                                 'buy_water': round(f_buy, 2),
                                  'lead_hours': info['lead_hours']})
         else:
             passed = False
@@ -361,29 +380,22 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         # 更早的快照（lead_hours 远大于 1.5）只用于冻结初盘，不得冒充临场。
         if info and info['lead_hours'] <= 1.6 + 1e-9:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
-            other_late = info['away_water'] if side == 'home' else info['home_water']
-            alive = buy_late < other_late - 1e-9 and abs(info['spread']) >= 0.20 - 1e-9
-            team = rec['home'] if side == 'home' else rec['away']
+            hint = late_hint(rule_no, line, info['line'], rec['buy_water'], buy_late,
+                             buy_team=buy_team, other_team=other_team)
+            label = ('维持 ' + _cn(buy_team)) if hint['tier'] == 'maintain' \
+                else ('反手 ' + _cn(other_team)) if hint['tier'] == 'reverse' else '放弃'
             move = ('升盘' if abs(info['line']) > abs(line) + 1e-9
                     else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
             water_move = ('升' if buy_late > rec['buy_water'] + 1e-9
                           else '降' if buy_late < rec['buy_water'] - 1e-9 else '不变')
-            case = closing_case(buy_is_giver, line, info['line'], buy_late, other_late)
-            key = hint_tier(buy_is_giver, line, info['line'], buy_late, other_late)
-            tinfo = LATE_TIERS[key]
             line_txt = f"{('客让' if line>0 else '主让')} {abs(line):.2f}→{('客让' if info['line']>0 else '主让')} {abs(info['line']):.2f}"
-            water_txt = '；水位翻高水' if buy_late > other_late + 1e-9 else '；仍低水'
             rec['late'] = {
                 'lead_hours': info['lead_hours'], 'line': info['line'],
                 'spread': info['spread'], 'buy_water': round(buy_late, 2),
-                'alive': alive,
-                'hist_rate': LATE_BACKTEST['alive' if alive else 'dead']['rate'],
                 'move': move, 'water_move': water_move,
-                'case': case, 'tier': tinfo['tier'], 'tier_rate': tinfo['rate'],
-                'tier_roi': tinfo['roi'],
-                'verdict': TIER_VERDICT[tinfo['tier']], 'verdict_hist': tinfo['rate'],
-                'plain': (f"{team} 盘口 {line_txt}，赔率 {rec['buy_water']:.2f}→{buy_late:.2f}"
-                          f"（{water_move}{water_txt}）→ {tinfo['tier']}档：{TIER_VERDICT[tinfo['tier']]}"),
+                'tier': hint['tier'], 'verdict': label, 'label': label, 'why': hint['why'],
+                'plain': (f"{_cn(buy_team)} 盘口 {line_txt}，水位 "
+                          f"{rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}）→ {label}"),
             }
         items.append(rec)
 
@@ -394,21 +406,16 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
 
     items.sort(key=lambda x: x['kickoff'])
     return {
-        'version': 'asian-water-v1',
-        'lo': 0.20, 'hi': 0.45,
+        'version': 'asian-water-v2-two-step',
+        'lo': 0.10, 'hi': None,
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
-                  'open_lines': len(open_lines),
-                  'structure': len([x for x in items if x.get('structure')])},
+                  'open_lines': len(open_lines)},
         'open_lines': open_lines,
         'aliases': _aliases(),
         'backtest': BACKTEST,
-        'structure_rule': STRUCTURE_RULE,
-        'late_backtest': LATE_BACKTEST,
-        'late_tiers': LATE_TIERS,
-        'closing_backtest': {k: dict(v) for k, v in CLOSING_PLAN.items()},
-        'closing_playbook': CLOSING_PLAYBOOK,
-        'closing_cases': CLOSING_CASES,
+        'pool': POOL_STATS,
+        'rule_set': 'two-step-v1（23条候选池）',
         'final_rule': FINAL_RULE,
         'items': items,
         'watch': watch,
