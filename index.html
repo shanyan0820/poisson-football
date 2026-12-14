@@ -147,7 +147,9 @@ function todayHtml(x){
  </div>`;
 }
 function renderToday(feed){
- const items=(feed.items||[]).filter(x=>x.date===todayKey()||x.date===todayKey(1));
+ const now=Date.now();
+ const kick=x=>new Date(`${x.date}T${(x.time||'00:00')}:00+08:00`).getTime();
+ const items=(feed.items||[]).filter(x=>{const k=kick(x);return k>=now-2*3600*1000&&k<=now+30*3600*1000});
  const list=$('today-list');
  $('today-title').textContent=`今日推荐 · ${todayKey().slice(5)}`;
  if(!items.length){list.innerHTML='<div class="empty">今日暂无推荐场次。</div>';$('match-count').textContent='';return}
