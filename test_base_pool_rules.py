@@ -94,21 +94,28 @@ class CloseHintTests(unittest.TestCase):
         self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90)['tier'], 'weak')
         # 降盘 + 升水 -> 信号弱（仅受方低水成立）
         self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='recv')['tier'], 'weak')
-        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='giver')['tier'], 'drop')
+        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='giver')['tier'], 'weak')  # 升水≤0.10 不分角色
         # 升盘 + 升水 -> 反买档已下线，一律放弃
         self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='giver')['tier'], 'drop')
         self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='recv')['tier'], 'drop')
         # 盘口动了但水位没升 / 翻盘 -> 放弃
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.80)['tier'], 'drop')
-        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.80)['tier'], 'drop')
+        self.assertEqual(bp.close_hint(-0.50, 0.25, 0.85, 0.82)['tier'], 'drop', '翻盘必须放弃')
+        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.80)['tier'], 'drop')  # 降盘且水位没升
         self.assertEqual(bp.close_hint(-0.50, 0.25, 0.85, 0.90)['tier'], 'drop')
-        self.assertEqual(bp.close_hint(-0.50, 0.0, 0.85, 0.90, role='recv')['tier'], 'weak')
+        self.assertEqual(bp.close_hint(-0.50, 0.0, 0.85, 0.90, role='recv')['tier'], 'weak')  # 降到平手=降盘
 
     def test_label(self):
         self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80, '曼联', '切尔西')['label'], '信号强 维持 曼联')
         self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90, '曼联', '切尔西')['label'], '信号弱 维持 曼联')
         self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.90, '曼联', '切尔西', role='giver')['label'], '放弃')
         self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.78, '曼联', '切尔西')['label'], '放弃')
+
+    def test_rise_over_010_always_drop(self):
+        for cl in (-0.75, -0.50, -0.25, 0.0):
+            for role in ('recv', 'giver'):
+                self.assertEqual(bp.close_hint(-0.50, cl, 0.85, 0.98, role=role)['tier'], 'drop')
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.96)['tier'], 'drop')   # 升 0.11
+        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.95)['tier'], 'weak')    # 升 0.10 含端点
 
     def test_no_reverse_any_more(self):
         for cl in (-0.25, -0.50, 0.0, 0.25):

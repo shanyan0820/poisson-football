@@ -18,7 +18,8 @@ from __future__ import annotations
 
 EPS = 1e-9
 WATER_EPS = 0.005          # 水位“不动”容差（与盘口无关）
-CLOSE_RISE_MAX = 0.02      # 允许的升水上限：我方水位升不超过 0.02 仍算“没有明显升水”
+CLOSE_RISE_MAX = 0.02      # 强档允许的升水上限：我方水位升不超过 0.02 仍算“没有明显升水”
+CLOSE_RISE_SOFT = 0.10     # 弱档允许的升水上限：不超过 0.10 仍算可维持，超过即放弃
 
 LEAGUE_ALLOWED = {'E0', 'E1', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2',
                   'F1', 'F2', 'N1', 'P1', 'B1', 'SC0', 'G1'}   # 土超 T1 不进
@@ -117,8 +118,8 @@ def line_move(open_line: float, close_line: float) -> str:
 
 CLOSE_TIERS = {
     'strong': {'name': '信号强', 'n': 1607, 'wr': 54.76, 'pos': '7/7', 'low': 51.3},
-    'weak': {'name': '信号弱', 'n': 5893, 'wr': 51.23, 'pos': '5/7', 'low': 49.5},
-    'drop': {'name': '放弃', 'n': 1726, 'wr': None, 'pos': None, 'low': None},
+    'weak': {'name': '信号弱', 'n': 2189, 'wr': 53.40, 'pos': '6/7', 'low': 50.0},
+    'drop': {'name': '放弃', 'n': 5430, 'wr': None, 'pos': None, 'low': None},
 }
 
 
@@ -127,27 +128,22 @@ def close_tier(open_line: float, close_line: float, open_buy: float,
     """收盘四档（七季 9,833 注收盘结算统计）：
 
     强档 strong  盘口不动 + 我方升幅 ≤0.02（持平或降水）1,607 注 54.76%、7/7、最低 51.3
-    弱档 weak    盘口不动 + 我方升水 >0.02 + 降盘 + 我方升水（仅受方低水）
-                 合并 5,893 注 51.23%、5/7、最低季 49.5
-    放弃 drop    其余 1,726 注（升盘/降盘不升水、翻盘、升盘升水）
-                 注：反买档（升盘+升水+让方低水）在剔除 S3G 后只剩 1,151 注、4/7 季、
-                 最低季 47.2，不达逐季门槛，已并入放弃，不再输出“反买”。
+    弱档 weak    我方小幅升水 0.02~0.10（盘口不动或降盘都算）2,189 注 53.40%、6/7、最低季 50.0
+    放弃 drop    其余 5,430 注：升水 >0.10、升盘、翻盘、降盘且我方水位没升（164 注 48.19%）
+    两档可执行合计 3,796 注 53.97%、7/7、最低季 51.0
+                 注：反买档已下线（剔除 S3G 后只剩 1,151 注、4/7 季、最低 47.2，不达逐季门槛）
     """
     move = line_move(open_line, close_line)
     rise = close_buy - open_buy
-    if move == 'flat':
-        if rise <= CLOSE_RISE_MAX + EPS:
-            return 'strong', '盘口不动 + 我方水位未明显升'
-        return 'weak', '盘口不动 + 我方升水'
-    if move == 'down' and rise > CLOSE_RISE_MAX + EPS:
-        if role == 'recv':
-            return 'weak', '降盘 + 我方升水'
-        return 'drop', '降盘升水但为让方低水（53 注样本不足）'
-    if move == 'up' and rise > CLOSE_RISE_MAX + EPS:
-        return 'drop', '升盘 + 我方升水（反买档已下线）'
-    if move == 'flip':
-        return 'drop', '盘口翻盘'
-    return 'drop', '盘口动了但水位没升'
+    if move in ('up', 'flip'):
+        return 'drop', '升盘 / 翻盘'
+    if rise > CLOSE_RISE_SOFT + EPS:
+        return 'drop', '我方升水超过 0.10（升水越大越差）'
+    if move == 'flat' and rise <= CLOSE_RISE_MAX + EPS:
+        return 'strong', '盘口不动 + 我方水位未明显升'
+    if rise > CLOSE_RISE_MAX + EPS:
+        return 'weak', '我方小幅升水（0.02~0.10）'
+    return 'drop', '盘口降且我方水位没升'
 
 
 def close_hint(open_line: float, close_line: float,
