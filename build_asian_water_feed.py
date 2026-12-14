@@ -29,7 +29,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 # 两步法：第一步 23 条出推荐与结算，第二步只出临场提示（维持/放弃/反手）
-from two_step_rules import late_hint, RULE_STATS, POOL_STATS, RULES23, LEAGUES15
+from base_pool_rules import close_hint, POOL_CELLS, POOL_STATS, POOL_CODES, LEAGUE_ALLOWED
 
 LEAGUE_CN = {
     'E0': '英超', 'E1': '英冠', 'SP1': '西甲', 'SP2': '西乙',
@@ -38,9 +38,9 @@ LEAGUE_CN = {
     'B1': '比甲', 'SC0': '苏超', 'G1': '希腊超', 'T1': '土超',
 }
 
-# 两步法第一步 · 23 条候选池 · 15 联赛 · 7 季 · 平博初盘 · 扣走盘
+# 底池 v3 · 12 个格子 · 15 联赛 · 7 季 · 平博初盘 · 扣走盘
 BACKTEST = {'n': POOL_STATS['n'], 'rate': POOL_STATS['wr'], 'seasons': POOL_STATS['pos'],
-            'low': POOL_STATS['low'], 'band': '23条'}
+            'low': POOL_STATS['low'], 'band': '底池v3'}
 
 
 def _en2zh() -> dict:
@@ -337,17 +337,16 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if r.get('final') != '1':
             continue
         side = 'home' if r['pick_side'] == 'HOME' else 'away'
-        try:
-            rule_no = int(r.get('rule_no') or 0) or None
-        except (ValueError, TypeError):
-            rule_no = None
+        rule_code = (r.get('rule_no') or '').strip() or None
+        if rule_code not in POOL_CELLS:
+            rule_code = None
         rec.update({
             'side': side,
             'buy_water': hw if side == 'home' else aw,
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
-            # 命中的是 23 条里的哪一条（含 7 季初盘统计），供卡片展示依据
-            'rule': ({'no': rule_no, **RULE_STATS[rule_no]} if rule_no in RULE_STATS else None),
+            # 命中的是底池 12 个格子里的哪一个（含 7 季初盘统计），供卡片展示依据
+            'rule': ({'code': rule_code, **POOL_CELLS[rule_code]} if rule_code else None),
         })
         buy_team = rec['home'] if side == 'home' else rec['away']
         other_team = rec['away'] if side == 'home' else rec['home']
@@ -355,10 +354,9 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
         if info and info['lead_hours'] <= 1.5 + 1e-9:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
-            hint = late_hint(rule_no, line, info['line'], rec['buy_water'], f_buy,
-                             buy_team=buy_team, other_team=other_team)
-            label = ('维持 ' + _cn(buy_team)) if hint['tier'] == 'maintain' \
-                else ('反手 ' + _cn(other_team)) if hint['tier'] == 'reverse' else '放弃'
+            hint = close_hint(line, info['line'], rec['buy_water'], f_buy,
+                              buy_team=_cn(buy_team), other_team=_cn(other_team))
+            label = ('维持 ' + _cn(buy_team)) if hint['tier'] == 'maintain' else '放弃'
             rec['final'].update({'status': 'ready', 'tier': hint['tier'],
                                  'verdict': label, 'label': label, 'why': hint['why'],
                                  'side': side, 'line': info['line'],
@@ -380,10 +378,9 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         # 更早的快照（lead_hours 远大于 1.5）只用于冻结初盘，不得冒充临场。
         if info and info['lead_hours'] <= 1.6 + 1e-9:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
-            hint = late_hint(rule_no, line, info['line'], rec['buy_water'], buy_late,
-                             buy_team=buy_team, other_team=other_team)
-            label = ('维持 ' + _cn(buy_team)) if hint['tier'] == 'maintain' \
-                else ('反手 ' + _cn(other_team)) if hint['tier'] == 'reverse' else '放弃'
+            hint = close_hint(line, info['line'], rec['buy_water'], buy_late,
+                              buy_team=_cn(buy_team), other_team=_cn(other_team))
+            label = ('维持 ' + _cn(buy_team)) if hint['tier'] == 'maintain' else '放弃'
             move = ('升盘' if abs(info['line']) > abs(line) + 1e-9
                     else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
             water_move = ('升' if buy_late > rec['buy_water'] + 1e-9
@@ -406,7 +403,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
 
     items.sort(key=lambda x: x['kickoff'])
     return {
-        'version': 'asian-water-v2-two-step',
+        'version': 'asian-water-v3-base-pool',
         'lo': 0.10, 'hi': None,
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
@@ -415,7 +412,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'aliases': _aliases(),
         'backtest': BACKTEST,
         'pool': POOL_STATS,
-        'rule_set': 'two-step-v1（23条候选池）',
+        'rule_set': 'base-pool-v3（底池12格）',
         'final_rule': FINAL_RULE,
         'items': items,
         'watch': watch,

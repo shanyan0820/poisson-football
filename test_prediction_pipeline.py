@@ -741,7 +741,7 @@ class PageContractTests(unittest.TestCase):
         self.assertIn('模型推荐', html)
         self.assertNotIn('p.confidence', html)
         self.assertNotIn('stars', html)
-        self.assertIn('规则${rule.no} · ', html)
+        self.assertIn('底池 · ${esc(rule.name)}', html)
         self.assertNotIn('rec-late', html)
         self.assertNotIn('closing_plan.plain', html)
         self.assertIn('临场提示 · 开赛前1小时', html)

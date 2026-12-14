@@ -2,20 +2,28 @@
 
 历史事故：改 asian_water_rules.py 的区间上限和盘口分支后，fetch_yapan.py
 里另抄的一份硬编码仍是旧值，页面数字变了、真实推荐没变，且连续几天无人发现。
-2026-12-14 起推荐口径切换为两步法：判定只允许来自 two_step_rules.judge。
+2026-12-14 起推荐口径切换为底池 v3：初盘判定只允许来自 base_pool_rules.judge。
 """
 import unittest
 from pathlib import Path
 
+import base_pool_rules as B
 import fetch_yapan as fy
 import two_step_rules as T
 
 
 class RuleSingleSourceTest(unittest.TestCase):
-    def test_collector_delegates_to_two_step_judge(self):
+    def test_collector_delegates_to_pool_judge(self):
         src = Path(fy.__file__).read_text(encoding="utf-8")
-        self.assertIn("from two_step_rules import judge as ts_judge", src)
-        self.assertIn("ts_judge(", src)
+        self.assertIn("from base_pool_rules import judge as pool_judge", src)
+        self.assertIn("pool_judge(", src)
+        self.assertNotIn("ts_judge(", src)
+
+    def test_pool_shape_v3(self):
+        self.assertEqual(len(B.POOL_CELLS), 12)
+        self.assertEqual(B.POOL_STATS['n'], 9834)
+        self.assertNotIn('T1', B.LEAGUE_ALLOWED)
+        self.assertEqual(len(B.LEAGUE_ALLOWED), 15)
 
     def test_no_hardcoded_band_in_collector(self):
         src = Path(fy.__file__).read_text(encoding="utf-8")

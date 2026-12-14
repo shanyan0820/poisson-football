@@ -49,7 +49,7 @@ from asian_water_rules import (
     STRUCTURE_QUOTA as AW_STRUCTURE_QUOTA, is_structure as aw_is_structure,
 )
 # 两步法第一步：15 联赛 + 命中 23 条之一 -> 推荐（结算按初盘）
-from two_step_rules import judge as ts_judge
+from base_pool_rules import judge as pool_judge
 
 ROOT = Path(__file__).resolve().parent
 LOG = ROOT / "yapan_log.csv"
@@ -581,11 +581,11 @@ def main() -> int:
             except (ValueError, KeyError, TypeError):
                 spf, linef = None, None
             r = {**r, 'pin_open_spread': '' if spf is None else spf}
-            # 两步法第一步：15 联赛 + 非平手盘 + 命中 23 条之一 → 推荐，方向买低水方
+            # 底池 v3 初盘：15 联赛 + 非平手盘 + 命中 12 个格子之一 → 推荐，方向买低水方
             # 日志里 pin_open_h/a 存的是香港水位，judge 要十进制赔率 -> 各加 1
-            verdict = (ts_judge(r['Div'], linef, hf_ + 1.0, af_ + 1.0)
-                       if linef is not None else {'status': 'no_line', 'rule': None, 'side': None})
-            rule_no = verdict.get('rule') or ''
+            verdict = (pool_judge(r['Div'], linef, hf_ + 1.0, af_ + 1.0)
+                       if linef is not None else {'status': 'no_line', 'code': None, 'side': None})
+            rule_no = verdict.get('code') or ''
             if linef is None:
                 spf = None
             inb = 1 if verdict['status'] == 'ok' else 0
@@ -593,7 +593,7 @@ def main() -> int:
                     else 'AWAY' if verdict.get('side') == 'away' else '')
             ok_line = inb
 
-            # 休息天数只记录、不参与判定（23 条统计口径不含休息日）
+            # 休息天数只记录、不参与判定（底池统计口径不含休息日）
             side_team = (r['HomeTeam'] if pick == 'HOME'
                          else r['AwayTeam'] if pick == 'AWAY' else '')
             rd = rest_days(r['Div'], side_team, r['Date'], r.get('Time', '')) if side_team else None

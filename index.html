@@ -141,7 +141,7 @@ function recommendationHtml(r){
  if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
   const buyTeam=p.side==='home'?r.home:r.away,otherTeam=p.side==='home'?r.away:r.home;
   const rule=p.rule;
-  const ruleBadge=rule?`<span class="rec-structure" title="规则${rule.no} ${esc(rule.name)}｜7季 ${rule.n} 注 · 赢盘 ${rule.wr}% · ROI ${(Number(rule.roi)>0?'+':'')}${rule.roi}% · 过50季 ${rule.pos} · 最低季 ${rule.low}%">规则${rule.no} · ${esc(rule.name)}</span>`:'';
+  const ruleBadge=rule?`<span class="rec-structure" title="底池 ${esc(rule.name)}｜7季 ${rule.n} 注 · 赢盘 ${rule.wr}% · 过50季 ${rule.pos} · 最低季 ${rule.low}%">底池 · ${esc(rule.name)}</span>`:'';
   const tier=p.final?p.final.tier:null;
   const fLabel=tier==='maintain'?`维持 ${buyTeam}`:tier==='reverse'?`反手 ${otherTeam}`:tier==='drop'?'放弃':(p.final?(p.final.verdict||'待定'):'');
   const lvl=tier==='maintain'?'s':tier==='reverse'?'b':'c';

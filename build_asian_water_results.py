@@ -198,7 +198,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             item.setdefault("score", None)
             item.setdefault("profit", None)
             item["status_note"] = "postponed" if key in postponed else None
-        item["rule_version"] = "two-step-v1" if item.get("rule") else "v1-legacy"
+        item["rule_version"] = "base-pool-v3" if item.get("rule") else "v1-legacy"
         items.append(item)
     items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
     by_league = {}
@@ -207,11 +207,11 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
-        "rule": {"rule_set": "two-step-v1（23条候选池）", "source": "平博单家初盘", "selection": "买低水方（第一步）",
+        "rule": {"rule_set": "base-pool-v3（底池12格）", "source": "平博单家初盘", "selection": "买低水方（底池初盘）",
                   "settle_basis": "初盘锁定值与初盘水位；开赛前1小时提示只作预警，不参与结算"},
         "backtest": dict(BACKTEST), "summary": summarize(items),
         "by_version": {v: summarize([x for x in items if x.get("rule_version") == v])
-                       for v in ("two-step-v1", "v1-legacy")},
+                       for v in ("base-pool-v3", "v1-legacy")},
         "by_league": by_league, "items": items,
     }
 
