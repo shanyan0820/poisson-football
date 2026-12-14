@@ -220,12 +220,12 @@ class FixtureParserTests(unittest.TestCase):
         live = parse_espn_events([{"events": [event]}], league, ["Hammarby", "Sirius"], date(2026, 11, 23))
         self.assertNotIn("actual", live[0])
 
-    def test_prediction_window_is_noon_to_noon_and_end_is_exclusive(self):
-        start, end = prediction_window(datetime(2026, 11, 22, 4, tzinfo=timezone.utc))
-        self.assertEqual(start.isoformat(), "2026-11-22T12:00:00+08:00")
-        self.assertEqual(end.isoformat(), "2026-11-23T12:00:00+08:00")
-        before_noon, _ = prediction_window(datetime(2026, 11, 22, 3, tzinfo=timezone.utc))
-        self.assertEqual(before_noon.isoformat(), "2026-11-21T12:00:00+08:00")
+    def test_prediction_window_is_15_to_15_and_end_is_exclusive(self):
+        start, end = prediction_window(datetime(2026, 11, 22, 7, tzinfo=timezone.utc))
+        self.assertEqual(start.isoformat(), "2026-11-22T15:00:00+08:00")
+        self.assertEqual(end.isoformat(), "2026-11-23T15:00:00+08:00")
+        before_15, _ = prediction_window(datetime(2026, 11, 22, 6, tzinfo=timezone.utc))
+        self.assertEqual(before_15.isoformat(), "2026-11-21T15:00:00+08:00")
         league = sample_league()
         text = ("Div,Date,Time,HomeTeam,AwayTeam\r\n"
                 "E0,22/11/2026,05:00,Alpha,Beta\r\n"
@@ -233,7 +233,7 @@ class FixtureParserTests(unittest.TestCase):
                 "E0,23/11/2026,04:00,Alpha,Gamma\r\n")
         result = parse_main_fixtures(text, {"E0": league}, start, end)
         self.assertEqual(len(result), 2)
-        self.assertNotIn("2026-11-23T12:00:00+08:00", {r["kickoff_beijing"] for r in result})
+        self.assertNotIn("2026-11-23T15:00:00+08:00", {r["kickoff_beijing"] for r in result})
 
     def test_main_source_staleness_is_detected(self):
         start = datetime(2026, 11, 23, 4, tzinfo=timezone.utc)
@@ -297,10 +297,10 @@ class FixtureParserTests(unittest.TestCase):
              patch("prediction_pipeline.ESPN_LEAGUES", {}), \
              patch("prediction_pipeline.fetch_csv", return_value=old_csv), \
              patch("prediction_pipeline.fetch_json", return_value=payload):
-            fixtures, coverage = load_daily_fixtures({"leagues": [league]}, datetime(2026, 11, 23, 5, tzinfo=timezone.utc))
+            fixtures, coverage = load_daily_fixtures({"leagues": [league]}, datetime(2026, 11, 23, 9, tzinfo=timezone.utc))
         self.assertEqual(len(fixtures), 1)
         self.assertEqual(fixtures[0]["source_event_id"], "evt-new")
-        self.assertEqual(fixtures[0]["prediction_window_start"], "2026-11-23T12:00:00+08:00")
+        self.assertEqual(fixtures[0]["prediction_window_start"], "2026-11-23T15:00:00+08:00")
         main = next(x for x in coverage if x["league_id"] == "E0")
         self.assertTrue(main["primary_stale"])
         self.assertEqual(main["supplemented_fixtures"], 1)
@@ -614,7 +614,7 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(before["handicap_source"], "unavailable")
         public_record(before, "stable", self.now)
         self.assertIn("integrated_selection", before)
-        after_13 = self.now + timedelta(hours=5)  # 08:00 -> 13:00 北京时间
+        after_13 = self.now + timedelta(hours=8)  # 08:00 -> 16:00 北京时间
         archive = update_prediction_archive(archive, [fixture], self.dataset, after_13)
         record = archive["matches"][key]
         self.assertEqual(record["predictions"], original)
@@ -741,7 +741,8 @@ class PageContractTests(unittest.TestCase):
         self.assertIn('模型推荐', html)
         self.assertNotIn('p.confidence', html)
         self.assertNotIn('stars', html)
-        self.assertIn('底池 · ${esc(rule.name)}', html)
+        self.assertNotIn('底池', html)
+        self.assertNotIn('rule.name', html)
         self.assertNotIn('rec-late', html)
         self.assertNotIn('closing_plan.plain', html)
         self.assertIn('临场提示 · 开赛前1小时', html)

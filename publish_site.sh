@@ -36,8 +36,9 @@ fi
 
 cd "$REPO"
 git pull --ff-only origin main
-cp "$ROOT/locked_open.csv" "$ROOT/yapan_log.csv" "$REPO/"
-cp "$ROOT/fetch_yapan.py" "$ROOT/build_asian_water_feed.py" "$ROOT/build_asian_water_results.py" "$ROOT/asian_water_rules.py" "$ROOT/球队中英对照.json" "$REPO/"
+cp "$ROOT/locked_open.csv" "$ROOT/yapan_log.csv" "$ROOT/base_pool_rules.py" "$ROOT/test_base_pool_rules.py" "$REPO/"
+cp "$ROOT/index.html" "$ROOT/predictions.html" "$ROOT/fetch_yapan.py" "$ROOT/test_two_step_rules.py" "$ROOT/build_asian_water_feed.py" "$ROOT/build_team_aliases.py" "$ROOT/build_asian_water_results.py" "$ROOT/asian_water_rules.py" "$ROOT/two_step_rules.py" "$ROOT/base_pool_rules.py" "$ROOT/test_base_pool_rules.py" "$ROOT/球队中英对照.json" "$ROOT/team_alias_overrides.json" "$REPO/"
+python3 build_team_aliases.py
 python3 build_asian_water_feed.py --lock locked_open.csv --log yapan_log.csv --out data/asian_water.json
 python3 build_asian_water_results.py
 
@@ -46,20 +47,25 @@ python3 - <<'PY'
 import json
 from pathlib import Path
 d = json.loads(Path('data/asian_water.json').read_text(encoding='utf-8'))
-assert d['lo'] == 0.20 and d['hi'] == 0.45
+# 底池 v3：12 个格子，土超不进推荐
+assert d['rule_set'].startswith('base-pool')
+from base_pool_rules import POOL_CODES
 assert d['stats']['recommended'] == len(d['items'])
 assert all(x['buy_water'] < x['other_water'] for x in d['items'])
-assert all(x['league'] != 'T1' for x in d['items'])
+assert all(x['rule'] and x['rule']['code'] in POOL_CODES for x in d['items'])
+def _t1_ok(x):
+    return x['league'] != 'T1'
+assert all(_t1_ok(x) for x in d['items'])
 r = json.loads(Path('data/asian_water_results.json').read_text(encoding='utf-8'))
 assert r['summary']['recommended'] == len(r['items'])
 assert len({x['key'] for x in r['items']}) == len(r['items'])
-assert all(x['league'] != 'T1' and x['buy_water'] < x['other_water'] for x in r['items'])
+assert all(_t1_ok(x) and x['buy_water'] < x['other_water'] for x in r['items'])
 print('发布校验通过：', d['stats'], r['summary'])
 PY
 
 git config user.name 'doubao-auto-publisher'
 git config user.email 'doubao-auto-publisher@users.noreply.github.com'
-git add data/asian_water.json data/asian_water_results.json locked_open.csv yapan_log.csv fetch_yapan.py build_asian_water_feed.py build_asian_water_results.py asian_water_rules.py 球队中英对照.json test_prediction_pipeline.py test_asian_water_results.py test_asian_rule_single_source.py
+git add data/asian_water.json data/asian_water_results.json data/team_aliases.json locked_open.csv yapan_log.csv index.html predictions.html .github/workflows/deploy-pages.yml fetch_yapan.py test_two_step_rules.py build_team_aliases.py team_alias_overrides.json build_asian_water_feed.py build_asian_water_results.py asian_water_rules.py two_step_rules.py base_pool_rules.py test_base_pool_rules.py 球队中英对照.json test_prediction_pipeline.py test_asian_water_results.py test_asian_rule_single_source.py
 if git diff --cached --quiet; then
   echo "数据没有变化，无需提交。"
   exit 0

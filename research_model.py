@@ -196,7 +196,7 @@ def update_research_archive(archive: dict, public_records: list[dict], now: date
     archive["generated_at"] = now.isoformat(timespec="seconds")
     archive["method"] = {
         "version": "handicap-research-seven-tiers-v1",
-        "freeze": "北京时间每日12:00冻结八个模型、市场/模型/机构盘口及T1—T3七档规则触发方向；日间只回写真实赛果与各规则独立结算。",
+        "freeze": "北京时间每日15:00冻结八个模型、市场/模型/机构盘口及T1—T3七档规则触发方向；日间只回写真实赛果与各规则独立结算。",
         "sample": "tracking_eligible=true 为正式赛前样本；retrospective 仅回查，不进入前瞻性论证。",
         "relations": "让球：模型净胜球与−AHh同号为aligned、异号为opposed；只研究让球盘。",
         "handicap_source": "real为真实初盘；simulated为初盘欧赔换算等效盘口；unavailable为缺少可用盘口。等效盘口不虚构亚盘赔率。",
@@ -374,7 +374,7 @@ def build_research_report(archive: dict, now: datetime) -> dict:
             "handicap_source": "real=真实初盘；simulated=初盘欧赔去水后以独立泊松拟合并映射的等效盘口。等效盘口没有真实亚盘赔率，不构造赔率或收益，可按来源分层回查。",
             "ranking": "市场盘口=V2B：赛季场均积分盘80%＋近6场盘20%；双方赛前满7轮；市场偏差=市场−模型，机构偏差=机构−模型。",
             "consensus": "T1机构反向跨档为唯一红色精选，T2三盘同档共识和T3市场情绪偏离为普通推荐；三规则均独立留样。",
-            "schedule": "北京时间每日12:00生成并冻结新周期；20:00和次日02:00仅同步赛果。",
+            "schedule": "北京时间每日15:00生成并冻结新周期；其余整点仅同步赛果。",
             "accuracy": "仅全赢、全输、赢一半、输一半进入等效准确率；走地和赢输各半排除。",
             "roi": "ROI=每方向均一研究单位的总盈亏/全部已结算方向数，走地与其他结果仍计入收益样本。",
             "optimization": "T1机构反向跨档为精选定位；全部规则保留逐季与累计真实结果，不根据短期胜率自动改规则。",

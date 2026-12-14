@@ -346,7 +346,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
             # 命中的是底池 12 个格子里的哪一个（含 7 季初盘统计），供卡片展示依据
-            'rule': ({'code': rule_code, **POOL_CELLS[rule_code]} if rule_code else None),
+            'rule': ({'code': rule_code} if rule_code else None),
         })
         buy_team = rec['home'] if side == 'home' else rec['away']
         other_team = rec['away'] if side == 'home' else rec['home']

@@ -868,16 +868,16 @@ def update_handicap_snapshot(record: dict, market: dict | None, now: datetime,
 
 
 def prediction_window(now: datetime) -> tuple[datetime, datetime]:
-    """当前预测周期：北京时间12:00（含）至次日12:00（不含）。"""
+    """当前预测周期：北京时间15:00（含）至次日15:00（不含）。"""
     local = now.astimezone(BEIJING)
-    start_date = local.date() if local.hour >= 12 else local.date() - timedelta(days=1)
-    start = datetime.combine(start_date, dt_time(hour=12), BEIJING)
+    start_date = local.date() if local.hour >= 15 else local.date() - timedelta(days=1)
+    start = datetime.combine(start_date, dt_time(hour=15), BEIJING)
     return start, start + timedelta(days=1)
 
 
 def espn_supplement_enabled(now: datetime, primary_stale: bool = False) -> bool:
-    """北京时间13:00起补主联赛缺失赛程；主源已滞后时立即补，避免首页空窗。"""
-    return primary_stale or now.astimezone(BEIJING).hour >= 13
+    """北京时间16:00起补主联赛缺失赛程；主源已滞后时立即补，避免首页空窗。"""
+    return primary_stale or now.astimezone(BEIJING).hour >= 16
 
 
 def in_fixture_window(kickoff: datetime, start: datetime | date, end: datetime | None = None) -> bool:
@@ -1596,7 +1596,7 @@ def build_market_tracking(finished: list[dict]) -> dict:
         "recommendation_rule": "15 条规则逐场独立评估；A 级 4 条为重点观察，B/C 级为覆盖与观察，全部独立结算。",
         "market_handicap_rule": "市场盘口=V2B：赛季场均积分盘80%＋近6场场均积分盘20%；双方赛前均需满7轮。",
         "integrated_rule": "A 级规则只作重点标记，不构成收益保证；赛前冻结后不根据赛果改写方向。",
-        "schedule": "北京时间每日12:00结算未完结旧样本并生成当日12:00至次日12:00预测；其余整点每小时只同步真实赛果。",
+        "schedule": "北京时间每日15:00结算未完结旧样本并生成当日15:00至次日15:00预测；其余整点每小时只同步真实赛果。",
     }
     for key in ["asian_handicap", "recommendation", "integrated"]:
         rows = [r["market_settlement"][key] for r in finished
@@ -1899,7 +1899,7 @@ def build_public_dataset(dataset: dict, archive: dict, fixtures: list[dict], cov
             "rule": "先比较 Log Loss，再比较三分类 Brier；两者越低越好，胜平负命中率辅助。",
             "brier": "三分类 Brier = (p主胜-y主胜)² + (p平-y平)² + (p客胜-y客胜)²。",
             "backtest": f"逐场滚动回测，每场仅使用该场之前的赛果；每联赛至少先有 {MIN_HISTORY_MATCHES} 场历史。",
-            "freeze": "北京时间每日12:00生成并冻结当日12:00至次日12:00预测；20:00和次日02:00只回写赛果，不改推荐。",
+            "freeze": "北京时间每日15:00生成并冻结当日15:00至次日15:00预测；其余整点只回写赛果，不改推荐。",
             "handicap": "五季合并切出的 15 条精确盘口规则；机构盘口精确命中、模型盘口越过阈值才触发，全部独立结算。A 级只作重点观察，不代表实盘验证通过。football-data 真实AHh初盘优先；北京时间13点后由ESPN补齐缺失赛程，没有真实亚盘时使用明确标注的欧赔等效盘口，并按现有规则生成推荐。等效盘口不是真实亚盘。",
             "market_handicap": "市场盘口=V2B：赛季场均积分盘80%＋近6场场均积分盘20%；负数主队强，正数客队强，双方赛前均需满7轮。",
         },
