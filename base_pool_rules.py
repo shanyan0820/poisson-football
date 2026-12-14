@@ -40,7 +40,8 @@ POOL_CELLS = {
     'D7R': {'name': '深盘1.75 主让 受方低水0.10-0.20/0.25-0.40', 'q': 7, 'role': 'recv', 'n': 121, 'wr': 57.82, 'pos': '5/7', 'low': 48.5},
     'D8R': {'name': '深盘2.00+ 受方低水0.10-0.20/0.25-0.40', 'q': 8, 'role': 'recv', 'n': 347, 'wr': 55.61, 'pos': '7/7', 'low': 51.9},
 }
-POOL_STATS = {'n': 9227, 'wr': 54.48, 'pos': '7/7', 'low': 53.0}
+POOL_STATS = {'n': 9227, 'wr': 54.48, 'pos': '7/7', 'low': 53.0,
+              'eff': 8041.5, 'net': 720.5}
 POOL_CODES = tuple(POOL_CELLS)
 
 SHALLOW_SP = 0.20

@@ -8,205 +8,205 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="老杨足球">
 <link rel="icon" href="data:,">
-<meta name="description" content="老杨足球实验室：Market Signal Model，概率分析、赛前冻结、赛后独立结算">
-<title>老杨足球实验室 · 模型概率分析</title>
+<meta name="description" content="老杨足球实验室：盘口数据复盘与概率研究">
+<title>老杨足球实验室 · 今日推荐</title>
 <style>
-:root{--bg:#f2f5f2;--ink:#14221d;--muted:#68766f;--card:#fff;--green:#0d7a55;--line:#dfe6e1;--dark:#0b1f1a;--amber:#9b630f;--soft:#edf7f1;--red:#c92f35;--red-soft:#fff1f1}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.45}select{font:inherit}.wrap{max-width:820px;margin:auto;padding:0 14px 36px}.hero{background:var(--dark);color:#fff;padding:20px 16px 26px;border-radius:0 0 22px 22px}.hero-inner{max-width:790px;margin:auto}.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand h1{font-size:22px;margin:0;letter-spacing:.3px}.live{font-size:11px;color:#c9eadb;white-space:nowrap}.hero p{color:#b9c9c1;font-size:13px;margin:7px 0 0}.hero-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:11px}.updated{font-size:10px;color:#8faea0}.nav-links{display:flex;gap:12px}.nav{color:#d8f5e7;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;box-shadow:0 3px 12px rgba(19,34,29,.025)}.setup{margin-top:-12px;position:relative}.step{font-size:10px;color:var(--green);font-weight:800;letter-spacing:1px}.section-title{font-size:17px;margin:3px 0 12px}.summary{display:grid;grid-template-columns:repeat(4,1fr);background:#f5f8f6;border-radius:11px;padding:10px 0}.stat{text-align:center;border-right:1px solid var(--line)}.stat:last-child{border-right:0}.stat strong{display:block;font-size:21px;line-height:1.2}.stat span{font-size:10px;color:var(--muted)}.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.field label{display:block;font-size:10px;color:var(--muted);margin-bottom:4px}select{width:100%;border:1px solid #d6dfd9;background:#fff;color:var(--ink);border-radius:9px;padding:9px 8px;outline:none;font-size:12px}.hint{font-size:11px;color:var(--muted);margin:9px 0 0}.error{display:none;background:#fff1ef;color:#9c352b;border:1px solid #f0ccc7;padding:12px;border-radius:12px;margin-top:14px;font-size:14px}.loading{text-align:center;padding:28px;color:var(--muted)}.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:20px 2px 0}.section-head .section-title{margin-bottom:0}.section-head .hint{margin:0;text-align:right}.match-card{padding:0;overflow:hidden}.match-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 13px;font-size:11px;color:var(--muted)}.badge{display:inline-block;padding:2px 7px;border-radius:99px;background:#eaf5ef;color:var(--green);font-size:10px;font-weight:700;white-space:nowrap}.badge.gray{background:#eef1ef;color:var(--muted)}.badge.amber{background:#fff3df;color:#8c5b13}.match-board{border-top:1px solid var(--line)}.team-row{display:grid;grid-template-columns:minmax(0,1fr) 76px minmax(0,1fr)}.team-cell{min-width:0;padding:13px 11px;display:flex;align-items:center;gap:8px}.team-cell.away{justify-content:flex-end;text-align:right}.team-name{font-size:15px;font-weight:750;line-height:1.35;overflow-wrap:anywhere}.team-rank{display:block;color:var(--muted);font-size:9px;font-weight:500;margin-top:4px;white-space:nowrap}.team-xg{flex:none;color:var(--green);font-size:20px;font-weight:800;text-align:center;line-height:1.1}.team-xg small{display:block;color:var(--muted);font-size:8px;font-weight:500;margin-top:4px;white-space:nowrap}.time-cell{border-left:1px solid var(--line);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 3px}.time-value{font-size:11px;font-weight:700;white-space:nowrap;margin-top:3px}.cell-label{display:block;font-size:10px;color:var(--muted);margin-bottom:3px}.handicap-stack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}.handicap-line{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:11px 4px;border-right:1px solid var(--line);text-align:center}.handicap-line:last-child{border-right:0}.handicap-line.ranking{background:#f5f8f6}.handicap-line.model{background:#edf7f1}.handicap-line .cell-label{display:block;margin:0;font-size:10px;white-space:nowrap}.handicap-line .cell-value{display:block;font-size:17px;font-weight:800;line-height:1.3;white-space:nowrap}.handicap-line.model .cell-value{color:var(--green)}.model-insight{border-top:1px solid var(--line);padding:10px 12px 11px;background:#f8faf8}.probability-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.probability-cell{min-width:0;padding:1px 4px 9px;text-align:center}.probability-cell span{display:block;font-size:9px;color:var(--muted);white-space:nowrap}.probability-cell b{display:block;margin-top:2px;font-size:17px;color:var(--ink);font-weight:800;white-space:nowrap}.score-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:9px;border-top:1px dashed var(--line)}.score-label{font-size:10px;color:var(--muted);white-space:nowrap}.score-label small{display:block;font-size:8px;font-weight:400;margin-top:1px}.score-list{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.score-chip{min-width:44px;padding:4px 7px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:7px;color:var(--green);font-size:13px;font-weight:800;line-height:1.2}.match-details{border-top:1px solid var(--line);padding:8px 13px;background:#fbfcfb}.match-details summary{text-align:center;font-size:10px}.rank-detail{font-size:10px;color:var(--muted);line-height:1.65;margin-top:7px}.rank-detail b{color:var(--ink)}.recommendation-cell{border-top:1px solid var(--line);padding:13px 12px;text-align:center;background:#f5f6f5}.recommendation-cell.selected{background:#edf7f1}.recommendation-cell.featured{background:var(--red-soft);border-top-color:#f0ccce}.recommendation-label{font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.4px}.selected .recommendation-label{color:var(--green)}.featured .recommendation-label,.featured .recommendation-main{color:var(--red)}.recommendation-main{display:block;margin-top:3px;font-size:18px;font-weight:850;color:var(--muted);line-height:1.4}.selected .recommendation-main{color:var(--green)}.featured .recommendation-main{color:var(--red)}.recommendation-main small{display:block;font-size:11px;font-weight:700;margin-top:3px}.recommendation-reason{display:block;font-size:11px;color:var(--muted);line-height:1.6;margin:10px 0 0;padding:8px 10px;background:rgba(255,255,255,.72);border:1px solid rgba(104,118,111,.14);border-radius:8px;text-align:left}.recommendation-reason b{display:block;margin-bottom:2px;color:var(--ink);font-size:10px;font-weight:750}.untracked{margin:0 13px 10px;padding:8px 9px;background:#f5f6f5;border-radius:9px;color:var(--muted);font-size:10px}.actual{margin:10px 13px;padding:9px 10px;border-radius:9px;background:#edf5f0;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}.actual-score{flex:none}.actual-score b{font-size:14px}.settlement{display:flex;gap:6px;flex-wrap:nowrap;justify-content:flex-end;margin-top:0}.settlement span{background:#fff;border-radius:6px;padding:3px 6px;color:var(--red);font-weight:800;white-space:nowrap}.freeze-note{font-size:9px;color:#8a958f;margin:0 13px 11px}.method{font-size:11px;color:var(--muted)}.method summary,.match-details summary{cursor:pointer;list-style:none;font-size:12px;color:var(--green);font-weight:700;outline:none}.method summary::-webkit-details-marker{display:none}.method[open] summary{margin-bottom:8px}.method b{color:var(--ink)}.method p{margin:8px 0}.warning{border-left:2px solid var(--amber);padding-left:9px;color:#79511c;font-size:11px;margin-top:10px}.source{font-size:10px;color:var(--muted);margin:14px 3px 0}.source p{margin:4px 0}.source a{color:var(--green);text-decoration:none}.footer{text-align:center;color:var(--muted);font-size:10px;margin-top:18px}.hidden{display:none!important}@media(max-width:560px){.wrap{padding-left:10px;padding-right:10px}.hero{padding-left:14px;padding-right:14px}.brand h1{font-size:20px}.live{font-size:10px}.card{padding:14px}.match-card{padding:0}.controls{gap:8px}.stat strong{font-size:19px}.stat span{font-size:9px}.team-name{font-size:14px}.team-xg{font-size:18px}.team-cell{padding:12px 8px;gap:6px}.cell-value{font-size:17px}.hero-meta{align-items:flex-end}}@media(max-width:350px){.controls{grid-template-columns:1fr}.team-name{font-size:13px}.team-xg{font-size:16px}.team-rank{font-size:8px}.cell-value{font-size:15px}}
-
-/* 手机端简洁对称版：统一三列网格，避免信息嵌套与错位。 */
-.match-card{margin-top:14px;border-radius:14px;box-shadow:0 4px 18px rgba(19,34,29,.04)}
-.match-top{padding:10px 12px;background:#fbfcfb;border-bottom:1px solid var(--line)}
-.match-board{border-top:0}
-.versus-grid{display:grid;grid-template-columns:minmax(0,1fr) 68px minmax(0,1fr)}
-.team-panel{min-width:0;padding:15px 7px 13px;text-align:center}
-.team-panel .team-name{display:flex;align-items:center;justify-content:center;min-height:38px;font-size:15px;line-height:1.35}
-.team-panel .team-rank{margin-top:4px}
-.team-expected{margin-top:8px;color:var(--muted);font-size:9px;white-space:nowrap}
-.team-expected b{margin-left:4px;color:var(--green);font-size:18px;line-height:1}
-.versus-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 2px;border-left:1px solid var(--line);border-right:1px solid var(--line);text-align:center}
-.versus-label{color:#9aa69f;font-size:10px;font-weight:800;letter-spacing:1px}
-.kickoff-date{margin-top:7px;color:var(--muted);font-size:9px;white-space:nowrap}
-.kickoff-time{margin-top:1px;font-size:15px;font-weight:800;white-space:nowrap}
-.recommendation-v2{padding:13px 12px 12px;border-top:1px solid var(--line);background:#f5f6f5;text-align:center}
-.recommendation-v2.selected{background:#edf7f1}
-.recommendation-v2.featured{background:var(--red-soft)}
-.rec-label{display:block;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.5px}
-.rec-direction{display:block;margin-top:3px;color:var(--muted);font-size:20px;font-weight:850;line-height:1.3}
-.selected .rec-label,.selected .rec-direction{color:var(--green)}
-.featured .rec-label,.featured .rec-direction{color:var(--red)}
-.grade-a.recommendation-v2{background:#fff8ec}
-.grade-a .rec-label,.grade-a .rec-direction{color:var(--amber)}
-.recommendation-v2.pattern{background:#eaf2ff}
-.pattern .rec-label,.pattern .rec-direction{color:#2563eb}
-.recommendation-v2.muted{background:#f0f1f0}
-.recommendation-v2.observe{background:#f4f7fb}
-.observe .rec-label,.observe .rec-direction{color:#4b6b8a}
-.rec-market{display:block;margin-top:5px;color:var(--ink);font-size:11px;font-weight:650;line-height:1.5}.rec-conf{display:inline-block;margin-top:7px;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.2px}
-.rec-conf.a{background:#e7f4ec;color:#0d7a55}
-.rec-conf.b{background:#fff3df;color:#8c5b13}
-.rec-conf.c{background:#f0f1f0;color:#68766f}.rec-structure{display:inline-block;margin-top:7px;margin-left:6px;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.2px;background:#e8f0ff;color:#1b4f9c;border:1px solid #c9dbff}
-.rec-conf i{font-style:normal;margin-left:5px;font-weight:700;opacity:.75}
-.rec-final.s{border-left-color:#0d7a55;color:#0d7a55}
-.rec-final.b{border-left-color:#c58b00;color:#8a5f00}
-.rec-reason{display:block;margin-top:10px;padding-top:9px;border-top:1px solid rgba(104,118,111,.18);color:var(--muted);font-size:11px;line-height:1.65;text-align:left}
-.rec-reason b{color:var(--ink);font-weight:750}
-.analysis-table{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
-.analysis-cell{min-width:0;padding:10px 3px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center}
-.analysis-cell:nth-child(3n){border-right:0}
-.analysis-cell span{display:block;color:var(--muted);font-size:9px;white-space:nowrap}
-.analysis-cell b{display:block;margin-top:3px;font-size:16px;font-weight:800;line-height:1.3;white-space:nowrap}
-.analysis-cell small{display:block;margin-top:2px;color:var(--muted);font-size:8px;white-space:nowrap}
-.analysis-cell.model{background:#f3f9f5}.analysis-cell.model b{color:var(--green)}
-.score-section{padding:11px 12px 12px;background:#fbfcfb}
-.score-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;color:var(--muted);font-size:10px}
-.score-heading b{color:var(--ink);font-size:11px}.score-heading span{text-align:right}
-.score-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.score-item{display:flex;align-items:center;justify-content:center;min-width:0;height:40px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--green);font-size:17px;font-weight:850;line-height:1;white-space:nowrap}
-.freeze-note{text-align:center}
-@media(max-width:350px){.versus-grid{grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr)}.team-panel .team-name{font-size:13px}.score-grid{gap:5px}.score-item{font-size:15px}.rec-market{font-size:10px}}
-.recommendation-v2.s-plus{border-left:6px solid #b8860b;background:linear-gradient(90deg,rgba(184,134,11,.14),transparent)}
-.recommendation-v2.s-plus .rec-label{background:#b8860b;color:#fff}
+:root{--bg:#f2f5f2;--ink:#14221d;--muted:#68766f;--card:#fff;--green:#0d7a55;--line:#dfe6e1;--dark:#0b1f1a;--amber:#9b630f;--soft:#edf7f1;--red:#c92f35}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.45}
+.wrap{max-width:820px;margin:auto;padding:0 12px 30px}
+.hero{background:var(--dark);color:#fff;padding:20px 16px 24px;border-radius:0 0 22px 22px}
+.hero-inner{max-width:790px;margin:auto}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand h1{font-size:22px;margin:0;letter-spacing:.3px}
+.live{font-size:11px;color:#c9eadb;white-space:nowrap}
+.hero p{color:#b9c9c1;font-size:13px;margin:7px 0 0}
+.hero-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+.updated{font-size:10px;color:#8faea0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;box-shadow:0 3px 12px rgba(19,34,29,.025)}
+.step{font-size:10px;color:var(--green);font-weight:800;letter-spacing:1px}
+.section-title{font-size:17px;margin:3px 0 10px}
+.hint{font-size:11px;color:var(--muted);margin:8px 0 0}
+.error{display:none;background:#fff1ef;color:#9c352b;border:1px solid #f0ccc7;padding:10px;border-radius:12px;margin-top:12px;font-size:13px}
+.loading{text-align:center;padding:26px;color:var(--muted);font-size:12px}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.metrics.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.metric{border:1px solid var(--line);border-radius:11px;padding:12px 6px;text-align:center;background:#fafbfa}
+.metric b{display:block;font-size:24px;color:var(--green);line-height:1.2}
+.metric span{display:block;font-size:10px;color:var(--muted);margin-top:4px}
+.rec-row{border:1px solid var(--line);border-radius:12px;padding:10px 11px;margin-top:9px;background:#fff}
+.rec-row:first-of-type{margin-top:0}
+.rec-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:var(--muted)}
+.rec-top .time{font-weight:800;color:var(--ink);font-size:11px}
+.rec-teams{display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;gap:4px;margin-top:6px;font-size:14px;font-weight:800}
+.rec-home{text-align:right}.rec-away{text-align:left}.rec-vs{text-align:center;color:var(--muted);font-size:9px}
+.rec-grid{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;background:#f6f8f6;border-radius:9px;overflow:hidden}
+.rec-cell{padding:7px 4px;text-align:center;border-right:1px solid var(--line);min-width:0}
+.rec-cell:last-child{border-right:0}
+.rec-cell span{display:block;font-size:9px;color:var(--muted)}
+.rec-cell b{display:block;font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+.rec-tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tag{font-size:10px;font-weight:800;border-radius:99px;padding:3px 8px;background:#f0f1f0;color:var(--muted)}
+.tag.buy{background:var(--soft);color:var(--green)}
+.tag.watch{background:#fff5e3;color:#8a5f00}
+.empty{text-align:center;color:var(--muted);font-size:12px;background:#f5f6f5;border-radius:10px;padding:14px;margin-top:9px}
+.scroll{max-height:260px;overflow-y:auto;margin-top:9px;border:1px solid var(--line);border-radius:12px}
+.scroll::-webkit-scrollbar{width:4px}.scroll::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
+.row{display:grid;grid-template-columns:62px minmax(0,1.6fr) minmax(0,1fr) 54px;gap:6px;align-items:center;padding:8px 9px;border-bottom:1px solid var(--line);font-size:11px;background:#fff}
+.row:last-child{border-bottom:0}
+.row .when{color:var(--muted);font-size:10px;line-height:1.3}
+.row .teams{font-weight:750;overflow-wrap:anywhere;line-height:1.35}
+.row .teams small{display:block;font-size:9px;color:var(--muted);font-weight:500;margin-top:2px}
+.row .pick{font-size:10px;color:var(--muted);overflow-wrap:anywhere;line-height:1.35}
+.row .res{text-align:right;font-weight:800;font-size:11px;white-space:nowrap}
+.win{color:var(--green)}.loss{color:var(--red)}.half{color:var(--amber)}.push{color:var(--muted)}
+.footer{text-align:center;color:var(--muted);font-size:10px;margin-top:16px}
+.hidden{display:none!important}
+@media(max-width:560px){.wrap{padding-left:9px;padding-right:9px}.card{padding:12px}.brand h1{font-size:20px}.metric b{font-size:21px}}
 </style>
 </head>
 <body>
-<header class="hero"><div class="hero-inner"><div class="brand"><h1>老杨足球实验室</h1><span class="live">Market Signal Model</span></div><p>模型概率分析</p><div class="hero-meta"><span class="updated" id="updated">正在检查数据版本…</span><span class="nav-links"><a class="nav" href="predictions.html">赛后统计 →</a></span></div></div></header>
+<header class="hero"><div class="hero-inner">
+  <div class="brand"><h1>老杨足球实验室</h1><span class="live">Market Signal Model</span></div>
+  <p>今日推荐 · 初盘与临场双口径（含次日凌晨场次）</p>
+  <div class="hero-meta"><span class="updated" id="updated">正在读取数据…</span><span class="updated" id="match-count"></span></div>
+</div></header>
 <main class="wrap">
-<section class="card setup">
-  <div class="step">01 / 当前预测周期</div><h2 class="section-title" id="date-title">正在读取赛程窗口…</h2>
-  <div class="summary"><div class="stat"><strong id="total-count">—</strong><span>全部比赛</span></div><div class="stat"><strong id="started-count">—</strong><span>已开赛</span></div><div class="stat"><strong id="upcoming-count">—</strong><span>未开赛</span></div><div class="stat"><strong id="featured-count">—</strong><span>推荐场次</span></div></div>
-  <div class="controls">
-    <div class="field"><label for="league">联赛范围</label><select id="league"><option value="ALL">全部联赛</option></select></div>
-    <div class="field"><label for="status">比赛范围</label><select id="status"><option value="ALL">全部比赛</option><option value="RECOMMENDED">推荐比赛</option></select></div>
-  </div>
-  <p class="hint" id="model-note">列表采用当前滚动回测综合排名第一的模型。</p><div class="error" id="error"></div>
-</section>
-<div class="loading" id="loading">正在计算比赛信号…</div>
+<div class="error" id="error"></div>
+<div class="loading" id="loading">正在读取冻结推荐与真实赛果…</div>
 <div id="content" class="hidden">
-  <div class="section-head"><div><div class="step">02 / 让球预测</div><h2 class="section-title">本周期比赛列表</h2></div><p class="hint" id="fixture-count"></p></div>
-  <div id="fixtures"></div>
-  <section class="source"><b>数据来源</b><p>赛果与主赛程：<a href="https://www.football-data.co.uk/" target="_blank" rel="noopener">football-data.co.uk</a>；每日北京时间13点后由 ESPN 补齐遗漏赛果；推荐与结算使用同一套盘口口径。联赛排名由开球前真实赛果计算。</p></section>
+
+  <section class="card">
+    <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
+    <div id="today-list"></div>
+    <p class="hint">平博初盘为 15:00 冻结时的盘口与水位；平博临场盘为开赛前 20 分钟首采、8 分钟复核的收盘盘口与水位，临场结论按收盘价结算。</p>
+  </section>
+
+  <section class="card">
+    <div class="step">02 / 本赛季初盘赛后统计</div><h2 class="section-title">按初盘价结算</h2>
+    <div class="metrics">
+      <div class="metric"><b id="open-net">—</b><span>净胜场次</span></div>
+      <div class="metric"><b id="open-rate">—</b><span>赢盘率（扣走盘）</span></div>
+    </div>
+    <p class="hint" id="open-note">—</p>
+    <div class="scroll" id="open-list"></div>
+  </section>
+
+  <section class="card">
+    <div class="step">03 / 本赛季临场赛后统计</div><h2 class="section-title">按收盘价结算</h2>
+    <div class="metrics">
+      <div class="metric"><b id="close-net">—</b><span>净胜场次</span></div>
+      <div class="metric"><b id="close-rate">—</b><span>赢盘率（扣走盘）</span></div>
+    </div>
+    <p class="hint" id="close-note">—</p>
+    <div class="scroll" id="close-list"></div>
+  </section>
+
+  <section class="card">
+    <div class="step">04 / 七赛季 15 联赛统计</div><h2 class="section-title">平博初盘 · 近七季回测</h2>
+    <div class="metrics three">
+      <div class="metric"><b id="bt-eff">—</b><span>有效场次</span></div>
+      <div class="metric"><b id="bt-rate">—</b><span>赢盘率</span></div>
+      <div class="metric"><b id="bt-net">—</b><span>净胜场次</span></div>
+    </div>
+    <p class="hint" id="bt-note">—</p>
+  </section>
+
+  <p class="footer">老杨足球实验室 · 数据复盘与概率研究，不构成投注建议</p>
 </div>
-<footer class="footer">老杨足球实验室 · Market Signal Model · 赛前冻结、赛后结算</footer>
 </main>
 <script>
-const $=id=>document.getElementById(id);let DATA=null;
-const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-const evpct=v=>v==null?'—':(Number(v)>0?'+':'')+(Number(v)*100).toFixed(2)+'%';
-const num=v=>v==null?'—':Number(v).toFixed(2);
-const signed=v=>v==null?'—':(Number(v)>0?'+':'')+Number(v).toFixed(2);
-const resultName={full_win:'全赢',half_win:'赢半',push:'走盘',half_loss:'输半',full_loss:'全输',win_loss:'赢输各半'};
-function kickoffTime(iso){return iso.slice(5,10).replace('-','/')+' '+iso.slice(11,16)}
-function utcTime(iso){return iso?iso.replace('T',' ').replace('+00:00',' UTC'):'—'}
-function line(v){if(v==null)return'—';if(Number(v)===0)return'0';return(Number(v)>0?'+':'')+Number(v).toFixed(2).replace(/0$/,'')}
-function isStarted(r){return Date.parse(r.kickoff_utc)<=Date.now()}
-function statusBadge(r){if(r.actual)return'<span class="badge">已核对</span>';if(isStarted(r))return'<span class="badge gray">已开赛</span>';return'<span class="badge amber">未开赛</span>'}
-function settlementHtml(r){const s=r.market_settlement||{},pattern=r.pattern_selection;if(pattern?.status==='candidate'){const result=s.pattern?.result;return`<div class="settlement"><span>推荐结果：${resultName[result]||'结算待更新'}</span></div>`}const recommendation=s.recommendation,featured=s.integrated;if(!recommendation&&!featured)return'';return`<div class="settlement">${recommendation?`<span>模型信号：${resultName[recommendation.result]||'结算待更新'}</span>`:''}${featured?`<span>重点观察：${resultName[featured.result]||'结算待更新'}</span>`:''}</div>`}
-function selectionName(s){return s.side==='home'?'主队':'客队'}
-function tierShort(v){if(v==null)return'';const n=Number(v),side=n<0?'主':n>0?'客':'均';const a=Math.abs(n);if(a>=1.25)return side+'大胜档';if(a>=.75)return side+'胜负档';if(a>=.25)return side+'不败档';return'旗鼓相当档'}
-function heatLabel(v){if(v==null||Number.isNaN(Number(v)))return'';const n=Number(v);if(n>=1)return'过热';if(n>=.4)return'偏热';if(n>-0.4)return'中性';if(n>-1)return'偏冷';return'过冷'}
-function analysisHtml(r){
- const p=r.featured_prediction,f=p?.forecast,xg=p?.expected_goals,ah=r.asian_handicap,rankLine=r.ranking?.market_handicap,modelLine=xg?xg.away-xg.home:null,rk=r.ranking||{};
- const percent=v=>v==null?'—':(Number(v)*100).toFixed(1)+'%';
- // 盘口显示优先用平博初盘（推荐与结算的真实口径），其次真实机构盘口/1X2 换算；ESPN 点差不作亚盘。
- const pin=r.pin_open,pinLine=pin&&pin.line!=null?Number(pin.line):null;
- const ahLine=ah&&ah.home_line!=null?Number(ah.home_line):null;
- const ahIsSpread=!!(ah&&/pointSpread/.test(String(ah.source||'')));
- // 统一口径：先取懂球帝平博初盘（真实初盘），没有才用 1X2 等效换算；两者都没有就显示未采集。
- let showLine=null,lineLabel='机构盘口';
- if(pinLine!=null&&!Number.isNaN(pinLine)){showLine=pinLine;lineLabel='平博初盘'}
- else if(ahLine!=null&&!Number.isNaN(ahLine)&&!ahIsSpread){showLine=ahLine;lineLabel=String(ah.source||'').startsWith('等效换算')?'等效盘口（1X2）':'机构盘口'}
- // 让球方按最终展示的那条线判定；没有盘口时退回市场盘口符号。
- const mh=rankLine==null?null:Number(rankLine);
- let giver=null;if(showLine!=null&&showLine!==0)giver=showLine>0?'away':'home';
- if(!giver&&mh!=null&&!Number.isNaN(mh)&&mh!==0)giver=mh<0?'home':'away';
- const heat=giver?(giver==='home'?rk.home_heat:rk.away_heat):null,heatScore=heat?.score;
- const heatText=heatScore==null?'—':`${giver==='home'?'主队':'客队'} ${heatLabel(heatScore)}`;
- const heatNote=heat&&heat.gd_pg!=null?`${signed(heatScore)} · 净胜 ${signed(heat.gd_pg)}`:(heat&&heatScore==null?'样本不足':'');
- const s=r.recommendation_selection,cells=[['让球方热度',heatText,'',heatNote],['模型盘口',modelLine==null?'—':signed(modelLine)+' 球','model',tierShort(modelLine)],[lineLabel,showLine==null?'—':line(showLine)+' 球','',showLine==null?'':tierShort(showLine)],['主胜概率',percent(f?.home_win),'',''],['平局概率',percent(f?.draw),'',''],['客胜概率',percent(f?.away_win),'','']];
- return`<div class="analysis-table">${cells.map(([label,value,cls,tier])=>`<div class="analysis-cell ${cls}"><span>${label}</span><b>${value}</b>${tier?`<small>${tier}</small>`:''}</div>`).join('')}</div>`;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>Number(v||0);
+const SEASON_START='2026-07-01';
+const RESULT_NAME={full_win:'全赢',half_win:'赢半',push:'走盘',half_loss:'输半',full_loss:'全输'};
+const RESULT_CLS={full_win:'win',half_win:'win',half_loss:'loss',full_loss:'loss',push:'push'};
+function lineText(v){if(v==null||v==='')return'—';const n=num(v);if(Math.abs(n)<1e-9)return'平手';return(n>0?'客让 ':'主让 ')+Math.abs(n).toFixed(2)}
+function waterText(v){return v==null||v===''?'—':num(v).toFixed(2)}
+function todayKey(offset=0){const d=new Date(Date.now()+offset*86400000);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
+function winrate(rows,field){
+ const w=c=>c==='full_win'?1:c==='half_win'?.5:0,l=c=>c==='full_loss'?1:c==='half_loss'?.5:0;
+ let wins=0,losses=0;rows.forEach(r=>{wins+=w(r[field]);losses+=l(r[field])});
+ const eff=wins+losses;return{eff,net:wins-losses,rate:eff?100*wins/eff:null};
 }
-function referenceScores(r){
- const p=r.featured_prediction,s=r.pattern_selection;
- if(s?.status==='candidate')return Array.isArray(r.reference_scores)?r.reference_scores.slice(0,3):[];
- return(p?.top_scores||[]).slice(0,3);
+function todayHtml(x){
+ const f=x.final||{},tier=f.tier,side=x.side,team=side==='home'?x.home:x.away;
+ const openCell=`${lineText(x.line)}<br>${esc(team)} ${waterText(x.buy_water)} / ${waterText(x.other_water)}`;
+ const liveCell=f.line!=null?`${lineText(f.line)}<br>${esc(team)} ${waterText(f.buy_water)} / ${waterText(f.other_water)}`:'待采集';
+ let tagCls='',tagText=f.status==='ready'?(tier==='buy'?'收盘可买':'观察不下注'):(f.status==='missing'?'未采集':'待定');
+ if(tier==='buy')tagCls='buy';else if(f.status==='ready')tagCls='watch';
+ const liveTag=f.status==='ready'&&f.close_gap!=null?`（水差 ${num(f.close_gap).toFixed(2)}）`:'';
+ return `<div class="rec-row">
+  <div class="rec-top"><span class="time">${esc(x.date.slice(5))} ${esc(x.time)}</span><span>${esc(x.league_cn||x.league)}</span></div>
+  <div class="rec-teams"><span class="rec-home">${esc(x.home)}</span><span class="rec-vs">VS</span><span class="rec-away">${esc(x.away)}</span></div>
+  <div class="rec-grid">
+    <div class="rec-cell"><span>平博初盘</span><b>${openCell}</b></div>
+    <div class="rec-cell"><span>平博临场盘</span><b>${liveCell}</b></div>
+  </div>
+  <div class="rec-tags"><span class="tag">初盘推荐 ${esc(team)}</span><span class="tag ${tagCls}">临场 ${tagText}${tier?' · '+esc(team):''}${liveTag}</span></div>
+ </div>`;
 }
-function referenceScoresHtml(r){
- const scores=referenceScores(r);if(!scores.length)return'';
- return`<div class="score-section"><div class="score-heading"><b>参考比分</b></div><div class="score-grid">${scores.map(score=>`<div class="score-item">${score.home} : ${score.away}</div>`).join('')}</div></div>`;
+function renderToday(feed){
+ const items=(feed.items||[]).filter(x=>x.date===todayKey()||x.date===todayKey(1));
+ const list=$('today-list');
+ $('today-title').textContent=`今日推荐 · ${todayKey().slice(5)}`;
+ if(!items.length){list.innerHTML='<div class="empty">今日暂无推荐场次。</div>';$('match-count').textContent='';return}
+ items.sort((a,b)=>`${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+ list.innerHTML=items.map(todayHtml).join('');
+ $('match-count').textContent=`推荐 ${items.length} 场`;
 }
-function patternText(p){const pctv=v=>v==null?'—':(v*100).toFixed(1)+'%';const n=p.n_all||0,r=p.roi_all;return `历史 ${p.seasons||7}季 ${n} 注${r==null?'':` · ROI ${(r*100).toFixed(1)}%`}`}
-function recommendationHtml(r){
- const p=r.asian_water;
- if(p){const side=p.side==='home'?'主队':'客队',team=p.side==='home'?r.home:r.away;
-  const buyTeam=p.side==='home'?r.home:r.away,otherTeam=p.side==='home'?r.away:r.home;
-  const ruleBadge='';
-  const tier=p.final?p.final.tier:null;
-  const clText=(p.final&&p.final.line!=null&&p.final.buy_water!=null)?`收盘 ${p.final.line>0?'客让':'主让'} ${Math.abs(p.final.line).toFixed(2)} 球 · 水位 ${Number(p.final.buy_water).toFixed(2)}`:'收盘';
-  const fLabel=tier==='buy'?`收盘可买 · ${buyTeam}｜${clText}`:tier==='watch'?`观察 · 不下注 ${buyTeam}｜${clText}`:(p.final?(p.final.verdict||'待定'):'');
-  const lvl=tier==='buy'?'s':'b';
-  const fin=p.final?`<span class="rec-final ${lvl}">临场提示 · 开赛前20分钟（${p.final.due}）｜${esc(fLabel)}</span>`:'';
-  return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${ruleBadge}${fin}</div>`}
- return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}
-function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}
-function attachPin(records,feed,alias){
- const lines=(feed.open_lines||[]),slots={},byName={};
- lines.forEach(x=>{const k=`${x.league}|${x.kickoff}`;(slots[k]=slots[k]||[]).push(x);
-  const n=s=>String(s||'').replace(/\s/g,'');
-  byName[`${x.league}|${n(x.home)}|${n(x.away)}`]=x;
-  const h=alias[n(x.home)],a=alias[n(x.away)];
-  if(h)byName[`${x.league}|${n(h)}|${n(x.away)}`]=x;
-  if(a)byName[`${x.league}|${n(x.home)}|${n(a)}`]=x;
-  if(h&&a)byName[`${x.league}|${n(h)}|${n(a)}`]=x;
- });
- const n=s=>String(s||'').replace(/\s/g,'');
- records.forEach(r=>{const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`;
-  const exact=byName[`${r.league_id}|${n(r.home)}|${n(r.away)}`];
-  if(exact){r.pin_open=exact;return}
-  const cand=slots[k]||[];
-  // 同一联赛同一分钟只有这一场时才允许兜底，避免同时段多场串盘。
-  r.pin_open=cand.length===1?cand[0]:null;
- })}
-function attachAsian(records,feed,alias){
- alias=alias||{};const nm=s=>String(s||'').replace(/\s/g,'');
- const map={},times={},recordTimes={};(feed.items||[]).forEach(x=>{
-  const h=alias[nm(x.home)],a=alias[nm(x.away)];
-  [asianKey(x.league,x.home,x.away),
-   h?`${x.league}|${nm(h)}|${nm(x.away)}`:null,
-   a?`${x.league}|${nm(x.home)}|${nm(a)}`:null,
-   (h&&a)?`${x.league}|${nm(h)}|${nm(a)}`:null].forEach(k=>{if(k&&!map[k])map[k]=x});
-  const k=`${x.league}|${x.kickoff}`;(times[k]=times[k]||[]).push(x)});
- records.forEach(r=>{const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`;recordTimes[k]=(recordTimes[k]||0)+1});
- const used=new Set();records.forEach(r=>{const exact=map[asianKey(r.league_id,r.home,r.away)];if(exact){r.asian_water=exact;used.add(exact);return}
-  // 队名简称不同时，只在"数据源与页面都只有这一场"时兜底，防止同时间比赛串方向。
-  const k=`${r.league_id}|${r.kickoff_beijing.slice(5,16).replace('T',' ')}`,cand=times[k]||[];
-  r.asian_water=(cand.length===1&&recordTimes[k]===1&&!used.has(cand[0]))?cand[0]:null;
-  if(r.asian_water)used.add(r.asian_water)})}
+function detailHtml(r,basis){
+ const team=r.side==='home'?r.home:r.away;
+ const line=basis==='open'?r.line:r.close_line;
+ const water=basis==='open'?r.buy_water:r.close_water;
+ const result=basis==='open'?r.result:r.close_result;
+ const name=RESULT_NAME[result]||'—';
+ return `<div class="row"><div class="when">${esc((r.date||'').slice(5))}<br>${esc(r.time||'')}</div>
+  <div class="teams">${esc(r.home)} vs ${esc(r.away)}<small>${esc(r.league_cn||r.league)}</small></div>
+  <div class="pick">${esc(team)} ${lineText(line)}<br><small>水位 ${waterText(water)}</small></div>
+  <div class="res ${RESULT_CLS[result]||'push'}">${esc(r.score||'—')}<br>${name}</div></div>`;
+}
+function renderSeason(results){
+ const opens=(results.items||[]).filter(r=>r.rule_version==='base-pool-v3'&&r.date>=SEASON_START&&r.result);
+ const s=winrate(opens,'result');
+ $('open-net').textContent=opens.length?(s.net>0?'+':'')+s.net.toFixed(1):'—';
+ $('open-rate').textContent=s.rate==null?'—':s.rate.toFixed(2)+'%';
+ $('open-note').textContent=opens.length?`本赛季已结算 ${opens.length} 场，有效 ${s.eff} 场（扣走盘）；明细按时间倒序，可上下滚动查看。`:'本赛季暂无已结算的初盘场次。';
+ const sorted=[...opens].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+ $('open-list').innerHTML=sorted.length?sorted.map(r=>detailHtml(r,'open')).join(''):'<div class="empty">暂无明细</div>';
 
-function teamRank(r,side){const rank=r.ranking?.[`${side}_rank`];return rank==null?'排名 —':`第 ${rank} 名`}
-function fixtureHtml(r){
- const p=r.featured_prediction,xg=p?.expected_goals,[date,time]=kickoffTime(r.kickoff_beijing).split(' ');
- const untracked=p?'':`<div class="untracked">${esc(r.status_reason||'该场没有赛前预测档案。')}</div>`;
- const actual=r.actual?`<div class="actual"><span class="actual-score">实际比分 <b>${r.actual.home_goals}:${r.actual.away_goals}</b></span>${settlementHtml(r)}</div>`:'';
- const frozenAt=r.recommendation_selection?.frozen_at||r.created_at;
- const freeze=r.display_only?(r.display_note||'赛前时点回算盘口 · 仅展示，不计入统计'):!p?'未纳入赛前冻结样本':r.recommendation_selection?.tracking_eligible===false?'回溯展示 · 不计入赛前正式统计':`预测冻结 ${esc(utcTime(frozenAt))} · 本周期推荐已冻结，其后仅同步赛果`;
- return`<article class="card match-card"><div class="match-top"><span>${esc(r.league_name)}</span>${statusBadge(r)}</div><div class="match-board"><div class="versus-grid"><div class="team-panel"><span class="team-name">${esc(r.home)}</span><span class="team-rank">${teamRank(r,'home')}</span><div class="team-expected">预期进球 <b>${p?num(xg.home):'—'}</b></div></div><div class="versus-panel"><span class="versus-label">VS</span><span class="kickoff-date">${date}</span><span class="kickoff-time">${time}</span></div><div class="team-panel"><span class="team-name">${esc(r.away)}</span><span class="team-rank">${teamRank(r,'away')}</span><div class="team-expected">预期进球 <b>${p?num(xg.away):'—'}</b></div></div></div>${recommendationHtml(r)}${analysisHtml(r)}${referenceScoresHtml(r)}</div>${untracked}${actual}<div class="freeze-note">${freeze}</div></article>`;
+ const cb=results.close_basis||{};
+ const buys=(cb.items||[]).filter(r=>r.close_tier==='buy'&&r.date>=SEASON_START&&r.close_result);
+ const watches=(cb.items||[]).filter(r=>r.close_tier==='watch'&&r.date>=SEASON_START&&r.close_result);
+ const c=winrate(buys,'close_result');
+ $('close-net').textContent=buys.length?(c.net>0?'+':'')+c.net.toFixed(1):'—';
+ $('close-rate').textContent=c.rate==null?'—':c.rate.toFixed(2)+'%';
+ $('close-note').textContent=buys.length?`本赛季收盘可买已结算 ${buys.length} 场，有效 ${c.eff} 场；另有观察组 ${watches.length} 场仅作对照、不下注。`:`本赛季暂无已结算的收盘可买场次（观察组 ${watches.length} 场仅作对照）。`;
+ const csorted=[...buys].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+ $('close-list').innerHTML=csorted.length?csorted.map(r=>detailHtml(r,'close')).join(''):'<div class="empty">暂无明细</div>';
 }
-function filteredFixtures(){return DATA.fixtures.filter(r=>{if($('league').value!=='ALL'&&r.league_id!==$('league').value)return false;const status=$('status').value,p=r.pattern_selection;if(status==='RECOMMENDED')return !!r.asian_water;return true})}
-function render(){const rows=filteredFixtures();$('fixtures').innerHTML=rows.length?rows.map(fixtureHtml).join(''):'<section class="card"><div class="untracked" style="margin:0">当前筛选条件下没有比赛。</div></section>';$('fixture-count').textContent=`显示 ${rows.length} 场 · 其中推荐 ${rows.filter(r=>r.asian_water).length} 场`}
-async function init(){try{
- const response=await fetch(`data/public_predictions.json?v=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`数据文件 HTTP ${response.status}`);DATA=await response.json();
- try{const ar=await fetch(`data/asian_water.json?v=${Date.now()}`,{cache:'no-store'});if(ar.ok){const feed=await ar.json();
-  const alias=feed.aliases||{};
-  attachPin(DATA.fixtures,feed,alias);attachPin(DATA.history||[],feed,alias);
-  attachAsian(DATA.fixtures,feed,alias);attachAsian(DATA.history||[],feed,alias);}}catch(e){console.warn('模型数据暂不可用',e)}
- const names={};DATA.fixtures.forEach(r=>names[r.league_id]=r.league_name);const ids=Object.keys(names).sort((a,b)=>names[a].localeCompare(names[b],'zh-CN'));
- $('league').innerHTML='<option value="ALL">全部联赛</option>'+ids.map(id=>`<option value="${esc(id)}">${esc(names[id])}</option>`).join('');
- const featured=DATA.featured_model_id||DATA.backtest.global[0].model_id,config=DATA.models.find(m=>m.id===featured);$('model-note').textContent=`盘口推荐、概率与预期进球均由 ${config.name} 模型计算，每日 15 点更新。`;
- $('date-title').textContent=DATA.window_start?`${kickoffTime(DATA.window_start)} — ${kickoffTime(DATA.window_end)}`:`${DATA.target_date} · 北京时间`;$('total-count').textContent=DATA.fixtures.length;$('started-count').textContent=DATA.fixtures.filter(isStarted).length;$('upcoming-count').textContent=DATA.fixtures.filter(r=>!isStarted(r)).length;$('featured-count').textContent=DATA.fixtures.filter(r=>r.asian_water).length;
- $('updated').textContent=`数据更新：${utcTime(DATA.generated_at)}`;$('content').classList.remove('hidden');render();
- }catch(e){$('error').textContent='今日数据读取失败：'+e.message;$('error').style.display='block';$('updated').textContent='数据读取失败'}finally{$('loading').classList.add('hidden')}}
-$('league').addEventListener('change',render);$('status').addEventListener('change',render);init();
+function renderBacktest(feed){
+ const b=feed.backtest||{};
+ $('bt-eff').textContent=b.eff==null?'—':num(b.eff).toLocaleString('zh-CN');
+ $('bt-rate').textContent=b.rate==null?'—':num(b.rate).toFixed(2)+'%';
+ $('bt-net').textContent=b.net==null?'—':(b.net>0?'+':'')+num(b.net).toFixed(1);
+ $('bt-note').textContent=`开盘推荐池，近 ${b.seasons||'7/7'} 个赛季全部为正，最低单季 ${num(b.low).toFixed(1)}%；总注数 ${num(b.n).toLocaleString('zh-CN')}（含走盘）。历史回测与实盘结算分开呈现，互不混算。`;
+}
+async function init(){
+ try{
+  const [fr,rr]=await Promise.all([
+   fetch('data/asian_water.json?v='+Date.now(),{cache:'no-store'}),
+   fetch('data/asian_water_results.json?v='+Date.now(),{cache:'no-store'})
+  ]);
+  if(!fr.ok||!rr.ok)throw new Error('数据文件读取失败');
+  const feed=await fr.json(),results=await rr.json();
+  renderToday(feed);renderSeason(results);renderBacktest(feed);
+  $('updated').textContent='数据更新：'+new Date().toLocaleString('zh-CN',{hour12:false});
+  $('content').classList.remove('hidden');
+ }catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block';$('updated').textContent='数据读取失败'}
+ finally{$('loading').classList.add('hidden')}
+}
+init();
 </script>
 </body>
 </html>

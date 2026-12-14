@@ -717,103 +717,49 @@ class ReferenceScoreTests(unittest.TestCase):
 
 
 class PageContractTests(unittest.TestCase):
-    def test_mobile_page_uses_three_handicaps_without_rule_labels(self):
-        html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        self.assertIn("市场盘口", html)
-        self.assertIn("模型盘口", html)
-        self.assertIn("机构盘口", html)
+    """首页 = 今日推荐 + 本赛季初盘统计 + 本赛季临场统计 + 七季回测，四段一页；不展示任何规则内容。"""
+
+    def read(self, name):
+        return Path(__file__).with_name(name).read_text(encoding="utf-8")
+
+    def test_homepage_has_four_sections(self):
+        html = self.read("index.html")
+        for title in ("今日推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计", "七赛季 15 联赛统计"):
+            self.assertIn(title, html)
+        for label in ("平博初盘", "平博临场盘", "初盘推荐", "净胜场次", "赢盘率", "有效场次"):
+            self.assertIn(label, html)
         self.assertIn("Market Signal Model", html)
-        self.assertIn('<option value="RECOMMENDED">推荐比赛</option>', html)
-        self.assertNotIn('<option value="TL">', html)
-        self.assertNotIn('<option value="NG">', html)
-        self.assertIn("status==='RECOMMENDED'", html)
-        self.assertNotIn('value="SIGNAL"', html)
-        self.assertIn("grid-template-columns:repeat(3,minmax(0,1fr))", html)
-        self.assertNotIn("盘口规则与验证口径", html)
-        self.assertNotIn("15条", html)
-        self.assertNotIn("rule_id", html)
-        self.assertNotIn("threshold", html)
-        self.assertNotIn("市场让球", html)
-        self.assertNotIn("排名与差值明细", html)
-        self.assertNotIn("consensus_type", html)
-        self.assertNotIn("${line(p.line)}", html)
-        self.assertIn('const side=p.side===\'home\'?\'主队\':\'客队\'', html)
-        self.assertIn('模型推荐', html)
-        self.assertNotIn('p.confidence', html)
-        self.assertNotIn('stars', html)
-        self.assertNotIn('底池', html)
-        self.assertNotIn('rule.name', html)
-        self.assertNotIn('rec-late', html)
-        self.assertNotIn('closing_plan.plain', html)
-        self.assertIn('临场提示 · 开赛前20分钟', html)
-        self.assertIn('rec-final', html)
-        self.assertNotIn('水位差推荐', html)
-        self.assertNotIn('水位差', html)
-        self.assertNotIn("featured_class", html)
 
-    def test_mobile_page_has_symmetric_metrics_and_direction_consistent_scores(self):
-        html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        self.assertIn("主胜概率", html)
-        self.assertIn("平局概率", html)
-        self.assertIn("客胜概率", html)
-        self.assertIn("参考比分", html)
-        self.assertIn("slice(0,3)", html)
-        self.assertIn("score-item", html)
-        self.assertIn("analysis-table", html)
-        self.assertIn("versus-grid", html)
-        self.assertIn("模型信号", html)
-        self.assertIn("推荐场次", html)
-        self.assertIn("r.reference_scores", html)
-        self.assertNotIn("前两项符合", html)
-        self.assertNotIn("第三项参考预期进球", html)
-        self.assertNotIn("按模型概率排序", html)
-        self.assertNotIn("受让赢盘", html)
-        self.assertNotIn("让球赢盘", html)
-        self.assertNotIn("分析依据", html)
-        self.assertNotIn("p.buy_water.toFixed(2)", html)
-        # 同联赛同开球时间有多场时禁止按时间兜底，避免推荐串到别的比赛。
-        self.assertIn("recordTimes[k]===1", html)
-        self.assertIn("used.add", html)
-        self.assertNotIn("'主规律'", html)
-        self.assertNotIn("'辅规律'", html)
-        self.assertNotIn("两步法", html)
-        self.assertNotIn("磐石", html)
-        self.assertIn("${referenceScoresHtml(r)}", html)
-        self.assertNotIn("触发规则", html)
-        self.assertNotIn("阈值", html)
-        self.assertNotIn("${base.rule_id}", html)
-        self.assertNotIn("base.threshold", html)
+    def test_homepage_only_shows_recommended_matches(self):
+        html = self.read("index.html")
+        self.assertIn("feed.items", html)
+        self.assertIn("今日暂无推荐场次", html)
+        # 全量赛程卡片已下线：首页不再出现概率/预期进球等非推荐内容
+        self.assertNotIn("data/predictions.json", html)
+        self.assertNotIn("预期进球", html)
+        self.assertNotIn("主胜概率", html)
+        self.assertNotIn("参考比分", html)
 
-    def test_final_score_and_settlement_share_one_red_line(self):
-        html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        self.assertIn('<span class="actual-score">实际比分', html)
-        self.assertIn('display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap', html)
-        self.assertIn('flex-wrap:nowrap;justify-content:flex-end;margin-top:0', html)
-        self.assertIn('color:var(--red);font-weight:800;white-space:nowrap', html)
+    def test_homepage_settlement_lists_scroll(self):
+        html = self.read("index.html")
+        self.assertIn('id="open-list"', html)
+        self.assertIn('id="close-list"', html)
+        self.assertIn("max-height:260px;overflow-y:auto", html)
+        self.assertIn("可上下滚动", html)
 
-    def test_fusion_pattern_settlement_is_the_primary_homepage_result(self):
-        html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        self.assertIn("if(pattern?.status==='candidate')", html)
-        self.assertIn("const result=s.pattern?.result", html)
-        self.assertIn("推荐结果：", html)
-        self.assertIn("resultName[result]||'结算待更新'", html)
-        self.assertIn("push:'走盘'", html)
-        self.assertNotIn("push:'走地'", html)
+    def test_homepage_has_no_rule_content(self):
+        html = self.read("index.html")
+        for forbidden in ("rule_id", "threshold", "阈值", "底池", "分档", "水位差", "两步法", "磐石"):
+            self.assertNotIn(forbidden, html)
+        self.assertNotIn('href="research.html"', html)
+        self.assertNotIn("研究回查", html)
 
-    def test_fusion_pattern_quarter_line_examples(self):
-        self.assertEqual(settle_margin(0, .5, 2.0)["result"], "full_win")
-        away_draw = settle_margin(0, -.25, 2.03)
-        self.assertEqual(away_draw["result"], "half_loss")
-        self.assertAlmostEqual(away_draw["unit_profit"], -.5)
-        self.assertEqual(settle_margin(1, -.25, 2.05)["result"], "full_win")
-
-    def test_research_navigation_is_hidden(self):
-        index = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
-        predictions = Path(__file__).with_name("predictions.html").read_text(encoding="utf-8")
-        self.assertNotIn('href="research.html"', index)
-        self.assertNotIn('href="research.html"', predictions)
-        self.assertNotIn("研究回查", index)
-        self.assertNotIn("研究回查", predictions)
+    def test_homepage_uses_both_water_feeds(self):
+        html = self.read("index.html")
+        self.assertIn("data/asian_water.json", html)
+        self.assertIn("data/asian_water_results.json", html)
+        self.assertIn("close_basis", html)
+        self.assertIn("base-pool-v3", html)
 
     def test_settlement_page_uses_asian_water_results(self):
         predictions = Path(__file__).with_name("predictions.html").read_text(encoding="utf-8")

@@ -40,7 +40,8 @@ LEAGUE_CN = {
 
 # 底池 v3 · 12 个格子 · 15 联赛 · 7 季 · 平博初盘 · 扣走盘
 BACKTEST = {'n': POOL_STATS['n'], 'rate': POOL_STATS['wr'], 'seasons': POOL_STATS['pos'],
-            'low': POOL_STATS['low'], 'band': '底池v3'}
+            'low': POOL_STATS['low'], 'eff': POOL_STATS['eff'], 'net': POOL_STATS['net'],
+            'band': '底池 v3 · 初盘结算'}
 
 
 def _en2zh() -> dict:
