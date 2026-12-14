@@ -25,7 +25,7 @@ on:
       - 球队中英对照.json
       - .github/workflows/deploy-pages.yml
   schedule:
-    # 每小时 UTC 00 分同步；北京时间12:00（UTC 04:00）生成主源周期，13:00（UTC 05:00）补ESPN并优先读取真实让球初盘，其余整点只同步赛果。
+    # 每小时 UTC 00 分同步；北京时间15:00（UTC 07:00）生成主源周期，16:00（UTC 08:00）补ESPN并优先读取真实让球初盘，其余整点只同步赛果。
     - cron: '0 * * * *'
 
 permissions:
@@ -50,7 +50,7 @@ jobs:
         run: pip install -r requirements.txt numpy
       - name: Validate cloud-collected Asian-water recommendation feed
         run: |
-          # 懂球帝会拦截 GitHub 海外runner；平博初盘由中国区云主机每日12:00/00:00采集并随本仓库推送。
+          # 懂球帝会拦截 GitHub 海外runner；平博初盘由中国区云主机每日15:00采集并随本仓库推送。
           # Actions只消费已冻结的feed，不在海外重复采集，也不覆盖云主机生成时间。
           python - <<'PY'
           import json
@@ -73,18 +73,18 @@ jobs:
       - name: Select full prediction or result-only mode
         id: mode
         run: |
-          if [[ "${{ github.event_name }}" == "schedule" && "$(date -u +%H)" != "04" && "$(date -u +%H)" != "05" ]]; then
+          if [[ "${{ github.event_name }}" == "schedule" && "$(date -u +%H)" != "07" && "$(date -u +%H)" != "08" ]]; then
             echo "args=--settle-only" >> "$GITHUB_OUTPUT"
           else
             echo "args=" >> "$GITHUB_OUTPUT"
           fi
-      - name: Freeze noon predictions or synchronize results
+      - name: Freeze 15:00 predictions or synchronize results
         run: python prediction_pipeline.py ${{ steps.mode.outputs.args }}
       - name: Build public presentation data
         run: python public_site_data.py --predictions data/predictions.json --public-output data/public_predictions.json
       - name: Freeze Asian-water picks and settle real results
         run: python build_asian_water_results.py
-      - name: Update full-season fusion results through latest noon
+      - name: Update full-season fusion results through latest window
         run: python public_site_data.py --update-fusion-current
       - name: Backtest current season from season start to today
         run: |
@@ -110,7 +110,7 @@ jobs:
           window_start = datetime.fromisoformat(predictions['window_start'])
           window_end = datetime.fromisoformat(predictions['window_end'])
           assert (window_end - window_start).total_seconds() == 86400
-          assert window_start.hour == 12 and window_end.hour == 12
+          assert window_start.hour == 15 and window_end.hour == 15
           assert all(m['n'] > 0 for m in predictions['backtest']['global'])
           assert predictions['featured_model_id'] == predictions['backtest']['global'][0]['model_id']
           for fixture in predictions['fixtures']:
