@@ -84,43 +84,50 @@ class CellCodeTests(unittest.TestCase):
 
 
 class CloseHintTests(unittest.TestCase):
-    def test_tiers(self):
-        # 盘口不动 + 我方不升水 -> 信号强
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80)['tier'], 'strong')
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.84)['tier'], 'strong')  # 升 0.01 仍算不升水
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.78)['tier'], 'strong')  # 降水
-        # 盘口不动 + 明显升水 -> 信号弱
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.88)['tier'], 'weak')
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90)['tier'], 'weak')
-        # 降盘 + 升水 -> 信号弱（仅受方低水成立）
-        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='recv')['tier'], 'weak')
-        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.88, role='giver')['tier'], 'weak')  # 升水≤0.10 不分角色
-        # 升盘 + 升水 -> 反买档已下线，一律放弃
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='giver')['tier'], 'drop')
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.88, role='recv')['tier'], 'drop')
-        # 盘口动了但水位没升 / 翻盘 -> 放弃
-        self.assertEqual(bp.close_hint(-0.50, 0.25, 0.85, 0.82)['tier'], 'drop', '翻盘必须放弃')
-        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.80)['tier'], 'drop')  # 降盘且水位没升
-        self.assertEqual(bp.close_hint(-0.50, 0.25, 0.85, 0.90)['tier'], 'drop')
-        self.assertEqual(bp.close_hint(-0.50, 0.0, 0.85, 0.90, role='recv')['tier'], 'weak')  # 降到平手=降盘
+    """收盘两档：推荐方收盘水位 ≤0.85 且收盘水差 ≥0.20 -> 可买；其余 -> 观察不下注。"""
 
-    def test_label(self):
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.80, '曼联', '切尔西')['label'], '信号强 维持 曼联')
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.90, '曼联', '切尔西')['label'], '信号弱 维持 曼联')
-        self.assertEqual(bp.close_hint(-0.50, -0.75, 0.85, 0.90, '曼联', '切尔西', role='giver')['label'], '放弃')
-        self.assertEqual(bp.close_hint(-0.50, -0.25, 0.85, 0.78, '曼联', '切尔西')['label'], '放弃')
+    def test_buy(self):
+        self.assertEqual(bp.close_hint(0.80, 1.05)['tier'], 'buy')
+        self.assertEqual(bp.close_hint(0.85, 1.05)['tier'], 'buy')   # 水位边界
+        self.assertEqual(bp.close_hint(0.70, 1.02)['tier'], 'buy')
+        self.assertEqual(bp.close_hint(0.80, 1.00)['tier'], 'buy')   # 水差刚好 0.20
 
-    def test_rise_over_010_always_drop(self):
-        for cl in (-0.75, -0.50, -0.25, 0.0):
-            for role in ('recv', 'giver'):
-                self.assertEqual(bp.close_hint(-0.50, cl, 0.85, 0.98, role=role)['tier'], 'drop')
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.96)['tier'], 'drop')   # 升 0.11
-        self.assertEqual(bp.close_hint(-0.50, -0.50, 0.85, 0.95)['tier'], 'weak')    # 升 0.10 含端点
+    def test_watch_water_above(self):
+        self.assertEqual(bp.close_hint(0.86, 1.10)['tier'], 'watch')
+        self.assertEqual(bp.close_hint(0.90, 1.30)['tier'], 'watch')
+        self.assertEqual(bp.close_hint(1.00, 1.30)['tier'], 'watch')
 
-    def test_no_reverse_any_more(self):
-        for cl in (-0.25, -0.50, 0.0, 0.25):
-            for cb in (0.70, 0.80, 0.85, 0.90):
-                self.assertNotEqual(bp.close_hint(-0.50, cl, 0.85, cb, role='giver')['tier'], 'reverse')
+    def test_watch_gap_short(self):
+        self.assertEqual(bp.close_hint(0.80, 0.95)['tier'], 'watch')   # 水差 0.15
+        self.assertEqual(bp.close_hint(0.85, 1.04)['tier'], 'watch')   # 水差 0.19
+
+    def test_missing_or_inverted(self):
+        self.assertEqual(bp.close_hint(None, 1.00)['tier'], 'watch')
+        self.assertEqual(bp.close_hint(0.80, None)['tier'], 'watch')
+        self.assertEqual(bp.close_hint(1.05, 0.85)['tier'], 'watch')   # 倒挂
+
+    def test_line_move_does_not_decide(self):
+        # 同样收盘水位，盘口升/降/不动都判同一档
+        for ol, cl in ((-0.50, -0.25), (-0.50, -0.75), (-0.50, -0.50)):
+            h = bp.close_hint(0.80, 1.05, close_line=cl, open_line=ol)
+            self.assertEqual(h['tier'], 'buy')
+            self.assertEqual(h['settle'], 'close')
+            self.assertEqual(h['close_gap'], 0.25)
+
+    def test_label_uses_team_name(self):
+        h = bp.close_hint(0.80, 1.10, buy_team='曼联', close_line=-0.50, open_line=-0.50)
+        self.assertEqual(h['label'], '收盘可买 曼联')
+        self.assertEqual(bp.close_hint(0.95, 1.10, buy_team='曼联')['label'], '观察 曼联（不下注）')
+        self.assertEqual(bp.close_hint(0.80, 1.10)['label'], '收盘可买')
+
+    def test_close_tier_meta(self):
+        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 2197)
+        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 7029)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 56.19)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 49.89)
+        self.assertEqual(bp.CLOSE_MAX_WATER, 0.85)
+        self.assertEqual(bp.CLOSE_MIN_GAP, 0.20)
+
 
 @unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
                      '本地无七季缓存，跳过全量回放（云主机上跑）')
@@ -162,6 +169,72 @@ class FullReplayTests(unittest.TestCase):
                     'D5R': 500, 'D6R': 88, 'D7R': 121, 'D8R': 347}
         for code, cnt in expected.items():
             self.assertEqual(counts[code], cnt, code)
+
+
+@unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
+                     '本地无七季缓存，跳过收盘回放（云主机上跑）')
+class CloseReplayTests(unittest.TestCase):
+    """收盘档七季回放：按收盘盘口 + 收盘水位结算，可买 2,197 注 56.19%、7/7、最低 53.0"""
+
+    def test_close_replay(self):
+        import collections
+        buy = {s: collections.Counter() for s in SEASONS}
+        watch = {s: collections.Counter() for s in SEASONS}
+        n_buy = n_watch = 0
+        for s in SEASONS:
+            for d in DIVS:
+                if d == 'T1':
+                    continue
+                fp = os.path.join(CACHE, f'mmz4281_{s}_{d}.csv')
+                if not os.path.exists(fp):
+                    continue
+                with open(fp, encoding='utf-8-sig') as f:
+                    for r in csv.DictReader(f):
+                        try:
+                            hg, ag = int(r['FTHG']), int(r['FTAG'])
+                            line, ph, pa = float(r['AHh']), float(r['PAHH']), float(r['PAHA'])
+                            cl, cp, ca = float(r['AHCh']), float(r['PCAHH']), float(r['PCAHA'])
+                        except (TypeError, ValueError, KeyError):
+                            continue
+                        code = bp.cell_code(line, ph - 1, pa - 1)
+                        if code is None:
+                            continue
+                        low_home = ph - 1 < pa - 1
+                        cb = cp - 1 if low_home else ca - 1
+                        co = ca - 1 if low_home else cp - 1
+                        if cb <= 0 or co <= 0:
+                            continue
+                        tier, _ = bp.close_tier(cb, co)
+                        u = settle(hg - ag + cl)
+                        if not low_home:
+                            u = -u
+                        key = {1.0: 'fw', 0.5: 'hw', 0.0: 'push', -0.5: 'hl', -1.0: 'fl'}[u]
+                        if tier == 'buy':
+                            n_buy += 1
+                            buy[s][key] += 1
+                        else:
+                            n_watch += 1
+                            watch[s][key] += 1
+        self.assertEqual(n_buy, 2197)
+        self.assertEqual(n_watch, 7029)
+        bc = collections.Counter()
+        for c in buy.values():
+            bc.update(c)
+        wr = winrate((bc['fw'], bc['hw'], bc['hl'], bc['fl']))
+        self.assertAlmostEqual(wr, 56.19, places=2)
+        per = []
+        for s in SEASONS:
+            c = buy[s]
+            if sum(c.values()) == 0:
+                continue
+            per.append(round(winrate((c['fw'], c['hw'], c['hl'], c['fl'])), 1))
+        self.assertEqual(len(per), 7)
+        self.assertTrue(all(v > 50 for v in per), per)
+        self.assertAlmostEqual(min(per), 53.0, places=1)
+        wc = collections.Counter()
+        for c in watch.values():
+            wc.update(c)
+        self.assertAlmostEqual(winrate((wc['fw'], wc['hw'], wc['hl'], wc['fl'])), 49.89, places=2)
 
 
 if __name__ == '__main__':

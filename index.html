@@ -142,9 +142,10 @@ function recommendationHtml(r){
   const buyTeam=p.side==='home'?r.home:r.away,otherTeam=p.side==='home'?r.away:r.home;
   const ruleBadge='';
   const tier=p.final?p.final.tier:null;
-  const fLabel=tier==='strong'?`信号强 · 维持 ${buyTeam}`:tier==='weak'?`信号弱 · 维持 ${buyTeam}`:tier==='drop'?'放弃':(p.final?(p.final.verdict||'待定'):'');
-  const lvl=tier==='strong'?'s':tier==='weak'?'b':'c';
-  const fin=p.final?`<span class="rec-final ${lvl}">临场提示 · 开赛前1小时（${p.final.due}）｜${esc(fLabel)}</span>`:'';
+  const clText=(p.final&&p.final.line!=null&&p.final.buy_water!=null)?`收盘 ${p.final.line>0?'客让':'主让'} ${Math.abs(p.final.line).toFixed(2)} 球 · 水位 ${Number(p.final.buy_water).toFixed(2)}`:'收盘';
+  const fLabel=tier==='buy'?`收盘可买 · ${buyTeam}｜${clText}`:tier==='watch'?`观察 · 不下注 ${buyTeam}｜${clText}`:(p.final?(p.final.verdict||'待定'):'');
+  const lvl=tier==='buy'?'s':'b';
+  const fin=p.final?`<span class="rec-final ${lvl}">临场提示 · 开赛前20分钟（${p.final.due}）｜${esc(fLabel)}</span>`:'';
   return `<div class="recommendation-v2 selected"><span class="rec-label">模型推荐</span><span class="rec-direction">${side} ${esc(team)}</span><span class="rec-market">盘口 ${p.line>0?'客让':'主让'} ${Math.abs(p.line).toFixed(2)} 球</span>${ruleBadge}${fin}</div>`}
  return '<div class="recommendation-v2"><span class="rec-label">本场观察</span><span class="rec-direction">暂无推荐</span><span class="rec-reason">未触发模型推荐，或该场不在本期推荐范围。</span></div>'}
 function asianKey(league,home,away){return `${league}|${home.replace(/\s/g,'')}|${away.replace(/\s/g,'')}`}

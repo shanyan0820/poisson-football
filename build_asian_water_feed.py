@@ -122,10 +122,10 @@ def structure_confidence(base: dict, div: str) -> dict:
 
 # 临场信号（收盘/最近观测）：收盘我方仍低水且 |水位差| >= 0.20 -> 存活
 FINAL_RULE = {
-    'when': '开赛前 1 小时',
-    'basis': 'hint_only',
-    'note': '开球前 1 小时按当时盘口与水位给出一条提示（维持/放弃），只作预警参考，'
-            '赛后统计一律按初盘锁定值与初盘水位结算。',
+    'when': '开赛前 20 分钟（T−20 首采、T−8 复核）',
+    'basis': 'close',
+    'note': '开球前 20 分钟按收盘盘口与收盘水位给出结论，开球前 8 分钟再复核一次；'
+            '判“可买”的场次按收盘盘口 + 收盘水位结算，其余仅标注不下注。',
 }
 
 
@@ -244,12 +244,15 @@ CLOSING_CASES = {
 }
 
 
+LATE_MAX_LEAD = 0.5   # 只有开赛前 30 分钟内的观测才算收盘观测
+
+
 def _final_due(date: str, time: str) -> str:
     try:
-        dt = datetime.fromisoformat(f"{date}T{time}") - timedelta(hours=1)
+        dt = datetime.fromisoformat(f"{date}T{time}") - timedelta(minutes=20)
         return dt.strftime('%m-%d %H:%M')
     except (ValueError, TypeError):
-        return '开赛前 1 小时'
+        return '开赛前 20 分钟'
 
 
 def closing_case(buy_is_giver: bool, open_line: float, close_line: float,
@@ -353,15 +356,18 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         role = POOL_CELLS[rule_code]['role'] if rule_code else None
         info = late.get(r.get('match_id') or '')
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
-        if info and info['lead_hours'] <= 1.5 + 1e-9:
+        if info and info['lead_hours'] <= LATE_MAX_LEAD + 1e-9:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
-            hint = close_hint(line, info['line'], rec['buy_water'], f_buy,
-                              buy_team=_cn(buy_team), other_team=_cn(other_team), role=role)
+            f_other = info['away_water'] if side == 'home' else info['home_water']
+            hint = close_hint(f_buy, f_other, buy_team=_cn(buy_team),
+                              close_line=info['line'], open_line=line)
             label = hint['label']
             rec['final'].update({'status': 'ready', 'tier': hint['tier'],
                                  'verdict': label, 'label': label, 'why': hint['why'],
                                  'side': side, 'line': info['line'],
                                  'buy_water': round(f_buy, 2),
+                                 'other_water': round(f_other, 2),
+                                 'close_gap': hint['close_gap'], 'settle': 'close',
                                  'lead_hours': info['lead_hours']})
         else:
             passed = False
@@ -375,12 +381,13 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                      'verdict': '缺最终推荐（无临场采集，沿用初盘）'})
             else:
                 rec['final'].update({'status': 'pending', 'verdict': '待定（暂按初盘）'})
-        # 只有真正的临场采集（开球前约 1 小时）才作为「临场提示」展示，
-        # 更早的快照（lead_hours 远大于 1.5）只用于冻结初盘，不得冒充临场。
-        if info and info['lead_hours'] <= 1.6 + 1e-9:
+        # 只有真正的临场采集（开球前 30 分钟内）才作为「临场提示」展示，
+        # 更早的快照只用于冻结初盘，不得冒充收盘。
+        if info and info['lead_hours'] <= LATE_MAX_LEAD + 1e-9:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
-            hint = close_hint(line, info['line'], rec['buy_water'], buy_late,
-                              buy_team=_cn(buy_team), other_team=_cn(other_team), role=role)
+            other_late = info['away_water'] if side == 'home' else info['home_water']
+            hint = close_hint(buy_late, other_late, buy_team=_cn(buy_team),
+                              close_line=info['line'], open_line=line)
             label = hint['label']
             move = ('升盘' if abs(info['line']) > abs(line) + 1e-9
                     else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
@@ -392,8 +399,11 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 'spread': info['spread'], 'buy_water': round(buy_late, 2),
                 'move': move, 'water_move': water_move,
                 'tier': hint['tier'], 'verdict': label, 'label': label, 'why': hint['why'],
+                'settle': 'close', 'other_water': round(other_late, 2),
+                'close_gap': hint['close_gap'],
                 'plain': (f"{_cn(buy_team)} 盘口 {line_txt}，水位 "
-                          f"{rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}）→ {label}"),
+                          f"{rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}），"
+                          f"对方 {other_late:.2f}（水差 {abs(buy_late-other_late):.2f}）→ {label}"),
             }
         items.append(rec)
 

@@ -48,6 +48,17 @@
   <p class="hint" id="bt-note">—</p>
   <div class="warning">历史回测与上方上线后的实盘结算分开呈现，互不混算；历史成绩不代表未来收益。</div>
 </section>
+<section class="card">
+  <div class="step">04 / 临场盘口结算</div><h2 class="section-title">按收盘价结算 · 实盘</h2>
+  <div class="season-metrics">
+    <div class="season-metric"><b id="close-buy-n">—</b><span>可买（已结算）</span></div>
+    <div class="season-metric"><b id="close-buy-rate">—</b><span>可买赢盘率</span></div>
+    <div class="season-metric"><b id="close-watch-n">—</b><span>观察（对照）</span></div>
+    <div class="season-metric"><b id="close-watch-rate">—</b><span>观察组赢盘率</span></div>
+  </div>
+  <p class="hint" id="close-note">—</p>
+  <div class="match-list" id="close-list"></div>
+</section>
 <p class="footer">老杨足球实验室 · 数据复盘与概率研究，不构成投注建议</p>
 </div>
 </main>
@@ -81,6 +92,25 @@ function render(){
  const sorted=[...rows].sort((a,b)=>!!a.result-!!b.result||`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('match-list').innerHTML=sorted.map(matchHtml).join('');$('no-matches').classList.toggle('hidden',rows.length>0);
 }
+function closeHtml(x){
+ const line=x.close_line==null?'—':x.close_line>0?`客让 ${num(x.close_line).toFixed(2)} 球`:x.close_line<0?`主让 ${Math.abs(num(x.close_line)).toFixed(2)} 球`:'平手';
+ const name=resultName[x.close_result]||'—';
+ const cls=/win/.test(x.close_result||'')?'result-win':/loss/.test(x.close_result||'')?'result-loss':'result-push';
+ const tag=x.close_tier==='buy'?'可买':'观察';
+ const team=x.side==='home'?x.home:x.away;
+ return`<article class="match-item"><div class="match-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn)}</span><span class="match-status ${cls}">${name}</span><span class="match-status pending">${tag}</span></div><div class="match-teams"><span class="match-home">${esc(x.home)}</span><span class="match-vs">VS</span><span class="match-away">${esc(x.away)}</span></div><div class="match-meta"><div><span>收盘盘口</span><b>${line}</b></div><div><span>推 ${esc(team)} · 水位</span><b>${x.close_water==null?'—':num(x.close_water).toFixed(2)}</b></div><div><span>比分 · 结算</span><b>${esc(x.score||'—')} · ${name}</b></div></div></article>`;
+}
+function renderClose(){
+ const cb=DATA.close_basis;if(!cb)return;
+ const buy=cb.by_tier.buy,watch=cb.by_tier.watch;
+ $('close-buy-n').textContent=buy.n||0;
+ $('close-buy-rate').textContent=buy.win_rate==null?'—':buy.win_rate.toFixed(2)+'%';
+ $('close-watch-n').textContent=watch.n||0;
+ $('close-watch-rate').textContent=watch.win_rate==null?'—':watch.win_rate.toFixed(2)+'%';
+ $('close-note').textContent=`收盘档按开赛前采集的收盘盘口与收盘水位结算，与初盘口径并列、互不混算。已结算可买 ${buy.n} 场${buy.win_rate==null?'':'（赢盘 '+buy.win_rate.toFixed(2)+'%）'}，观察对照 ${watch.n} 场${watch.win_rate==null?'':'（赢盘 '+watch.win_rate.toFixed(2)+'%）'}；观察组只作对照，不计入下注。`;
+ const rows=(cb.items||[]).slice(0,12);
+ $('close-list').innerHTML=rows.length?rows.map(closeHtml).join(''):'<div class="empty">还没有已结算的收盘档场次。</div>';
+}
 async function init(){try{
  const response=await fetch('data/asian_water_results.json?'+Date.now());if(!response.ok)throw new Error('赛后统计数据暂时无法读取');DATA=await response.json();
  if(DATA.version!=='asian-water-results-v1')throw new Error('统计版本不一致');
@@ -88,7 +118,7 @@ async function init(){try{
  $('league').innerHTML='<option value="ALL">全部联赛</option>'+Object.entries(names).sort((a,b)=>a[1].localeCompare(b[1],'zh-CN')).map(([id,name])=>`<option value="${id}">${esc(name)}</option>`).join('');
  const b=DATA.backtest;$('bt-n').textContent=b.n.toLocaleString();$('bt-rate').textContent=b.effective_win_rate.toFixed(2)+'%';$('bt-net').textContent=signed(b.net_wins);$('bt-seasons').textContent=`${b.positive_seasons}/${b.seasons}`;
  $('bt-note').textContent=`七季最低单季赢盘率 ${b.lowest_season_rate.toFixed(2)}%；赢盘率按扣走盘计算。`;
- $('updated').textContent=`赛果更新：${DATA.generated_at.replace('T',' ').replace('+00:00',' UTC')}`;
+ $('updated').textContent=`赛果更新：${DATA.generated_at.replace('T',' ').replace('+00:00',' UTC')}`;renderClose();
  $('content').classList.remove('hidden');render();
  }catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block'}finally{$('loading').classList.add('hidden')}}
 $('league').addEventListener('change',render);init();

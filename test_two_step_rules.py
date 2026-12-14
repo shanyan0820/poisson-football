@@ -1,5 +1,8 @@
-import sys, unittest
-sys.path.insert(0, '/home/user/Doubao/chats/38418163557338370/poisson-football')
+import os, sys, unittest
+_LOCAL_ROOT = '/home/user/Doubao/chats/38418163557338370/poisson-football'
+# 云主机上补一个兜底路径；必须 append，否则会把仓库里更新的同名模块遮住。
+if os.path.isdir(_LOCAL_ROOT) and _LOCAL_ROOT not in sys.path:
+    sys.path.append(_LOCAL_ROOT)
 import two_step_rules as T
 
 class TestMatch(unittest.TestCase):

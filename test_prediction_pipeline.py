@@ -745,7 +745,7 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn('rule.name', html)
         self.assertNotIn('rec-late', html)
         self.assertNotIn('closing_plan.plain', html)
-        self.assertIn('临场提示 · 开赛前1小时', html)
+        self.assertIn('临场提示 · 开赛前20分钟', html)
         self.assertIn('rec-final', html)
         self.assertNotIn('水位差推荐', html)
         self.assertNotIn('水位差', html)
@@ -1005,12 +1005,12 @@ class ClosingPlanTests(unittest.TestCase):
 
 
 class FinalRecommendationTests(unittest.TestCase):
-    """开赛前 1 小时的最终推荐：写入 feed、台账按最终推荐结算，放弃则不计入。"""
+    """开赛前 20 分钟的最终推荐：写入 feed、台账按最终推荐结算，放弃则不计入。"""
 
     def test_final_due_and_pending(self):
         import build_asian_water_feed as feed
-        self.assertEqual(feed._final_due('2026-12-10', '22:00'), '12-10 21:00')
-        self.assertEqual(feed.FINAL_RULE['when'], '开赛前 1 小时')
+        self.assertEqual(feed._final_due('2026-12-10', '22:00'), '12-10 21:40')
+        self.assertEqual(feed.FINAL_RULE['when'], '开赛前 20 分钟（T−20 首采、T−8 复核）')
 
     def test_final_ready_when_snapshot_within_hour(self):
         import csv, tempfile, json
@@ -1019,7 +1019,7 @@ class FinalRecommendationTests(unittest.TestCase):
         lock = Path('locked_open.csv')
         rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
         target = next(r for r in rows if r.get('final') == '1')
-        log_rows = [{'match_id': target['match_id'], 'lead_hours': '0.8', 'Div': target['Div'],
+        log_rows = [{'match_id': target['match_id'], 'lead_hours': '0.4', 'Div': target['Div'],
                      'pin_live_line': target['pin_open_line'],
                      'pin_live_h': target['pin_open_h'], 'pin_live_a': target['pin_open_a']}]
         with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8-sig') as fh:
@@ -1029,8 +1029,8 @@ class FinalRecommendationTests(unittest.TestCase):
         items = [x for x in data['items'] if x.get('match_id') == target['match_id']]
         self.assertTrue(items)
         self.assertEqual(items[0]['final']['status'], 'ready')
-        self.assertTrue(items[0]['final']['verdict'].startswith(('信号强', '信号弱', '反买', '放弃')))
-        self.assertIn(items[0]['final']['tier'], ('strong', 'weak', 'reverse', 'drop'))
+        self.assertTrue(items[0]['final']['verdict'].startswith(('收盘可买', '观察')))
+        self.assertIn(items[0]['final']['tier'], ('buy', 'watch'))
 
     def test_missed_final_marked_missing(self):
         import build_asian_water_feed as feed

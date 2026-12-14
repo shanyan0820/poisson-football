@@ -133,6 +133,41 @@ def result_index(archive: dict, team_en: dict) -> tuple[dict, dict, set]:
     return index, loose, postponed
 
 
+def settle_close(item: dict, actual: dict) -> dict | None:
+    """收盘档结算：用临场采集冻结的收盘盘口 + 收盘水位重算一次，与初盘结算并列而不替换。"""
+    fin = item.get("final") or {}
+    if fin.get("settle") != "close" or fin.get("line") is None or fin.get("buy_water") is None:
+        return None
+    hg, ag = actual["home_goals"], actual["away_goals"]
+    home_unit = settle_home(hg - ag + float(fin["line"]))
+    unit = home_unit if item["side"] == "home" else -home_unit
+    water = float(fin["buy_water"])
+    return {
+        "close_tier": fin.get("tier"), "close_line": float(fin["line"]),
+        "close_water": water, "close_gap": fin.get("close_gap"),
+        "close_lead": fin.get("lead_hours"),
+        "close_result": RESULT_NAME[unit],
+        "close_profit": round(unit * water if unit > 0 else unit, 4),
+        "close_win_eq": 1.0 if unit == 1 else 0.5 if unit == 0.5 else 0.0,
+        "close_loss_eq": 1.0 if unit == -1 else 0.5 if unit == -0.5 else 0.0,
+        "close_push_eq": 1.0 if unit == 0 else 0.0,
+    }
+
+
+def summarize_close(items: list[dict]) -> dict:
+    rows = [x for x in items if x.get("close_result")]
+    wins = sum(x["close_win_eq"] for x in rows)
+    losses = sum(x["close_loss_eq"] for x in rows)
+    pushes = sum(x["close_push_eq"] for x in rows)
+    counts = {name: sum(x["close_result"] == name for x in rows) for name in RESULT_NAME.values()}
+    return {
+        "n": len(rows), "effective": round(wins + losses, 4),
+        "win_rate": round(100 * wins / (wins + losses), 4) if wins + losses else None,
+        "net_wins": round(wins - losses, 4), "push": pushes,
+        "profit": round(sum(float(x.get("close_profit") or 0) for x in rows), 4), **counts,
+    }
+
+
 def settle_item(item: dict, actual: dict) -> dict:
     """按初盘锁定值结算（唯一口径）。最终推荐只作提示记录，不改变结算。"""
     hg, ag = actual["home_goals"], actual["away_goals"]
@@ -140,13 +175,17 @@ def settle_item(item: dict, actual: dict) -> dict:
     unit = home_unit if item["side"] == "home" else -home_unit
     result = RESULT_NAME[unit]
     profit = unit * item["buy_water"] if unit > 0 else unit
-    return {
+    out = {
         **item, "score": f"{hg}-{ag}", "result": result, "basis": "open",
         "final_hint": (item.get("final") or {}).get("verdict"),
         "profit": round(profit, 4), "win_eq": 1.0 if unit == 1 else 0.5 if unit == 0.5 else 0.0,
         "loss_eq": 1.0 if unit == -1 else 0.5 if unit == -0.5 else 0.0,
         "push_eq": 1.0 if unit == 0 else 0.0,
     }
+    close = settle_close(item, actual)
+    if close:
+        out.update(close)
+    return out
 
 
 def summarize(items: list[dict]) -> dict:
@@ -174,8 +213,10 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             frozen[old["key"]] = dict(old)
         else:
             pending_old.setdefault(old["key"], dict(old))
+    feed_finals = {}
     for raw in feed.get("items", []):
         item = freeze_item(raw, feed.get("generated_at") or "")
+        feed_finals[item["key"]] = item.get("final")
         # 已冻结的初盘、方向、水位不得被后续采集覆盖。
         frozen.setdefault(item["key"], item)
     # 未结算的旧推荐：新 feed 里没有同一场时继续保留，避免丢记录。
@@ -185,6 +226,10 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     actuals, loose, postponed = result_index(archive, team_en)
     items = []
     for old in frozen.values():
+        # 老台账冻结时还没有收盘信息：若本次 feed 仍带该场的收盘盘口/水位，补一次收盘结算。
+        alt = feed_finals.get(old["key"])
+        if alt and alt.get("settle") == "close" and (old.get("final") or {}).get("settle") != "close":
+            old = {**old, "final": alt}
         home_en = team_en.get(old["home"], old["home"])
         away_en = team_en.get(old["away"], old["away"])
         key = (old["league"], old["date"], norm(home_en), norm(away_en))
@@ -204,6 +249,14 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     by_league = {}
     for league in sorted({x["league"] for x in items}):
         by_league[league] = summarize([x for x in items if x["league"] == league])
+    close_rows = [x for x in items if x.get("close_result")]
+    close_summary = summarize_close(close_rows)
+    by_tier = {t: summarize_close([x for x in close_rows if x.get("close_tier") == t])
+               for t in ("buy", "watch")}
+    close_items = [{k: x.get(k) for k in ("league", "league_cn", "date", "time", "home", "away",
+                                          "side", "close_tier", "close_line", "close_water",
+                                          "close_gap", "close_lead", "score", "close_result")}
+                   for x in sorted(close_rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
@@ -213,6 +266,11 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         "by_version": {v: summarize([x for x in items if x.get("rule_version") == v])
                        for v in ("base-pool-v3", "v1-legacy")},
         "by_league": by_league, "items": items,
+        "close_basis": {
+            "version": "close-basis-v1",
+            "settle_basis": "收盘盘口 + 收盘水位（开赛前 20 分钟首采、8 分钟复核）",
+            "summary": close_summary, "by_tier": by_tier, "items": close_items,
+        },
     }
 
 

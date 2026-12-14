@@ -1,8 +1,9 @@
-"""开赛前 1 小时采集：只采"已推荐且已到点"的场次，然后增量重算并发布。
+"""临场采集：把采集点压到开赛前 20 分钟，并在开赛前 8 分钟再复核一次。
 
 判定规则：
-  · 开球前一小时（T-60 分钟）为采集点；错过 50 分钟以上视为本轮已过期，不再补采。
-  · 某场若日志里已有 lead_hours ≤ 1.5 的观测，视为已拿到最终盘，不重复采集。
+  · 第一次采集点 T-20 分钟（lead ≤ 22 分钟即可采，留给调度抖动）；
+  · 第二次复核点 T-8 分钟（lead ≤ 8.5 分钟），用更贴开赛的盘口覆盖上一次观测；
+  · 开赛前 2 分钟内不再采（来不及发布）；同一采集点不重复采。
 """
 import csv
 import sys
@@ -11,8 +12,10 @@ from pathlib import Path
 
 LOCK = Path('locked_open.csv')
 LOG = Path('yapan_log.csv')
-WINDOW_LATE = timedelta(minutes=50)   # 到点后最多补采 50 分钟
-PRE = timedelta(minutes=60)           # 采集点 = 开球前 60 分钟
+FIRST_LEAD = 22.0    # 首采：开球前 22 分钟以内
+REFRESH_LEAD = 8.5   # 复核：开球前 8.5 分钟以内
+STOP_LEAD = 2.0      # 开球前 2 分钟内不再采
+PRE = timedelta(minutes=20)   # 展示口径：临场点 = 开球前 20 分钟
 
 
 def kickoffs():
@@ -31,24 +34,48 @@ def kickoffs():
     return out
 
 
-def captured():
-    got = set()
+def last_lead():
+    """每场已采到的最近一次观测（最贴近开赛的 lead，单位分钟）。"""
+    got = {}
     if not LOG.exists():
         return got
     for r in csv.DictReader(LOG.open(encoding='utf-8-sig')):
         try:
-            if float(r['lead_hours']) <= 1.5:
-                got.add(r['match_id'])
+            lead = float(r['lead_hours']) * 60
         except (ValueError, KeyError):
             continue
+        mid = r.get('match_id') or ''
+        if not mid:
+            continue
+        if mid not in got or lead < got[mid]:
+            got[mid] = lead
     return got
+
+
+def captured():
+    return {k for k, lead in last_lead().items() if lead <= REFRESH_LEAD + 1.0}
+
+
+def need_scan(lead_min, obs_min):
+    """lead_min：距开赛分钟；obs_min：已有观测距开赛分钟（None 表示没采过）。"""
+    if lead_min < STOP_LEAD:
+        return False
+    if obs_min is None or obs_min > FIRST_LEAD + 2:
+        return lead_min <= FIRST_LEAD + 2
+    if obs_min > REFRESH_LEAD + 1:
+        return lead_min <= REFRESH_LEAD + 1
+    return False
 
 
 def due(now=None):
     now = now or datetime.now()
-    got = captured()
-    return [m for m in kickoffs()
-            if m['match_id'] not in got and PRE * 0 - PRE <= (m['ko'] - PRE) - now <= WINDOW_LATE]
+    obs = last_lead()
+    out = []
+    for m in kickoffs():
+        lead_min = (m['ko'] - now).total_seconds() / 60
+        if need_scan(lead_min, obs.get(m['match_id'])):
+            out.append(m)
+    return out
 
 
 def main() -> int:

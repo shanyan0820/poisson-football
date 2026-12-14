@@ -1,10 +1,14 @@
-"""底池 v3 规则模块（初盘推荐 + 收盘提示）
+"""底池 v3 规则模块（初盘推荐 + 收盘档）
 
-初盘：命中 12 个格子之一 -> 推荐，方向买低水方，结算按初盘盘口 + 初盘水位。
-收盘：只做临场提示，不改结算。按七季 9,833 场收盘结算统计，唯一稳定可用格是
-      「收盘盘口不动 + 我方水位降 ≥0.02」，500 注 56.55%、7/7 季过 50、最低季 52.4；
-      其余状态（盘口升/降、水位升/平）收盘结算全在 47~51%，一律提示放弃；
-      反手没有可做格（最高反手格 51.95% 且只 2/7 季过 50），不输出反手。
+初盘：命中 11 个格子之一 -> 推荐，方向买低水方，结算按初盘盘口 + 初盘水位。
+
+收盘：按收盘盘口 + 收盘水位结算（basis=close），全池一条规则，不看格、不看角色、
+      不看盘口走向（升/降/翻/不动）：
+        推荐方收盘水位 ≤0.85 且 收盘水差 ≥0.20 -> 可买 buy   2,197 注 56.19%、7/7、最低季 53.0
+        其余                                  -> 观察 watch 7,029 注 49.89%、4/7、最低季 48.5
+        反手买高水方 43.81%、0/7。
+      逐格专属档、以及旧的“角色 × 盘口走向”四档已下线：收盘价结算下它们在格内
+      无区分力，或只在某几格里凑巧过关，拼成组合即掉档。
 
 格子编码：
   S<档><角色>  浅盘 0.25/0.50/0.75/1.00 × R=受让方低水 / G=让球方低水，水差 ≥0.20
@@ -18,8 +22,6 @@ from __future__ import annotations
 
 EPS = 1e-9
 WATER_EPS = 0.005          # 水位“不动”容差（与盘口无关）
-CLOSE_RISE_MAX = 0.02      # 强档允许的升水上限：我方水位升不超过 0.02 仍算“没有明显升水”
-CLOSE_RISE_SOFT = 0.10     # 弱档允许的升水上限：不超过 0.10 仍算可维持，超过即放弃
 
 LEAGUE_ALLOWED = {'E0', 'E1', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2',
                   'F1', 'F2', 'N1', 'P1', 'B1', 'SC0', 'G1'}   # 土超 T1 不进
@@ -102,11 +104,22 @@ def judge(league: str, line: float, home_odds: float, away_odds: float,
             'spread': abs(hw - aw)}
 
 
-# ------------------------------------------------------------------ 收盘提示
+# ------------------------------------------------------------------ 收盘档（收盘价结算）
+
+CLOSE_MAX_WATER = 0.85      # 低水方（推荐方）收盘水位上限
+CLOSE_MIN_GAP = 0.20        # 收盘两边水位差下限
+
+# 七季 1920~2526 底池内 9,226 注，按收盘盘口 + 收盘水位结算
+CLOSE_TIERS = {
+    'buy': {'name': '收盘可买', 'n': 2197, 'wr': 56.19, 'pos': '7/7', 'low': 53.0},
+    'watch': {'name': '观察不下注', 'n': 7029, 'wr': 49.89, 'pos': '4/7', 'low': 48.5},
+}
+CLOSE_BASIS = 'close'
 
 
 def line_move(open_line: float, close_line: float) -> str:
-    """收盘盘口相对初盘的走向：flat 不变 / up 升盘（让球方让更多）/ down 降盘 / flip 翻盘。"""
+    """收盘盘口相对初盘的走向：flat 不变 / up 升盘（让球方让更多）/ down 降盘 / flip 翻盘。
+    只用于展示“盘口怎么动”，不参与收盘档判定。"""
     if abs(close_line - open_line) < EPS:
         return 'flat'
     if open_line == 0 or close_line == 0:
@@ -116,52 +129,55 @@ def line_move(open_line: float, close_line: float) -> str:
     return 'up' if abs(close_line) > abs(open_line) + EPS else 'down'
 
 
-CLOSE_TIERS = {
-    'strong': {'name': '信号强', 'n': 1607, 'wr': 54.76, 'pos': '7/7', 'low': 51.3},
-    'weak': {'name': '信号弱', 'n': 2189, 'wr': 53.40, 'pos': '6/7', 'low': 50.0},
-    'drop': {'name': '放弃', 'n': 5430, 'wr': None, 'pos': None, 'low': None},
-}
+def close_gap(close_buy: float, close_other: float) -> float:
+    """收盘两边水位差（香港水位绝对差）。"""
+    return abs(float(close_buy) - float(close_other))
 
 
-def close_tier(open_line: float, close_line: float, open_buy: float,
-               close_buy: float, role: str | None = None) -> tuple[str, str]:
-    """收盘四档（七季 9,833 注收盘结算统计）：
+def close_tier(close_buy: float | None, close_other: float | None,
+               role: str | None = None) -> tuple[str, str]:
+    """收盘两档，按收盘盘口 + 收盘水位结算（七季 9,226 注底池内实测）：
 
-    强档 strong  盘口不动 + 我方升幅 ≤0.02（持平或降水）1,607 注 54.76%、7/7、最低 51.3
-    弱档 weak    我方小幅升水 0.02~0.10（盘口不动或降盘都算）2,189 注 53.40%、6/7、最低季 50.0
-    放弃 drop    其余 5,430 注：升水 >0.10、升盘、翻盘、降盘且我方水位没升（164 注 48.19%）
-    两档可执行合计 3,796 注 53.97%、7/7、最低季 51.0
-                 注：反买档已下线（剔除 S3G 后只剩 1,151 注、4/7 季、最低 47.2，不达逐季门槛）
+    可买 buy   推荐方收盘水位 ≤0.85 且 收盘水差 ≥0.20
+               2,197 注 56.19%、7/7 季过 50、最低季 53.0；反手买高水方 43.81%、0/7
+    观察 watch 其余 7,029 注 49.89%、4/7 季、最低季 48.5（不下注）
+
+    盘口走向（升/降/翻/不动）、角色、格号都不参与判定：这条规则横跨 11 格都成立，
+    起作用的只有“收盘时水位被压得更低、而两边差距拉得更开”。水位倒挂直接落观察。
+    role 仅为兼容旧签名保留，不参与判定。
     """
-    move = line_move(open_line, close_line)
-    rise = close_buy - open_buy
-    if move in ('up', 'flip'):
-        return 'drop', '升盘 / 翻盘'
-    if rise > CLOSE_RISE_SOFT + EPS:
-        return 'drop', '我方升水超过 0.10（升水越大越差）'
-    if move == 'flat' and rise <= CLOSE_RISE_MAX + EPS:
-        return 'strong', '盘口不动 + 我方水位未明显升'
-    if rise > CLOSE_RISE_MAX + EPS:
-        return 'weak', '我方小幅升水（0.02~0.10）'
-    return 'drop', '盘口降且我方水位没升'
+    if close_buy is None or close_other is None:
+        return 'watch', '缺收盘水位，无法判定'
+    cb, co = float(close_buy), float(close_other)
+    if cb <= 0 or co <= 0:
+        return 'watch', '收盘水位非法'
+    if cb >= co - EPS:
+        return 'watch', '收盘水位倒挂（推荐方已变高水）'
+    gap = close_gap(cb, co)
+    if cb <= CLOSE_MAX_WATER + EPS and gap >= CLOSE_MIN_GAP - EPS:
+        return 'buy', f'收盘水位 {cb:.2f} ≤{CLOSE_MAX_WATER:.2f} 且水差 {gap:.2f} ≥{CLOSE_MIN_GAP:.2f}'
+    if cb > CLOSE_MAX_WATER + EPS and gap < CLOSE_MIN_GAP - EPS:
+        return 'watch', f'水位 {cb:.2f} 高于 {CLOSE_MAX_WATER:.2f}，水差 {gap:.2f} 也不足'
+    if cb > CLOSE_MAX_WATER + EPS:
+        return 'watch', f'水位 {cb:.2f} 高于 {CLOSE_MAX_WATER:.2f}'
+    return 'watch', f'水差 {gap:.2f} 不足 {CLOSE_MIN_GAP:.2f}'
 
 
-def close_hint(open_line: float, close_line: float,
-               open_buy: float, close_buy: float,
+def close_hint(close_buy: float | None, close_other: float | None,
                buy_team: str | None = None,
-               other_team: str | None = None,
+               close_line: float | None = None,
+               open_line: float | None = None,
                role: str | None = None) -> dict:
-    """临场提示：信号强维持 / 信号弱维持 / 反买对手 / 放弃（只作预警，不参与结算）。"""
-    tier, why = close_tier(open_line, close_line, open_buy, close_buy, role)
-    out = {'tier': tier, 'why': why, 'line_move': line_move(open_line, close_line),
-           'water_rise': round(close_buy - open_buy, 3)}
-    if tier == 'reverse':
-        out['side'] = 'other'
-        out['label'] = f'反买 {other_team}' if other_team else '反买'
-    elif tier == 'strong':
-        out['label'] = f'信号强 维持 {buy_team}' if buy_team else '信号强'
-    elif tier == 'weak':
-        out['label'] = f'信号弱 维持 {buy_team}' if buy_team else '信号弱'
+    """收盘提示：可买买（按收盘价结算）/ 观察不下注。"""
+    tier, why = close_tier(close_buy, close_other, role)
+    out = {'tier': tier, 'why': why, 'settle': CLOSE_BASIS,
+           'close_line': close_line, 'close_buy': close_buy,
+           'close_gap': (round(close_gap(close_buy, close_other), 2)
+                         if close_buy is not None and close_other is not None else None)}
+    if open_line is not None and close_line is not None:
+        out['line_move'] = line_move(open_line, close_line)
+    if tier == 'buy':
+        out['label'] = f'收盘可买 {buy_team}' if buy_team else '收盘可买'
     else:
-        out['label'] = '放弃'
+        out['label'] = f'观察 {buy_team}（不下注）' if buy_team else '观察不下注'
     return out

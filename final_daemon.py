@@ -1,8 +1,7 @@
-"""常驻调度：一直盯着"开球前 1 小时"这个采集点，到点就跑 final_scan.sh。
+"""常驻调度：盯着开球前 20 分钟（首采）与开球前 8 分钟（复核）两个采集点，到点就跑 final_scan.sh。
 
-每场推荐只有一次采集机会；跑完脚本后该场会被 written 进 yapan_log.csv（lead≈1），
-下一轮判定时自动跳过，不会重复采集。进程若被云主机回收，重开即可（DAILY 12:00 的
-全量发布仍会兜底出推荐清单）。
+每场最多采两次：首采建立收盘观测，复核用更贴开赛的盘口覆盖，feed 取最晚一次。
+进程若被云主机回收，重开即可（每日 15:00 的全量发布仍会兜底出推荐清单）。
 """
 import json
 import subprocess
@@ -14,13 +13,20 @@ import final_scan
 
 
 def seconds_to_next(now: datetime) -> float:
-    got = final_scan.captured()
-    upcoming = [m['ko'] - final_scan.PRE - now for m in final_scan.kickoffs()
-                if m['match_id'] not in got and (m['ko'] - final_scan.PRE - now).total_seconds() > -3000]
-    waits = [x.total_seconds() for x in upcoming if x.total_seconds() > 0]
+    """离下一次采集点还有几秒：首采 T-22、复核 T-8.5，最多睡 60 秒以保证准点。"""
+    obs = final_scan.last_lead()
+    waits = []
+    for m in final_scan.kickoffs():
+        lead_min = (m['ko'] - now).total_seconds() / 60
+        got = obs.get(m['match_id'])
+        if lead_min < final_scan.STOP_LEAD:
+            continue
+        target = final_scan.FIRST_LEAD + 2 if (got is None or got > final_scan.FIRST_LEAD + 2) else final_scan.REFRESH_LEAD + 1
+        waits.append(lead_min - target)
+    waits = [w * 60 for w in waits if w > 0]
     if not waits:
-        return 600
-    return max(60, min(600, min(waits)))
+        return 60
+    return max(10, min(60, min(waits)))
 
 
 def heartbeat(state: str = 'alive') -> None:
