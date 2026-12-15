@@ -1,20 +1,20 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4439,
+ "matches": 4489,
  "cutoff": "2026-12-14",
  "data_through": "2026-12-14",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 182,
-  "unit_profit": -7.35,
-  "roi": -0.0404,
-  "win_eq": 0.478,
+  "n": 183,
+  "unit_profit": -8.35,
+  "roi": -0.0456,
+  "win_eq": 0.4754,
   "counts": {
    "full_win": 69,
    "half_loss": 13,
-   "full_loss": 71,
+   "full_loss": 72,
    "half_win": 18,
    "push": 11
   }
@@ -2795,6 +2795,22 @@
     "主规律"
    ],
    "line_source": "ah"
+  },
+  {
+   "date": "2026-12-12",
+   "league_id": "SWZ",
+   "league_name": "瑞士超",
+   "home": "伯尔尼年轻人",
+   "away": "洛桑",
+   "score": "5-1",
+   "line": -1.25,
+   "side": "away",
+   "result": "full_loss",
+   "profit": -1.0,
+   "sources": [
+    "辅规律"
+   ],
+   "line_source": "odds"
   },
   {
    "date": "2026-12-12",
