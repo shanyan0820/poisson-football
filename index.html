@@ -72,26 +72,28 @@
   <section class="card">
     <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
     <div id="today-list"></div>
-    <p class="hint">平博初盘为每天 15:00 冻结时的盘口；平博临场盘为开赛前 20 分钟的收盘盘口，临场结论按收盘价结算。</p>
+    <p class="hint">平博初盘为每天 15:00 冻结时的盘口；平博临场盘为开赛前 20 分钟采集的盘口。</p>
   </section>
 
   <section class="card">
-    <div class="step">02 / 本赛季初盘赛后统计</div><h2 class="section-title">按初盘价结算</h2>
+    <div class="step">02 / 本赛季初盘赛后统计</div>
     <div class="metrics">
       <div class="metric"><b id="open-net">—</b><span>净胜场次</span></div>
       <div class="metric"><b id="open-rate">—</b><span>赢盘率（扣走盘）</span></div>
+      <div class="metric"><b id="open-settled">—</b><span>已结算场次</span></div>
+      <div class="metric"><b id="open-eff">—</b><span>有效场次</span></div>
     </div>
-    <p class="hint" id="open-note">—</p>
     <div class="scroll" id="open-list"></div>
   </section>
 
   <section class="card">
-    <div class="step">03 / 本赛季临场赛后统计</div><h2 class="section-title">按收盘价结算</h2>
+    <div class="step">03 / 本赛季临场赛后统计</div>
     <div class="metrics">
       <div class="metric"><b id="close-net">—</b><span>净胜场次</span></div>
       <div class="metric"><b id="close-rate">—</b><span>赢盘率（扣走盘）</span></div>
+      <div class="metric"><b id="close-settled">—</b><span>已结算场次</span></div>
+      <div class="metric"><b id="close-eff">—</b><span>有效场次</span></div>
     </div>
-    <p class="hint" id="close-note">—</p>
     <div class="scroll" id="close-list"></div>
   </section>
 
@@ -112,6 +114,7 @@
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>Number(v||0);
+const fmtHalf=v=>{const n=num(v);return Number.isInteger(n)?String(n):n.toFixed(1)};
 const SEASON_START='2026-07-01';
 const RESULT_NAME={full_win:'全赢',half_win:'赢半',push:'走盘',half_loss:'输半',full_loss:'全输'};
 const RESULT_TONE={full_win:'win',half_win:'win',half_loss:'half',full_loss:'loss',push:'push'};
@@ -177,7 +180,8 @@ function renderSeason(results){
  const s=winrate(opens,'result');
  $('open-net').textContent=opens.length?(s.net>0?'+':'')+s.net.toFixed(1):'—';
  $('open-rate').textContent=s.rate==null?'—':s.rate.toFixed(2)+'%';
- $('open-note').textContent=opens.length?`本赛季已结算 ${opens.length} 场，有效 ${s.eff} 场（扣走盘）；明细按时间倒序，可上下滚动查看。`:'本赛季暂无已结算的初盘场次。';
+ $('open-settled').textContent=opens.length?opens.length:'—';
+ $('open-eff').textContent=opens.length?fmtHalf(s.eff):'—';
  const sorted=[...opens].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('open-list').innerHTML=sorted.length?sorted.map(r=>detailHtml(r,'open')).join(''):'<div class="empty">暂无明细</div>';
 
@@ -187,7 +191,8 @@ function renderSeason(results){
  const c=winrate(buys,'close_result');
  $('close-net').textContent=buys.length?(c.net>0?'+':'')+c.net.toFixed(1):'—';
  $('close-rate').textContent=c.rate==null?'—':c.rate.toFixed(2)+'%';
- $('close-note').textContent=buys.length?`本赛季收盘可买已结算 ${buys.length} 场，有效 ${c.eff} 场；另有观察组 ${watches.length} 场仅作对照、不下注。`:`本赛季暂无已结算的收盘可买场次（观察组 ${watches.length} 场仅作对照）。`;
+ $('close-settled').textContent=buys.length?buys.length:'—';
+ $('close-eff').textContent=buys.length?fmtHalf(c.eff):'—';
  const csorted=[...buys].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('close-list').innerHTML=csorted.length?csorted.map(r=>detailHtml(r,'close')).join(''):'<div class="empty">暂无明细</div>';
 }
