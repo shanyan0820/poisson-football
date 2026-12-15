@@ -17,7 +17,7 @@
       "side":"home","buy_water":0.81,"other_water":1.02,"rest":8,
       "confidence":{"level":"B","label":"中","stars":2,"hist_rate":55.8}}
   ],
-  "watch": [{"league":"T1","home":"...","away":"...","spread":0.17}]
+  "watch": [{"league":"N1","home":"...","away":"...","spread":0.17}]
 }
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ LEAGUE_CN = {
     'E0': '英超', 'E1': '英冠', 'SP1': '西甲', 'SP2': '西乙',
     'I1': '意甲', 'I2': '意乙', 'D1': '德甲', 'D2': '德乙',
     'F1': '法甲', 'F2': '法乙', 'N1': '荷甲', 'P1': '葡超',
-    'B1': '比甲', 'SC0': '苏超', 'G1': '希腊超', 'T1': '土超',
+    'B1': '比甲', 'SC0': '苏超', 'G1': '希腊超',
 }
 
 # 底池 v3 · 12 个格子 · 15 联赛 · 7 季 · 平博初盘 · 扣走盘
@@ -92,12 +92,7 @@ STRUCTURE_RULE = {
     'note': '主让 0.5 + 客队低水 + 水位差 0.20~0.45（15 联赛，剔荷甲该格）',
     'exclude_div': ['N1'],
     'star_bonus': 1, 'max_stars': 4,
-    # 土超结构档配额（2026-12-12 放开）：45 注 55.56%/+0.82%，逐季
-    # 60/85.7/14.3/40/50/53.8/100%，波动极大，只开这一格、不开整个土超。
-    'quota': {
-        'T1': {'n': 45, 'rate': 55.56, 'roi': 0.82,
-               'note': '主让 0.5 + 客队低水 + 水位差 0.20~0.45（土超结构档配额，样本小波动大）'},
-    },
+    'quota': {},   # 土超已彻底剔除（2026-12-15），配额一并清空
 }
 
 
@@ -111,7 +106,7 @@ def is_structure(div: str, line: float, spread_abs: float,
 
 
 def structure_stats(div: str) -> dict:
-    """结构档历史数字：15 联赛用主口径，土超配额用土超自己的。"""
+    """结构档历史数字：15 联赛统一用主口径。"""
     return STRUCTURE_RULE['quota'].get(div, STRUCTURE_RULE)
 
 
@@ -314,6 +309,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
     late = late_signals(log_path) if log_path else {}
     items, watch, open_lines = [], [], []
     for r in rows:
+        if r.get('Div') not in LEAGUE_CN:
+            continue    # 只做 15 个联赛；土超等白名单外联赛（含历史台账残留）一律不进 feed
         try:
             line = float(r['pin_open_line'] or 0)
             hw = float(r['pin_open_h'])
