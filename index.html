@@ -72,7 +72,7 @@
   <section class="card">
     <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
     <div id="today-list"></div>
-    <p class="hint">平博初盘为每天 15:00 冻结时的盘口；平博临场盘为开赛前 20 分钟采集的盘口。</p>
+    <p class="hint">每天 15:00 更新推荐，请注意推荐时盘口，临场前20分钟或有变化</p>
   </section>
 
   <section class="card">
@@ -95,16 +95,6 @@
       <div class="metric"><b id="close-eff">—</b><span>有效场次</span></div>
     </div>
     <div class="scroll" id="close-list"></div>
-  </section>
-
-  <section class="card">
-    <div class="step">04 / 七赛季 15 联赛统计</div><h2 class="section-title">平博初盘 · 近七季回测</h2>
-    <div class="metrics three">
-      <div class="metric"><b id="bt-eff">—</b><span>有效场次</span></div>
-      <div class="metric"><b id="bt-rate">—</b><span>赢盘率</span></div>
-      <div class="metric"><b id="bt-net">—</b><span>净胜场次</span></div>
-    </div>
-    <p class="hint" id="bt-note">—</p>
   </section>
 
   <p class="footer">老杨足球实验室 · 数据复盘与概率研究，不构成投注建议</p>
@@ -196,13 +186,6 @@ function renderSeason(results){
  const csorted=[...buys].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('close-list').innerHTML=csorted.length?csorted.map(r=>detailHtml(r,'close')).join(''):'<div class="empty">暂无明细</div>';
 }
-function renderBacktest(feed){
- const b=feed.backtest||{};
- $('bt-eff').textContent=b.eff==null?'—':num(b.eff).toLocaleString('zh-CN');
- $('bt-rate').textContent=b.rate==null?'—':num(b.rate).toFixed(2)+'%';
- $('bt-net').textContent=b.net==null?'—':(b.net>0?'+':'')+num(b.net).toFixed(1);
- $('bt-note').textContent=`开盘推荐池，近 ${b.seasons||'7/7'} 个赛季全部为正，最低单季 ${num(b.low).toFixed(1)}%；总注数 ${num(b.n).toLocaleString('zh-CN')}（含走盘）。历史回测与实盘结算分开呈现，互不混算。`;
-}
 async function init(){
  try{
   const [fr,rr]=await Promise.all([
@@ -211,7 +194,7 @@ async function init(){
   ]);
   if(!fr.ok||!rr.ok)throw new Error('数据文件读取失败');
   const feed=await fr.json(),results=await rr.json();
-  renderToday(feed);renderSeason(results);renderBacktest(feed);
+  renderToday(feed);renderSeason(results);
   $('updated').textContent='数据更新：'+new Date().toLocaleString('zh-CN',{hour12:false});
   $('content').classList.remove('hidden');
  }catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block';$('updated').textContent='数据读取失败'}
