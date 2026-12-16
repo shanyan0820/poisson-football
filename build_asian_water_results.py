@@ -46,6 +46,48 @@ def loose_key(value) -> str:
     return "".join(sorted(kept))
 
 
+# 采集侧（东球帝）与赛果侧（归档/ESPN）对同一支球队的中文写法常不一致，
+# 只用精确中文名或英文词集会漏结算，这里补一层显式别名。
+TEAM_ALIAS = {
+    "布莱克本流浪者": "Blackburn",
+    "博尔顿流浪者": "Bolton",
+    "西布朗": "West Brom",
+    "尤维斯塔比亚": "Juve Stabia",
+    "尤韦斯塔比亚": "Juve Stabia",
+    "马德拉国民": "Nacional",
+    "葡萄牙国民": "Nacional",
+    "ADO海牙": "Den Haag",
+    "海牙": "Den Haag",
+    "SBV精英": "Excelsior",
+    "鹿特丹精英": "Excelsior",
+    "沙勒鲁瓦": "Charleroi",
+    "威尔郡": "Zulte Waregem",
+}
+
+SUFFIX_WORDS = ("流浪者", "俱乐部", "竞技", "体育")
+
+
+def variants(name, team_en: dict | None = None) -> set:
+    """同一支球队可能出现的多种写法（原样／映射英文／别名／去掉后缀）。"""
+    raw = str(name or "").strip()
+    if not raw:
+        return set()
+    out = {raw}
+    for extra in ((team_en or {}).get(raw), TEAM_ALIAS.get(raw)):
+        if extra:
+            out.add(extra)
+    for suffix in SUFFIX_WORDS:
+        if len(raw) > len(suffix) and raw.endswith(suffix):
+            out.add(raw[: -len(suffix)])
+    return {x for x in out if norm(x)}
+
+
+def same_team(a: set, b: set) -> bool:
+    if a & b:
+        return True
+    return any(loose_key(x) == loose_key(y) and norm(x) and norm(y) for x in a for y in b)
+
+
 def read_json(path: Path, default=None):
     if not path.exists():
         return default
@@ -110,27 +152,46 @@ def freeze_item(raw: dict, feed_generated_at: str) -> dict:
     return item
 
 
-def result_index(archive: dict, team_en: dict) -> tuple[dict, dict, set]:
-    """索引真实赛果：先用联赛＋北京日期＋英文源队名，再用忽略俱乐部前缀的词集合兜底。"""
-    index, loose, postponed = {}, {}, set()
+def result_index(archive: dict, team_en: dict) -> list:
+    """索引真实赛果：联赛＋北京日期＋队名多写法，比分冲突时标歧义不静默选择。"""
+    rows = []
     for record in (archive.get("matches") or {}).values():
         actual = record.get("actual")
         date = str(record.get("kickoff_beijing") or "")[:10] or str((actual or {}).get("date") or "")
-        home = record.get("home_source") or team_en.get(record.get("home")) or record.get("home")
-        away = record.get("away_source") or team_en.get(record.get("away")) or record.get("away")
-        key = (record.get("league_id"), date, norm(home), norm(away))
-        lkey = (record.get("league_id"), date, loose_key(home), loose_key(away))
-        if record.get("result_status") == "postponed" and not actual:
-            postponed.update({key, lkey})
+        homes = variants(record.get("home_source"), team_en) | variants(record.get("home"), team_en)
+        aways = variants(record.get("away_source"), team_en) | variants(record.get("away"), team_en)
+        value = None
+        if actual and actual.get("home_goals") is not None and actual.get("away_goals") is not None:
+            value = {"home_goals": int(actual["home_goals"]), "away_goals": int(actual["away_goals"])}
+        rows.append({
+            "league": record.get("league_id"), "date": date,
+            "home": homes, "away": aways, "value": value,
+            "postponed": record.get("result_status") == "postponed" and value is None,
+        })
+    return rows
+
+
+def lookup_actual(rows: list, league, date, home, away, team_en: dict) -> tuple[dict | None, bool, bool]:
+    """返回（比分, 是否歧义, 是否改期）。"""
+    homes = variants(home, team_en)
+    aways = variants(away, team_en)
+    hits, postponed = [], False
+    for row in rows:
+        if row["league"] != league or row["date"] != date:
             continue
-        if not actual or actual.get("home_goals") is None or actual.get("away_goals") is None:
+        if not (same_team(homes, row["home"]) and same_team(aways, row["away"])):
             continue
-        value = {"home_goals": int(actual["home_goals"]), "away_goals": int(actual["away_goals"])}
-        # 同一键若出现多条不同比分，不静默选择：标成歧义，结算时跳过。
-        for target in (index, loose):
-            k = key if target is index else lkey
-            target[k] = None if k in target and target[k] != value else value
-    return index, loose, postponed
+        if row["postponed"]:
+            postponed = True
+            continue
+        if row["value"]:
+            hits.append(row["value"])
+    if not hits:
+        return None, False, postponed
+    uniq = {(h["home_goals"], h["away_goals"]) for h in hits}
+    if len(uniq) > 1:
+        return None, True, postponed
+    return hits[0], False, postponed
 
 
 def settle_close(item: dict, actual: dict) -> dict | None:
@@ -223,17 +284,15 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     for key, item in pending_old.items():
         frozen.setdefault(key, item)
 
-    actuals, loose, postponed = result_index(archive, team_en)
+    rows = result_index(archive, team_en)
     items = []
     for old in frozen.values():
         # 老台账冻结时还没有收盘信息：若本次 feed 仍带该场的收盘盘口/水位，补一次收盘结算。
         alt = feed_finals.get(old["key"])
         if alt and alt.get("settle") == "close" and (old.get("final") or {}).get("settle") != "close":
             old = {**old, "final": alt}
-        home_en = team_en.get(old["home"], old["home"])
-        away_en = team_en.get(old["away"], old["away"])
-        key = (old["league"], old["date"], norm(home_en), norm(away_en))
-        actual = actuals.get(key) or loose.get((old["league"], old["date"], loose_key(home_en), loose_key(away_en)))
+        actual, ambiguous, postponed = lookup_actual(
+            rows, old["league"], old["date"], old["home"], old["away"], team_en)
         if actual:
             item = settle_item(old, actual)
         else:
@@ -242,7 +301,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             item.setdefault("result", None)
             item.setdefault("score", None)
             item.setdefault("profit", None)
-            item["status_note"] = "postponed" if key in postponed else None
+            item["status_note"] = "postponed" if postponed else "ambiguous" if ambiguous else None
         item["rule_version"] = "base-pool-v3" if item.get("rule") else "v1-legacy"
         items.append(item)
     items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
