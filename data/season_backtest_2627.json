@@ -1,21 +1,21 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 3853,
+ "matches": 4490,
  "cutoff": "2026-12-14",
  "data_through": "2026-12-16",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 181,
-  "unit_profit": -8.26,
+  "n": 183,
+  "unit_profit": -8.35,
   "roi": -0.0456,
-  "win_eq": 0.4751,
+  "win_eq": 0.4754,
   "counts": {
    "full_win": 69,
+   "half_loss": 13,
    "full_loss": 72,
-   "half_loss": 12,
-   "half_win": 17,
+   "half_win": 18,
    "push": 11
   }
  },
@@ -31,6 +31,22 @@
    "side": "away",
    "result": "full_win",
    "profit": 1.13,
+   "sources": [
+    "辅规律"
+   ],
+   "line_source": "odds"
+  },
+  {
+   "date": "2026-08-16",
+   "league_id": "USA",
+   "league_name": "美职联",
+   "home": "休斯敦迪纳摩",
+   "away": "洛杉矶银河",
+   "score": "1-0",
+   "line": -0.75,
+   "side": "away",
+   "result": "half_loss",
+   "profit": -0.5,
    "sources": [
     "辅规律"
    ],
@@ -918,6 +934,22 @@
     "主规律"
    ],
    "line_source": "ah"
+  },
+  {
+   "date": "2026-10-15",
+   "league_id": "USA",
+   "league_name": "美职联",
+   "home": "圣路易斯城",
+   "away": "温哥华白浪",
+   "score": "0-0",
+   "line": -0.25,
+   "side": "away",
+   "result": "half_win",
+   "profit": 0.415,
+   "sources": [
+    "辅规律"
+   ],
+   "line_source": "odds"
   },
   {
    "date": "2026-10-16",
