@@ -241,16 +241,17 @@ CLOSING_CASES = {
 }
 
 
-# 收盘观测门槛：默认 60 分钟内即可（首采提前到 T-60）。
-# 但只对 2026-12-19 21:30 之后采集到的快照生效；此前历史快照仍按 30 分钟门槛判定，
-# 避免新门槛回溯改写既有收盘判定与赛后统计。
+# 收盘观测门槛：60 分钟内即可（首采提前到 T-60）。
+# 按开球时间划线：2026-12-19 18:00 及以后开球的场次用 60 分钟口径，
+# 更早的历史场次仍按 30 分钟口径，避免新门槛回溯改写既有收盘判定与赛后统计。
 LATE_MAX_LEAD = 1.0
 LATE_MAX_LEAD_LEGACY = 0.5
-LATE_RULE_START = '2026-12-19 21:30'
+LATE_RULE_START = '2026-12-19 18:00'
 
 
-def late_lead_limit(snapshot_at: str | None) -> float:
-    return LATE_MAX_LEAD if (snapshot_at or '') >= LATE_RULE_START else LATE_MAX_LEAD_LEGACY
+def late_lead_limit(kickoff: str | None) -> float:
+    """kickoff 形如 '2026-12-19 20:30'；开球时间在划线之后用 60 分钟门槛。"""
+    return LATE_MAX_LEAD if (kickoff or '') >= LATE_RULE_START else LATE_MAX_LEAD_LEGACY
 
 
 def _final_due(date: str, time: str) -> str:
@@ -365,7 +366,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         role = POOL_CELLS[rule_code]['role'] if rule_code else None
         info = late.get(r.get('match_id') or '')
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
-        if info and info['lead_hours'] <= late_lead_limit(info.get('snapshot_at')) + 1e-9:
+        if info and info['lead_hours'] <= late_lead_limit(f"{rec['date']} {rec['time']}") + 1e-9:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
             f_other = info['away_water'] if side == 'home' else info['home_water']
             hint = close_hint(f_buy, f_other, buy_team=_cn(buy_team),
@@ -395,7 +396,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 rec['final'].update({'status': 'pending', 'verdict': '待定（暂按初盘）'})
         # 只有真正的临场采集才作为「临场提示」展示：新规下为开球前 60 分钟内（2026-12-19 21:30 起），
         # 更早的历史快照沿用 30 分钟口径；超出窗口的快照只用于冻结初盘，不得冒充收盘。
-        if info and info['lead_hours'] <= late_lead_limit(info.get('snapshot_at')) + 1e-9:
+        if info and info['lead_hours'] <= late_lead_limit(f"{rec['date']} {rec['time']}") + 1e-9:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             other_late = info['away_water'] if side == 'home' else info['home_water']
             hint = close_hint(buy_late, other_late, buy_team=_cn(buy_team),
