@@ -2,13 +2,13 @@
 
 初盘：命中 11 个格子之一 -> 推荐，方向买低水方，结算按初盘盘口 + 初盘水位。
 
-收盘：按收盘盘口 + 收盘水位结算（basis=close），全池一条规则，不看格、不看角色、
-      不看盘口走向（升/降/翻/不动）：
-        推荐方收盘水位 ≤0.85 且 收盘水差 ≥0.20 -> 可买 buy   2,197 注 56.19%、7/7、最低季 53.0
-        其余                                  -> 观察 watch 7,029 注 49.89%、4/7、最低季 48.5
-        反手买高水方 43.81%、0/7。
-      逐格专属档、以及旧的“角色 × 盘口走向”四档已下线：收盘价结算下它们在格内
-      无区分力，或只在某几格里凑巧过关，拼成组合即掉档。
+收盘：按收盘盘口 + 收盘水位结算（basis=close），判定用「格 × 收盘状态」白名单：
+      收盘状态 = 盘口走向（不动 / 升盘 / 降盘 / 翻盘）+ 水位变化与水位档，共 10 种；
+      白名单 CLOSE_ALLOW 逐格列出可买的状态，命中即 buy，未命中一律 watch（不下注）。
+        命中 6,496 注 53.57%、7/7 季过 50、最低季 51.6
+        未命中 2,730 注 46.08%、0/7 季、最低季 42.2
+      白名单来源：七季逐格拆 11 格 × 10 状态，剔掉「全期 <51% + 有量季≥2 + 偏弱季占比≥50%」
+      的状态，再剔「有量季<2 且全期<45%」的小样本状态。
 
 格子编码：
   S<档><角色>  浅盘 0.25/0.50/0.75/1.00 × R=受让方低水 / G=让球方低水，水差 ≥0.20
@@ -107,13 +107,45 @@ def judge(league: str, line: float, home_odds: float, away_odds: float,
 
 # ------------------------------------------------------------------ 收盘档（收盘价结算）
 
-CLOSE_MAX_WATER = 0.85      # 低水方（推荐方）收盘水位上限
-CLOSE_MIN_GAP = 0.20        # 收盘两边水位差下限
+CLOSE_MAX_WATER = 0.85      # 低水方（推荐方）收盘水位上限（旧口径，仅留档）
+CLOSE_MIN_GAP = 0.20        # 收盘两边水位差下限（旧口径，仅留档）
+
+CLOSE_LOW_MAX = 0.85        # 收盘水位分档：低水 ≤0.85
+CLOSE_MID_MAX = 1.00        # 中水 <1.00；≥1.00 为高水
+CLOSE_MOVE_MIN = 0.03       # 盘不动时水位变化 ≥0.03 才算升/降水
+
+# 收盘档白名单：格 × 收盘状态。命中即「收盘可买」，未命中一律「观察不下注」。
+# 七季 1920~2526 底池内 9,226 注按收盘价结算，剔掉 28 个逐季一致偏弱的状态后：
+#   6,496 注 53.57%，逐季 54/52/53/54/53/53/58，7/7 季过 50，最低季 51.6。
+CLOSE_ALLOW = {
+    'S1R': ('不动·升水', '不动·降水', '不动·持平',
+            '升盘·低水', '升盘·中水', '升盘·高水', '降盘·中水', '翻盘'),
+    'S1G': ('不动·升水', '不动·降水', '不动·持平',
+            '降盘·低水', '降盘·中水', '翻盘'),
+    'S2R': ('不动·升水', '不动·降水', '不动·持平',
+            '升盘·低水', '降盘·低水', '降盘·中水'),
+    'S2G': ('不动·升水', '不动·持平',
+            '升盘·低水', '升盘·中水', '降盘·低水', '降盘·高水'),
+    'S3R': ('不动·升水', '不动·降水', '升盘·高水',
+            '降盘·低水', '降盘·中水', '降盘·高水'),
+    'S4R': ('不动·升水', '不动·降水', '不动·持平',
+            '升盘·低水', '降盘·低水', '降盘·高水'),
+    'S4G': ('不动·降水', '不动·持平', '升盘·低水', '降盘·低水', '降盘·中水'),
+    'D5R': ('不动·降水', '不动·持平', '升盘·低水', '升盘·中水', '升盘·高水',
+            '降盘·中水', '降盘·高水'),
+    'D6R': ('不动·持平', '升盘·低水', '升盘·中水',
+            '降盘·低水', '降盘·中水', '降盘·高水'),
+    'D7R': ('不动·升水', '不动·降水', '升盘·低水', '升盘·中水', '升盘·高水',
+            '降盘·低水', '降盘·中水'),
+    'D8R': ('不动·升水', '不动·降水', '不动·持平', '升盘·低水',
+            '降盘·低水', '降盘·中水', '降盘·高水'),
+}
+CLOSE_ALLOW_STATES = sorted({s for v in CLOSE_ALLOW.values() for s in v})
 
 # 七季 1920~2526 底池内 9,226 注，按收盘盘口 + 收盘水位结算
 CLOSE_TIERS = {
-    'buy': {'name': '收盘可买', 'n': 2197, 'wr': 56.19, 'pos': '7/7', 'low': 53.0},
-    'watch': {'name': '观察不下注', 'n': 7029, 'wr': 49.89, 'pos': '4/7', 'low': 48.5},
+    'buy': {'name': '收盘可买', 'n': 6496, 'wr': 53.57, 'pos': '7/7', 'low': 51.6},
+    'watch': {'name': '观察不下注', 'n': 2730, 'wr': 46.08, 'pos': '0/7', 'low': 42.2},
 }
 CLOSE_BASIS = 'close'
 
@@ -133,6 +165,56 @@ def line_move(open_line: float, close_line: float) -> str:
 def close_gap(close_buy: float, close_other: float) -> float:
     """收盘两边水位差（香港水位绝对差）。"""
     return abs(float(close_buy) - float(close_other))
+
+
+def close_water_level(close_buy: float) -> str:
+    """收盘推荐方水位分档：低水 low / 中水 mid / 高水 high。"""
+    cb = float(close_buy)
+    if cb <= CLOSE_LOW_MAX + EPS:
+        return 'low'
+    if cb < CLOSE_MID_MAX - EPS:
+        return 'mid'
+    return 'high'
+
+
+def close_state(move: str, open_buy: float | None, close_buy: float | None) -> str | None:
+    """收盘状态（10 种）：不动·升水/降水/持平、升盘/降盘 × 低/中/高水、翻盘。
+
+    move 来自 line_move（flat/up/down/flip）；不动档按推荐方水位变化分，
+    升/降盘档按推荐方收盘水位水平分。
+    """
+    if close_buy is None:
+        return None
+    if move == 'flat':
+        if open_buy is None:
+            return '不动·持平'
+        d = round(float(close_buy) - float(open_buy), 2)
+        if d >= CLOSE_MOVE_MIN - EPS:
+            return '不动·升水'
+        if d <= -CLOSE_MOVE_MIN + EPS:
+            return '不动·降水'
+        return '不动·持平'
+    if move == 'flip':
+        return '翻盘'
+    prefix = '升盘' if move == 'up' else '降盘'
+    lvl_cn = {'low': '低水', 'mid': '中水', 'high': '高水'}[close_water_level(close_buy)]
+    return f'{prefix}·{lvl_cn}'
+
+
+def close_tier_state(cell: str | None, state: str | None) -> tuple[str, str]:
+    """收盘两档（白名单口径）：格 + 收盘状态命中白名单即可买，否则观察。
+
+    七季 9,226 注实测：命中 6,496 注 53.57%、7/7 季过 50、最低季 51.6；
+    未命中 2,730 注为观察档（不下注）。
+    """
+    if not state:
+        return 'watch', '缺收盘水位，无法判定'
+    if not cell:
+        return 'watch', '未识别格子，按观察处理'
+    allowed = CLOSE_ALLOW.get(cell) or ()
+    if state in allowed:
+        return 'buy', f'{cell} 收盘状态 {state} 在白名单内'
+    return 'watch', f'{cell} 收盘状态 {state} 不在白名单'
 
 
 def close_tier(close_buy: float | None, close_other: float | None,
@@ -168,15 +250,29 @@ def close_hint(close_buy: float | None, close_other: float | None,
                buy_team: str | None = None,
                close_line: float | None = None,
                open_line: float | None = None,
-               role: str | None = None) -> dict:
-    """收盘提示：可买买（按收盘价结算）/ 观察不下注。"""
-    tier, why = close_tier(close_buy, close_other, role)
+               role: str | None = None,
+               cell: str | None = None,
+               open_buy: float | None = None) -> dict:
+    """收盘提示：命中「格 × 收盘状态」白名单 -> 收盘可买（按收盘价结算），否则观察不下注。
+
+    cell / open_buy 给出时走白名单口径（线上口径）；缺省时退化为旧的水位门槛，仅为兼容。
+    """
+    move = line_move(open_line, close_line) if (open_line is not None and close_line is not None) else None
+    state = None
+    if move and (cell or open_buy is not None):
+        # 线上口径：格 × 收盘状态白名单。格子缺失时一律按观察处理（不放行）。
+        state = close_state(move, open_buy, close_buy)
+        tier, why = close_tier_state(cell, state)
+    else:
+        # 兼容旧签名（只给两边水位），走旧水位门槛，不参与线上判定
+        tier, why = close_tier(close_buy, close_other, role)
     out = {'tier': tier, 'why': why, 'settle': CLOSE_BASIS,
            'close_line': close_line, 'close_buy': close_buy,
+           'cell': cell, 'state': state,
            'close_gap': (round(close_gap(close_buy, close_other), 2)
                          if close_buy is not None and close_other is not None else None)}
-    if open_line is not None and close_line is not None:
-        out['line_move'] = line_move(open_line, close_line)
+    if move:
+        out['line_move'] = move
     if tier == 'buy':
         out['label'] = f'收盘可买 {buy_team}' if buy_team else '收盘可买'
     else:

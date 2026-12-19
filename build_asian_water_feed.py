@@ -358,9 +358,11 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
             f_other = info['away_water'] if side == 'home' else info['home_water']
             hint = close_hint(f_buy, f_other, buy_team=_cn(buy_team),
-                              close_line=info['line'], open_line=line)
+                              close_line=info['line'], open_line=line,
+                              cell=rule_code, open_buy=rec['buy_water'])
             label = hint['label']
             rec['final'].update({'status': 'ready', 'tier': hint['tier'],
+                                 'close_state': hint.get('state'),
                                  'verdict': label, 'label': label, 'why': hint['why'],
                                  'side': side, 'line': info['line'],
                                  'buy_water': round(f_buy, 2),
@@ -385,7 +387,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             other_late = info['away_water'] if side == 'home' else info['home_water']
             hint = close_hint(buy_late, other_late, buy_team=_cn(buy_team),
-                              close_line=info['line'], open_line=line)
+                              close_line=info['line'], open_line=line,
+                              cell=rule_code, open_buy=rec['buy_water'])
             label = hint['label']
             move = ('升盘' if abs(info['line']) > abs(line) + 1e-9
                     else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
@@ -397,6 +400,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 'spread': info['spread'], 'buy_water': round(buy_late, 2),
                 'move': move, 'water_move': water_move,
                 'tier': hint['tier'], 'verdict': label, 'label': label, 'why': hint['why'],
+                'close_state': hint.get('state'),
                 'settle': 'close', 'other_water': round(other_late, 2),
                 'close_gap': hint['close_gap'],
                 'plain': (f"{_cn(buy_team)} 盘口 {line_txt}，水位 "
