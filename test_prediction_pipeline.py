@@ -963,8 +963,8 @@ class FinalRecommendationTests(unittest.TestCase):
 
     def test_final_due_and_pending(self):
         import build_asian_water_feed as feed
-        self.assertEqual(feed._final_due('2026-12-10', '22:00'), '12-10 21:40')
-        self.assertEqual(feed.FINAL_RULE['when'], '开赛前 20 分钟（T−20 首采、T−8 复核）')
+        self.assertEqual(feed._final_due('2026-12-10', '22:00'), '12-10 21:00')  # 首采提前到 T-60
+        self.assertEqual(feed.FINAL_RULE['when'], '开赛前 1 小时内首采（T−60），T−8 复核')
 
     def test_final_ready_when_snapshot_within_hour(self):
         import csv, tempfile, json
