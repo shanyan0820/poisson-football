@@ -144,13 +144,19 @@ class CloseHintTests(unittest.TestCase):
 
     def test_allow_table_covers_all_cells(self):
         self.assertEqual(len(bp.CLOSE_ALLOW), 11)
-        self.assertTrue(all(v for v in bp.CLOSE_ALLOW.values()))
+        # S4G 整格不做收盘可买，白名单为空
+        self.assertEqual(bp.CLOSE_ALLOW['S4G'], ())
+        self.assertTrue(all(v for k, v in bp.CLOSE_ALLOW.items() if k != 'S4G'))
+
+    def test_s4g_never_buy(self):
+        for st in bp.CLOSE_ALLOW_STATES:
+            self.assertEqual(bp.close_tier_state('S4G', st)[0], 'watch', st)
 
     def test_close_tier_meta(self):
-        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 6496)
-        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 2730)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 53.57)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 46.08)
+        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 6420)
+        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 2806)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 53.47)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 46.51)
         self.assertEqual(bp.CLOSE_TIERS['buy']['pos'], '7/7')
 
 
@@ -199,7 +205,7 @@ class FullReplayTests(unittest.TestCase):
 @unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
                      '本地无七季缓存，跳过收盘回放（云主机上跑）')
 class CloseReplayTests(unittest.TestCase):
-    """收盘档七季回放：格 × 收盘状态白名单，可买 6,496 注 53.57%、7/7、最低 51.6"""
+    """收盘档七季回放：格 × 收盘状态白名单（S4G 整格剔除），可买 6,420 注 53.47%、7/7、最低 51.4"""
 
     def test_close_replay(self):
         import collections
@@ -242,13 +248,13 @@ class CloseReplayTests(unittest.TestCase):
                         else:
                             n_watch += 1
                             watch[s][key] += 1
-        self.assertEqual(n_buy, 6496)
-        self.assertEqual(n_watch, 2730)
+        self.assertEqual(n_buy, 6420)
+        self.assertEqual(n_watch, 2806)
         bc = collections.Counter()
         for c in buy.values():
             bc.update(c)
         wr = winrate((bc['fw'], bc['hw'], bc['hl'], bc['fl']))
-        self.assertAlmostEqual(wr, 53.57, places=2)
+        self.assertAlmostEqual(wr, 53.47, places=2)
         per = []
         for s in SEASONS:
             c = buy[s]
@@ -257,11 +263,11 @@ class CloseReplayTests(unittest.TestCase):
             per.append(round(winrate((c['fw'], c['hw'], c['hl'], c['fl'])), 1))
         self.assertEqual(len(per), 7)
         self.assertTrue(all(v > 50 for v in per), per)
-        self.assertAlmostEqual(min(per), 51.6, places=1)
+        self.assertAlmostEqual(min(per), 51.4, places=1)
         wc = collections.Counter()
         for c in watch.values():
             wc.update(c)
-        self.assertAlmostEqual(winrate((wc['fw'], wc['hw'], wc['hl'], wc['fl'])), 46.08, places=2)
+        self.assertAlmostEqual(winrate((wc['fw'], wc['hw'], wc['hl'], wc['fl'])), 46.51, places=2)
 
 
 if __name__ == '__main__':
