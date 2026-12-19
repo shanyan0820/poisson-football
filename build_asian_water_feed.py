@@ -362,6 +362,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                               cell=rule_code, open_buy=rec['buy_water'])
             label = hint['label']
             rec['final'].update({'status': 'ready', 'tier': hint['tier'],
+                                 'cell': hint.get('cell'),
                                  'close_state': hint.get('state'),
                                  'verdict': label, 'label': label, 'why': hint['why'],
                                  'side': side, 'line': info['line'],

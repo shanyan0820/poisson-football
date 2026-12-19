@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import asian_water_rules as rules
+import base_pool_rules as bp
 from asian_water_rules import settle_home
 
 VERSION = "asian-water-results-v1"
@@ -194,6 +195,34 @@ def lookup_actual(rows: list, league, date, home, away, team_en: dict) -> tuple[
     return hits[0], False, postponed
 
 
+def recount_close_tier(item: dict, fin: dict) -> tuple[str | None, str | None, str | None]:
+    """按当前线上收盘规则重判该场的收盘档（只判档，不改方向、不改结算）。
+
+    历史台账里的 close_tier 是当时规则下的结果；规则改过后必须用当前的「格 × 收盘状态白名单」
+    重新判一遍，否则赛后统计会停留在旧口径。缺格子/盘口走向时按观察处理。
+    """
+    code = ((item.get("rule") or {}).get("code") if isinstance(item.get("rule"), dict)
+            else item.get("rule"))
+    if not code:
+        # 老台账没存格子：从 feed 写入的 cell / why 文案里取（格式 “S2G 收盘状态 …”）
+        code = fin.get("cell") or None
+        if not code:
+            m = re.search(r"\b([SD]\d[RG])\b", str(fin.get("why") or ""))
+            code = m.group(1) if m else None
+    try:
+        hint = bp.close_hint(
+            None if fin.get("buy_water") is None else float(fin["buy_water"]),
+            None if fin.get("other_water") is None else float(fin["other_water"]),
+            close_line=None if fin.get("line") is None else float(fin["line"]),
+            open_line=None if item.get("line") is None else float(item["line"]),
+            cell=code,
+            open_buy=None if item.get("buy_water") is None else float(item["buy_water"]),
+        )
+    except (TypeError, ValueError):
+        return fin.get("tier"), fin.get("why"), fin.get("close_state")
+    return hint["tier"], hint["why"], hint.get("state")
+
+
 def settle_close(item: dict, actual: dict) -> dict | None:
     """收盘档结算：用临场采集冻结的收盘盘口 + 收盘水位重算一次，与初盘结算并列而不替换。"""
     fin = item.get("final") or {}
@@ -203,8 +232,10 @@ def settle_close(item: dict, actual: dict) -> dict | None:
     home_unit = settle_home(hg - ag + float(fin["line"]))
     unit = home_unit if item["side"] == "home" else -home_unit
     water = float(fin["buy_water"])
+    tier, why, state = recount_close_tier(item, fin)
     return {
-        "close_tier": fin.get("tier"), "close_line": float(fin["line"]),
+        "close_tier": tier, "close_why": why, "close_state": state,
+        "close_line": float(fin["line"]),
         "close_water": water, "close_gap": fin.get("close_gap"),
         "close_lead": fin.get("lead_hours"),
         "close_result": RESULT_NAME[unit],
@@ -287,9 +318,11 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     rows = result_index(archive, team_en)
     items = []
     for old in frozen.values():
-        # 老台账冻结时还没有收盘信息：若本次 feed 仍带该场的收盘盘口/水位，补一次收盘结算。
+        # 收盘观测同一份数据源：feed 里的收盘盘口/水位始终以最新 feed 为准（规则改过后由 feed 重判档位），
+        # 初盘方向、盘口、买入水位仍冻结在台账，不会被改写。
         alt = feed_finals.get(old["key"])
-        if alt and alt.get("settle") == "close" and (old.get("final") or {}).get("settle") != "close":
+        if (alt and alt.get("settle") == "close"
+                and alt.get("line") is not None and alt.get("buy_water") is not None):
             old = {**old, "final": alt}
         actual, ambiguous, postponed = lookup_actual(
             rows, old["league"], old["date"], old["home"], old["away"], team_en)
@@ -313,7 +346,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     by_tier = {t: summarize_close([x for x in close_rows if x.get("close_tier") == t])
                for t in ("buy", "watch")}
     close_items = [{k: x.get(k) for k in ("league", "league_cn", "date", "time", "home", "away",
-                                          "side", "close_tier", "close_line", "close_water",
+                                          "side", "close_tier", "close_state", "close_line", "close_water",
                                           "close_gap", "close_lead", "score", "close_result")}
                    for x in sorted(close_rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
