@@ -125,7 +125,7 @@ function winrate(rows,field){
 }
 function liveState(x){
   const f=x.final||{},team=x.side==='home'?x.home:x.away;
-  if(f.status!=='ready')return{cell:f.status==='missing'?'未采集':'待采集',tag:'待采',tone:'',line:'待采集'};
+  if(f.status!=='ready')return{cell:f.status==='missing'?'未采集':'待采集',tag:f.status==='missing'?'缺收盘':'待采',tone:f.status==='missing'?'wait':'',line:f.status==='missing'?'未采集':'待采集'};
   if(f.tier==='buy')return{cell:'推荐 '+team,tag:'收盘可买',tone:'buy',line:lineText(f.line)};
   if(f.tier==='drop')return{cell:'放弃',tag:'放弃',tone:'drop',line:lineText(f.line)};
   return{cell:'放弃 '+team,tag:'放弃',tone:'watch',line:lineText(f.line)};

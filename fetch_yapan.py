@@ -441,9 +441,11 @@ def main() -> int:
         except (ValueError, KeyError):
             continue
         last_seen[r['match_id']] = max(last_seen.get(r['match_id']) or stamp, stamp)
+    # 去重窗口：10 分钟内已采过的不重采。
+    # 不能用 1 小时——T-20 与 T-8 两个窗口相距仅 12 分钟，1 小时窗口会把复核乃至首采整段吞掉。
     seen = set()
     for k, v in last_seen.items():
-        if (now - v).total_seconds() < 3600:
+        if (now - v).total_seconds() < 600:
             seen.add(k)
     new_rows, errors = [], []
     day_stat = []
