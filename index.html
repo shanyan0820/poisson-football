@@ -50,6 +50,9 @@
 .tag.loss{background:#fdefee;color:#a5312a}
 .tag.half{background:#fff5e3;color:#8a5f00}
 .tag.push{background:#eff1f0;color:var(--muted)}
+.tag.live{background:#e8f0fe;color:#1d4ed8}
+.tag.wait{background:#f2f3f2;color:#6b7280}
+.m-tags{display:flex;gap:5px;align-items:center}
 .empty{text-align:center;color:var(--muted);font-size:12px;background:#f5f6f5;border-radius:10px;padding:14px;margin-top:9px}
 .scroll{max-height:320px;overflow-y:auto;margin-top:9px;padding-right:2px}
 .scroll::-webkit-scrollbar{width:4px}.scroll::-webkit-scrollbar-thumb{background:#cfd8d3;border-radius:4px}
@@ -111,7 +114,7 @@ const RESULT_TONE={full_win:'win',half_win:'win',half_loss:'half',full_loss:'los
 function lineText(v){
   if(v==null||v==='')return'—';
   const n=num(v);if(Math.abs(n)<1e-9)return'平手';
-  const body=n.toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1');
+  const body=Math.abs(n).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1');
   return (n>0?'客让 ':'主让 ')+body+' 球';
 }
 function todayKey(offset=0){const d=new Date(Date.now()+offset*86400000);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`}
@@ -125,12 +128,26 @@ function liveState(x){
   if(f.status!=='ready')return{cell:f.status==='missing'?'未采集':'待采集',tag:'待采',tone:'',line:'待采集'};
   if(f.tier==='buy')return{cell:'推荐 '+team,tag:'收盘可买',tone:'buy',line:lineText(f.line)};
   if(f.tier==='drop')return{cell:'放弃',tag:'放弃',tone:'drop',line:lineText(f.line)};
-  return{cell:'观察 '+team,tag:'观察',tone:'watch',line:lineText(f.line)};
+  return{cell:'放弃 '+team,tag:'放弃',tone:'watch',line:lineText(f.line)};
 }
-function todayHtml(x){
+function settledSet(results){
+  const ids=new Set(),keys=new Set();
+  ((results&&results.items)||[]).forEach(r=>{if(r.result){if(r.match_id)ids.add(String(r.match_id));if(r.date&&r.home)keys.add(r.date+'|'+r.home)}});
+  const cb=(results&&results.close_basis)||{};
+  (cb.items||[]).forEach(r=>{if(r.close_result&&r.date&&r.home)keys.add(r.date+'|'+r.home)});
+  return {ids,keys};
+}
+function phaseOf(kickMs){
+  const m=(Date.now()-kickMs)/60000;
+  if(m<0)return null;
+  if(m<=150)return {tag:'进行中',tone:'live'};
+  return {tag:'已结束·待结算',tone:'wait'};
+}
+function todayHtml(x,phase){
   const team=x.side==='home'?x.home:x.away,st=liveState(x);
+  const ph=phase?`<span class="tag ${phase.tone}">${esc(phase.tag)}</span>`:'';
   return `<div class="match">
-  <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="tag ${st.tone}">临场 ${esc(st.tag)}</span></div>
+  <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="m-tags">${ph}<span class="tag ${st.tone}">临场 ${esc(st.tag)}</span></span></div>
   <div class="m-teams">${esc(x.home)} <span style="color:#98a49f;font-size:12px">vs</span> ${esc(x.away)}</div>
   <div class="m-grid" style="--cols:2">
     <div class="m-cell"><span>平博初盘</span><b>${lineText(x.line)}</b></div>
@@ -140,16 +157,24 @@ function todayHtml(x){
   </div>
  </div>`;
 }
-function renderToday(feed){
- const now=Date.now();
- const kick=x=>new Date(`${x.date}T${(x.time||'00:00')}:00+08:00`).getTime();
- const items=(feed.items||[]).filter(x=>{const k=kick(x);return k>=now&&k<=now+30*3600*1000});
- const list=$('today-list');
- $('today-title').textContent=`今日推荐 · ${todayKey().slice(5)}`;
- if(!items.length){list.innerHTML='<div class="empty">今日暂无推荐场次。</div>';$('match-count').textContent='';return}
- items.sort((a,b)=>`${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
- list.innerHTML=items.map(todayHtml).join('');
- $('match-count').textContent=`推荐 ${items.length} 场`;
+function renderToday(feed,results){
+  const now=Date.now();
+  const kick=x=>new Date(`${x.date}T${(x.time||'00:00')}:00+08:00`).getTime();
+  const done=settledSet(results);
+  const items=(feed.items||[]).filter(x=>{
+    const k=kick(x);
+    if(k>now+30*3600*1000)return false;
+    if(now-k>24*3600*1000)return false;   /* 超过 24 小时仍未结算的陈旧场次不留在首页 */
+    if(done.ids.has(String(x.match_id))||done.keys.has(x.date+'|'+x.home))return false;
+    return true;
+  });
+  const list=$('today-list');
+  $('today-title').textContent=`今日推荐 · ${todayKey().slice(5)}`;
+  if(!items.length){list.innerHTML='<div class="empty">今日暂无推荐场次。</div>';$('match-count').textContent='';return}
+  items.sort((a,b)=>`${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  list.innerHTML=items.map(x=>todayHtml(x,phaseOf(kick(x)))).join('');
+  const live=items.filter(x=>{const p=phaseOf(kick(x));return p&&p.tone==='live'}).length;
+  $('match-count').textContent=`推荐 ${items.length} 场${live?' · 进行中 '+live:''}`;
 }
 function detailHtml(r,basis){
  const team=r.side==='home'?r.home:r.away;
@@ -194,7 +219,7 @@ async function init(){
   ]);
   if(!fr.ok||!rr.ok)throw new Error('数据文件读取失败');
   const feed=await fr.json(),results=await rr.json();
-  renderToday(feed);renderSeason(results);
+  renderToday(feed,results);renderSeason(results);
   $('updated').textContent='数据更新：'+new Date().toLocaleString('zh-CN',{hour12:false});
   $('content').classList.remove('hidden');
  }catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block';$('updated').textContent='数据读取失败'}
