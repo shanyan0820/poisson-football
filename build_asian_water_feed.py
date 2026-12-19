@@ -240,15 +240,24 @@ CLOSING_CASES = {
 }
 
 
-LATE_MAX_LEAD = 0.5   # 只有开赛前 30 分钟内的观测才算收盘观测
+# 收盘观测门槛：默认 60 分钟内即可（首采提前到 T-60）。
+# 但只对 2026-12-19 21:30 之后采集到的快照生效；此前历史快照仍按 30 分钟门槛判定，
+# 避免新门槛回溯改写既有收盘判定与赛后统计。
+LATE_MAX_LEAD = 1.0
+LATE_MAX_LEAD_LEGACY = 0.5
+LATE_RULE_START = '2026-12-19 21:30'
+
+
+def late_lead_limit(snapshot_at: str | None) -> float:
+    return LATE_MAX_LEAD if (snapshot_at or '') >= LATE_RULE_START else LATE_MAX_LEAD_LEGACY
 
 
 def _final_due(date: str, time: str) -> str:
     try:
-        dt = datetime.fromisoformat(f"{date}T{time}") - timedelta(minutes=20)
+        dt = datetime.fromisoformat(f"{date}T{time}") - timedelta(minutes=60)
         return dt.strftime('%m-%d %H:%M')
     except (ValueError, TypeError):
-        return '开赛前 20 分钟'
+        return '开赛前 60 分钟'
 
 
 def closing_case(buy_is_giver: bool, open_line: float, close_line: float,
@@ -293,7 +302,8 @@ def late_signals(log_path: Path) -> dict:
             continue
         sp = round((hw - aw) if line < 0 else (aw - hw), 4)
         out[mid] = {'lead_hours': round(lead, 1), 'line': line,
-                    'spread': sp, 'home_water': hw, 'away_water': aw}
+                    'spread': sp, 'home_water': hw, 'away_water': aw,
+                    'snapshot_at': (r.get('snapshot_at') or '')}
     return out
 
 
@@ -354,7 +364,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         role = POOL_CELLS[rule_code]['role'] if rule_code else None
         info = late.get(r.get('match_id') or '')
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
-        if info and info['lead_hours'] <= LATE_MAX_LEAD + 1e-9:
+        if info and info['lead_hours'] <= late_lead_limit(info.get('snapshot_at')) + 1e-9:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
             f_other = info['away_water'] if side == 'home' else info['home_water']
             hint = close_hint(f_buy, f_other, buy_team=_cn(buy_team),
@@ -382,9 +392,9 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                      'verdict': '缺最终推荐（无临场采集，沿用初盘）'})
             else:
                 rec['final'].update({'status': 'pending', 'verdict': '待定（暂按初盘）'})
-        # 只有真正的临场采集（开球前 30 分钟内）才作为「临场提示」展示，
-        # 更早的快照只用于冻结初盘，不得冒充收盘。
-        if info and info['lead_hours'] <= LATE_MAX_LEAD + 1e-9:
+        # 只有真正的临场采集才作为「临场提示」展示：新规下为开球前 60 分钟内（2026-12-19 21:30 起），
+        # 更早的历史快照沿用 30 分钟口径；超出窗口的快照只用于冻结初盘，不得冒充收盘。
+        if info and info['lead_hours'] <= late_lead_limit(info.get('snapshot_at')) + 1e-9:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             other_late = info['away_water'] if side == 'home' else info['home_water']
             hint = close_hint(buy_late, other_late, buy_team=_cn(buy_team),
