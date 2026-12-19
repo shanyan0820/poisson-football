@@ -107,16 +107,18 @@ def judge(league: str, line: float, home_odds: float, away_odds: float,
 
 # ------------------------------------------------------------------ 收盘档（收盘价结算）
 
-CLOSE_MAX_WATER = 0.85      # 低水方（推荐方）收盘水位上限（旧口径，仅留档）
-CLOSE_MIN_GAP = 0.20        # 收盘两边水位差下限（旧口径，仅留档）
+CLOSE_MAX_WATER = 0.85      # 低水方（推荐方）收盘水位上限（线上兜底，白名单命中后仍须满足）
+CLOSE_MIN_GAP = 0.20        # 收盘两边水位差下限（线上兜底，白名单命中后仍须满足）
 
 CLOSE_LOW_MAX = 0.85        # 收盘水位分档：低水 ≤0.85
 CLOSE_MID_MAX = 1.00        # 中水 <1.00；≥1.00 为高水
 CLOSE_MOVE_MIN = 0.03       # 盘不动时水位变化 ≥0.03 才算升/降水
 
-# 收盘档白名单：格 × 收盘状态。命中即「收盘可买」，未命中一律「观察不下注」。
-# 七季 1920~2526 底池内 9,226 注按收盘价结算，剔掉 28 个逐季一致偏弱的状态、S4G 整格不做后：
-#   6,420 注 53.47%，逐季 54.3/51.4/52.9/53.5/53.2/53.6/57.5，7/7 季过 50，最低季 51.4。
+# 收盘档判定 = 格 × 收盘状态白名单 命中 ＋ 水位兜底（推荐方收盘水位 ≤0.85 且水差 ≥0.20）
+# 两道同时满足才「收盘可买」，否则「观察不下注」。
+# 七季 1516~2526 底池内 9,226 注按收盘价结算：可买 2,007 注 57.80%、
+#   逐季 57.6/54.2/55.6/59.5/59.0/60.7/58.5，7/7 季过 50，最低季 54.2；观察 7,219 注 49.60%。
+# 白名单（不含水位兜底）单跑为 6,496 注 53.57%、7/7 季、最低季 51.6。
 CLOSE_ALLOW = {
     'S1R': ('不动·升水', '不动·降水', '不动·持平',
             '升盘·低水', '升盘·中水', '升盘·高水', '降盘·中水', '翻盘'),
@@ -130,7 +132,7 @@ CLOSE_ALLOW = {
             '降盘·低水', '降盘·中水', '降盘·高水'),
     'S4R': ('不动·升水', '不动·降水', '不动·持平',
             '升盘·低水', '降盘·低水', '降盘·高水'),
-    'S4G': (),   # 整格不做收盘可买（76 注、最低季 36.8，用户拍板取消）
+    'S4G': ('不动·降水', '不动·持平', '升盘·低水', '降盘·低水', '降盘·中水'),
     'D5R': ('不动·降水', '不动·持平', '升盘·低水', '升盘·中水', '升盘·高水',
             '降盘·中水', '降盘·高水'),
     'D6R': ('不动·持平', '升盘·低水', '升盘·中水',
@@ -142,10 +144,10 @@ CLOSE_ALLOW = {
 }
 CLOSE_ALLOW_STATES = sorted({s for v in CLOSE_ALLOW.values() for s in v})
 
-# 七季 1920~2526 底池内 9,226 注，按收盘盘口 + 收盘水位结算
+# 七季 1516~2526 底池内 9,226 注，按收盘盘口 + 收盘水位结算（白名单 + 水位兜底）
 CLOSE_TIERS = {
-    'buy': {'name': '收盘可买', 'n': 6420, 'wr': 53.47, 'pos': '7/7', 'low': 51.4},
-    'watch': {'name': '观察不下注', 'n': 2806, 'wr': 46.51, 'pos': '0/7', 'low': 42.2},
+    'buy': {'name': '收盘可买', 'n': 2007, 'wr': 57.80, 'pos': '7/7', 'low': 54.2},
+    'watch': {'name': '观察不下注', 'n': 7219, 'wr': 49.60, 'pos': '3/7', 'low': 48.2},
 }
 CLOSE_BASIS = 'close'
 
@@ -201,11 +203,31 @@ def close_state(move: str, open_buy: float | None, close_buy: float | None) -> s
     return f'{prefix}·{lvl_cn}'
 
 
-def close_tier_state(cell: str | None, state: str | None) -> tuple[str, str]:
-    """收盘两档（白名单口径）：格 + 收盘状态命中白名单即可买，否则观察。
+def close_water_gate(close_buy: float | None, close_other: float | None) -> str | None:
+    """原水位门槛（兜底）：推荐方收盘水位 ≤0.85 且水差 ≥0.20、且不倒挂。
 
-    七季 9,226 注实测：命中 6,420 注 53.47%、7/7 季过 50、最低季 51.4；
-    未命中 2,806 注为观察档（不下注）。S4G 整格不做收盘可买。
+    通过返回 None；不通过返回不可买的原因。
+    """
+    if close_buy is None or close_other is None:
+        return '缺收盘水位，无法判定'
+    cb, co = float(close_buy), float(close_other)
+    if cb <= 0 or co <= 0:
+        return '收盘水位非法'
+    if cb >= co - EPS:
+        return '收盘水位倒挂（推荐方已变高水）'
+    gap = close_gap(cb, co)
+    if cb > CLOSE_MAX_WATER + EPS:
+        return f'收盘水位 {cb:.2f} 高于 {CLOSE_MAX_WATER:.2f}'
+    if gap < CLOSE_MIN_GAP - EPS:
+        return f'收盘水差 {gap:.2f} 不足 {CLOSE_MIN_GAP:.2f}'
+    return None
+
+
+def close_tier_state(cell: str | None, state: str | None) -> tuple[str, str]:
+    """收盘两档（白名单口径）：格 + 收盘状态命中白名单，且通过水位兜底（close_water_gate）才是可买。
+
+    七季 9,226 注实测：白名单命中且过水位兜底 2,007 注 57.80%、7/7 季过 50、最低季 54.2；
+    其余 7,219 注为观察档（不下注，49.60%）。
     """
     if not state:
         return 'watch', '缺收盘水位，无法判定'
@@ -253,16 +275,20 @@ def close_hint(close_buy: float | None, close_other: float | None,
                role: str | None = None,
                cell: str | None = None,
                open_buy: float | None = None) -> dict:
-    """收盘提示：命中「格 × 收盘状态」白名单 -> 收盘可买（按收盘价结算），否则观察不下注。
+    """收盘提示：格 × 收盘状态命中白名单 且 过水位兜底 -> 收盘可买（按收盘价结算），否则观察不下注。
 
-    cell / open_buy 给出时走白名单口径（线上口径）；缺省时退化为旧的水位门槛，仅为兼容。
+    cell / open_buy 给出时走线上口径（白名单 + 水位兜底）；缺省时退化为旧的水位门槛，仅为兼容。
     """
     move = line_move(open_line, close_line) if (open_line is not None and close_line is not None) else None
     state = None
     if move and (cell or open_buy is not None):
-        # 线上口径：格 × 收盘状态白名单。格子缺失时一律按观察处理（不放行）。
+        # 线上口径：格 × 收盘状态白名单 + 原水位门槛兜底。格子缺失时一律按观察处理（不放行）。
         state = close_state(move, open_buy, close_buy)
         tier, why = close_tier_state(cell, state)
+        if tier == 'buy':
+            gate = close_water_gate(close_buy, close_other)
+            if gate:
+                tier, why = 'watch', f'白名单命中，但{gate}'
     else:
         # 兼容旧签名（只给两边水位），走旧水位门槛，不参与线上判定
         tier, why = close_tier(close_buy, close_other, role)
