@@ -153,24 +153,28 @@ class CloseHintTests(unittest.TestCase):
             self.assertEqual(bp.close_tier_state('S4G', st)[0], 'buy', st)
         self.assertEqual(bp.close_tier_state('S4G', '不动·升水')[0], 'watch')
 
-    def test_water_gate_restored(self):
-        # 白名单命中但水位不达标 -> 观察（原规则不下线）
+    def test_no_water_gate(self):
+        # 旧水位门槛（≤0.85 且 ≥0.20）已下线：只要白名单命中，水位虚高/水差极小也判可买
         h = bp.close_hint(0.94, 0.98, close_line=-0.50, open_line=-0.50,
                           cell='S2G', open_buy=0.80)
         self.assertEqual(h['state'], '不动·升水')
-        self.assertEqual(h['tier'], 'watch')
-        self.assertIn('收盘水位', h['why'])
-        # 白名单命中且水位达标 -> 可买
-        h2 = bp.close_hint(0.82, 1.15, close_line=-0.50, open_line=-0.50,
+        self.assertEqual(h['tier'], 'buy')
+        self.assertEqual(h['close_gap'], 0.04)
+        h2 = bp.close_hint(0.86, 1.30, close_line=-0.50, open_line=-0.50,
                            cell='S2G', open_buy=0.84)
         self.assertEqual(h2['state'], '不动·持平')
         self.assertEqual(h2['tier'], 'buy')
 
+    def test_old_gate_helpers_removed(self):
+        self.assertFalse(hasattr(bp, 'close_water_gate'))
+        self.assertFalse(hasattr(bp, 'CLOSE_MAX_WATER'))
+        self.assertFalse(hasattr(bp, 'CLOSE_MIN_GAP'))
+
     def test_close_tier_meta(self):
-        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 2007)
-        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 7219)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 57.80)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 49.60)
+        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 6496)
+        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 2730)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 53.57)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 46.08)
         self.assertEqual(bp.CLOSE_TIERS['buy']['pos'], '7/7')
 
 
@@ -219,7 +223,7 @@ class FullReplayTests(unittest.TestCase):
 @unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
                      '本地无七季缓存，跳过收盘回放（云主机上跑）')
 class CloseReplayTests(unittest.TestCase):
-    """收盘档七季回放：白名单 + 水位兜底，可买 2,007 注 57.80%、7/7、最低 54.2"""
+    """收盘档七季回放：只看白名单，可买 6,496 注 53.57%、7/7、最低 51.6"""
 
     def test_close_replay(self):
         import collections
@@ -262,13 +266,13 @@ class CloseReplayTests(unittest.TestCase):
                         else:
                             n_watch += 1
                             watch[s][key] += 1
-        self.assertEqual(n_buy, 2007)
-        self.assertEqual(n_watch, 7219)
+        self.assertEqual(n_buy, 6496)
+        self.assertEqual(n_watch, 2730)
         bc = collections.Counter()
         for c in buy.values():
             bc.update(c)
         wr = winrate((bc['fw'], bc['hw'], bc['hl'], bc['fl']))
-        self.assertAlmostEqual(wr, 57.80, places=2)
+        self.assertAlmostEqual(wr, 53.57, places=2)
         per = []
         for s in SEASONS:
             c = buy[s]
@@ -277,11 +281,11 @@ class CloseReplayTests(unittest.TestCase):
             per.append(round(winrate((c['fw'], c['hw'], c['hl'], c['fl'])), 1))
         self.assertEqual(len(per), 7)
         self.assertTrue(all(v > 50 for v in per), per)
-        self.assertAlmostEqual(min(per), 54.2, places=1)
+        self.assertAlmostEqual(min(per), 51.6, places=1)
         wc = collections.Counter()
         for c in watch.values():
             wc.update(c)
-        self.assertAlmostEqual(winrate((wc['fw'], wc['hw'], wc['hl'], wc['fl'])), 49.60, places=2)
+        self.assertAlmostEqual(winrate((wc['fw'], wc['hw'], wc['hl'], wc['fl'])), 46.08, places=2)
 
 
 if __name__ == '__main__':
