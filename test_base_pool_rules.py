@@ -1,7 +1,7 @@
-"""底池 v4 规则模块单元测试 + 全量数据回放自检
+"""宽池初盘 v4 + 稳健双向收盘规则测试与七季全量回放。
 
-宽池：15 联赛、初盘水差 ≥0.20 买低水方，剔除 0.75 / 1.25 整档。
-收盘：收盘水差 ≥0.20 即可买，不看盘口走向、不逐格。
+初盘：15 联赛、初盘水差 ≥0.20 买低水方，剔除 0.75 / 1.25 整档，保持 v4 不变。
+收盘：同向水差 ≥0.20 买原方向；反向水差 ≤−0.25 改买对方；其余观察。
 """
 import csv
 import os
@@ -127,10 +127,25 @@ class CloseHintTests(unittest.TestCase):
         self.assertEqual(h2['tier'], 'watch')
 
     def test_reversed_water_is_watch(self):
-        # 推荐方到收盘变成高水方：水差为负，绝不可买
+        # 推荐方变成高水但反向幅度只有 0.24，仍不够稳健门槛
         h = bp.close_hint(1.02, 0.78, close_line=-0.25, open_line=-0.50, cell='Q1')
         self.assertEqual(h['tier'], 'watch')
+        self.assertIsNone(h['direction'])
         self.assertEqual(h['state'], '降盘·高水')
+
+    def test_reverse_gap_buys_other_side(self):
+        h = bp.close_hint(1.03, 0.78, buy_team='曼联', other_team='曼城',
+                          close_line=-0.25, open_line=-0.50, cell='Q1')
+        self.assertEqual(h['tier'], 'buy')
+        self.assertEqual(h['direction'], 'reverse')
+        self.assertEqual(h['label'], '收盘可买 曼城')
+        self.assertEqual(h['signed_gap'], -0.25)
+
+    def test_reverse_gap_inside_threshold_is_watch(self):
+        h = bp.close_hint(1.02, 0.78, buy_team='曼联', other_team='曼城',
+                          close_line=-0.25, open_line=-0.50, cell='Q1')
+        self.assertEqual(h['tier'], 'watch')
+        self.assertEqual(h['label'], '观察 曼联（不下注）')
 
     def test_move_does_not_matter(self):
         # 同样的水差，升盘/降盘/翻盘判定结果一致
@@ -163,12 +178,18 @@ class CloseHintTests(unittest.TestCase):
         self.assertEqual(h2['label'], '观察 曼联（不下注）')
 
     def test_close_tier_meta(self):
-        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 2728)
-        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 7846)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 56.07)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 49.41)
+        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 4125)
+        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 6449)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 55.76)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 50.35)
         self.assertEqual(bp.CLOSE_TIERS['buy']['pos'], '7/7')
+        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['low'], 53.6)
+        self.assertEqual(bp.CLOSE_DIRECTIONS['same']['n'], 2728)
+        self.assertEqual(bp.CLOSE_DIRECTIONS['reverse']['n'], 1397)
+        self.assertAlmostEqual(bp.CLOSE_DIRECTIONS['reverse']['wr'], 55.15)
         self.assertAlmostEqual(bp.CLOSE_MIN_GAP, 0.20)
+        self.assertAlmostEqual(bp.CLOSE_REVERSE_MIN_GAP, 0.25)
+        self.assertEqual(bp.CLOSE_VERSION, 'close-basis-v2-bidir25')
 
     def test_whitelist_removed(self):
         self.assertFalse(hasattr(bp, 'CLOSE_ALLOW'))
@@ -218,13 +239,12 @@ class FullReplayTests(unittest.TestCase):
 @unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
                      '本地无七季缓存，跳过收盘回放（云主机上跑）')
 class CloseReplayTests(unittest.TestCase):
-    """收盘档七季回放：可买 2,728 注 56.07%、7/7 季、最低 53.3；观察 7,846 注 49.41%。"""
+    """稳健双向收盘七季回放：合计 4,125 注 55.76%，同向与反向分别核对。"""
 
     def test_close_replay(self):
         import collections
-        buy = {s: collections.Counter() for s in SEASONS}
-        watch = {s: collections.Counter() for s in SEASONS}
-        n_buy = n_watch = 0
+        stats = {k: {s: collections.Counter() for s in SEASONS}
+                 for k in ('same', 'reverse', 'watch')}
         for s in SEASONS:
             for d in DIVS:
                 if d == 'T1':
@@ -250,37 +270,45 @@ class CloseReplayTests(unittest.TestCase):
                             continue
                         h = bp.close_hint(cb, co, close_line=cl, open_line=line,
                                           cell=code, open_buy=ph - 1 if low_home else pa - 1)
-                        tier = h['tier']
+                        kind = h['direction'] or 'watch'
                         u = settle(hg - ag + cl)
                         if not low_home:
                             u = -u
+                        if kind == 'reverse':
+                            u = -u
                         key = {1.0: 'fw', 0.5: 'hw', 0.0: 'push', -0.5: 'hl', -1.0: 'fl'}[u]
-                        if tier == 'buy':
-                            n_buy += 1
-                            buy[s][key] += 1
-                        else:
-                            n_watch += 1
-                            watch[s][key] += 1
-        self.assertEqual(n_buy, 2728)
-        self.assertEqual(n_watch, 7846)
-        bc = collections.Counter()
-        for c in buy.values():
-            bc.update(c)
-        wr = winrate((bc['fw'], bc['hw'], bc['hl'], bc['fl']))
-        self.assertAlmostEqual(wr, 56.07, places=2)
-        per = []
+                        stats[kind][s][key] += 1
+
+        def total(kind):
+            return sum(stats[kind].values(), collections.Counter())
+
+        def per_season(kind):
+            return [round(winrate((c['fw'], c['hw'], c['hl'], c['fl'])), 1)
+                    for c in stats[kind].values() if sum(c.values())]
+
+        same, reverse, watch = total('same'), total('reverse'), total('watch')
+        self.assertEqual(sum(same.values()), 2728)
+        self.assertEqual(sum(reverse.values()), 1397)
+        self.assertEqual(sum(watch.values()), 6449)
+        self.assertAlmostEqual(winrate((same['fw'], same['hw'], same['hl'], same['fl'])), 56.07, places=2)
+        self.assertAlmostEqual(winrate((reverse['fw'], reverse['hw'], reverse['hl'], reverse['fl'])), 55.15, places=2)
+        self.assertAlmostEqual(winrate((watch['fw'], watch['hw'], watch['hl'], watch['fl'])), 50.35, places=2)
+        buy = same + reverse
+        self.assertEqual(sum(buy.values()), 4125)
+        self.assertAlmostEqual(winrate((buy['fw'], buy['hw'], buy['hl'], buy['fl'])), 55.76, places=2)
+        buy_per = [round(x, 1) for x in per_season('same')]
+        reverse_per = per_season('reverse')
+        combined_per = []
         for s in SEASONS:
-            c = buy[s]
-            if sum(c.values()) == 0:
-                continue
-            per.append(round(winrate((c['fw'], c['hw'], c['hl'], c['fl'])), 1))
-        self.assertEqual(len(per), 7)
-        self.assertTrue(all(v > 50 for v in per), per)
-        self.assertAlmostEqual(min(per), 53.3, places=1)
-        wc = collections.Counter()
-        for c in watch.values():
-            wc.update(c)
-        self.assertAlmostEqual(winrate((wc['fw'], wc['hw'], wc['hl'], wc['fl'])), 49.41, places=2)
+            c = stats['same'][s] + stats['reverse'][s]
+            if sum(c.values()):
+                combined_per.append(round(winrate((c['fw'], c['hw'], c['hl'], c['fl'])), 1))
+        self.assertEqual(len(combined_per), 7)
+        self.assertTrue(all(v > 50 for v in combined_per), combined_per)
+        self.assertAlmostEqual(min(combined_per), 53.6, places=1)
+        self.assertEqual(len(reverse_per), 7)
+        self.assertTrue(all(v > 50 for v in reverse_per), reverse_per)
+        self.assertAlmostEqual(min(reverse_per), 51.7, places=1)
 
 
 if __name__ == '__main__':

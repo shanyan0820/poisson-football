@@ -767,6 +767,8 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("data/asian_water.json", html)
         self.assertIn("data/asian_water_results.json", html)
         self.assertIn("close_basis", html)
+        self.assertIn("close_side", html)
+        self.assertIn("f.side", html)
         self.assertIn("base-pool-v4", html)
 
     def test_settlement_page_uses_asian_water_results(self):
@@ -985,6 +987,33 @@ class FinalRecommendationTests(unittest.TestCase):
         self.assertEqual(items[0]['final']['status'], 'ready')
         self.assertTrue(items[0]['final']['verdict'].startswith(('收盘可买', '观察')))
         self.assertIn(items[0]['final']['tier'], ('buy', 'watch'))
+
+    def test_reverse_ready_uses_other_team_and_close_water(self):
+        import csv, tempfile
+        from pathlib import Path
+        import build_asian_water_feed as feed
+        lock = Path('locked_open.csv')
+        with lock.open(encoding='utf-8-sig') as fh:
+            rows = list(csv.DictReader(fh))
+        target = next(r for r in rows if r.get('final') == '1')
+        origin_home = target['pick_side'] == 'HOME'
+        log_rows = [{'match_id': target['match_id'], 'lead_hours': '0.4', 'Div': target['Div'],
+                     'pin_live_line': target['pin_open_line'],
+                     'pin_live_h': '1.03' if origin_home else '0.78',
+                     'pin_live_a': '0.78' if origin_home else '1.03'}]
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8-sig') as fh:
+            w = csv.DictWriter(fh, fieldnames=list(log_rows[0].keys()))
+            w.writeheader(); w.writerows(log_rows); name = fh.name
+        data = feed.build(lock, Path(name))
+        item = next(x for x in data['items'] if x.get('match_id') == target['match_id'])
+        fin = item['final']
+        self.assertEqual(fin['tier'], 'buy')
+        self.assertEqual(fin['direction'], 'reverse')
+        self.assertEqual(fin['side'], 'away' if origin_home else 'home')
+        self.assertEqual(fin['origin_side'], 'home' if origin_home else 'away')
+        self.assertAlmostEqual(fin['buy_water'], 0.78)
+        self.assertAlmostEqual(fin['other_water'], 1.03)
+        self.assertEqual(data['close_version'], 'close-basis-v2-bidir25')
 
     def test_missed_final_marked_missing(self):
         import build_asian_water_feed as feed

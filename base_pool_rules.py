@@ -1,19 +1,17 @@
-"""底池 v4 规则模块（宽池初盘推荐 + 收盘水差判定）——2026-12-20 定稿
+"""宽池初盘 v4 + 稳健双向收盘（close-basis-v2-bidir25）。
 
 初盘：15 联赛、任意盘口，初盘水差 ≥0.20 即买低水方，按初盘盘口 + 初盘水位结算。
-      只整档剔除 0.75 与 1.25（宽池+收盘水差口径下两档为负贡献）：
-        0.75 档 212 注 49.18%、2/7 季、最低季 30.8（让方低水 45.25% 是主因）
-        1.25 档  84 注 47.10%、2/7 季、最低季 28.6
-      不再区分让球方/受让方低水，不再设深盘水差分带，不再限 1.75 必须主让。
+      只整档剔除 0.75 与 1.25；初盘规则与样本保持 v4 不变。
 
-收盘：按收盘盘口 + 收盘水位结算（basis=close），判定只看收盘水差：
-      对方收盘水位 − 推荐方收盘水位 ≥ 0.20 -> 收盘可买；否则观察不下注。
-      不看盘口走向、不逐格、不看水位高低，F0 平手盘同样适用。
+收盘：设 g = 对方收盘水位 − 初盘推荐方收盘水位。
+      g ≥ +0.20：买初盘推荐方；g ≤ −0.25：改买收盘低水的对方；其余观察。
+      反向只指水位高低反转，不要求盘口翻盘；盘口走向不参与判定。
+      同向与反向都按实际买入方向的收盘盘口 + 收盘水位结算（basis=close）。
       七季 1920~2526 实测（10,574 注底池内）：
-        可买 2,728 注 56.07%、7/7 季过 50、最低季 53.3（2021/2122）
-        观察 7,846 注 49.41%、2/7 季、最低季 47.9（24-25）
-      留一季调参：七次训练均选中阈值 0.22，测试季平均 56.50%、最低 53.14；
-      0.20 与 0.22 差距 0.3pp 以内，取 0.20 与初盘门槛同值。
+        同向 2,728 注 56.07%、最低季 53.3；
+        反向 1,397 注 55.15%、最低季 51.7；
+        合计 4,125 注 55.76%、7/7 季过 50、最低季 53.6。
+      留一季调参七次中六次选中反向阈值 0.25，一次选中 0.22，故采用稳健值 0.25。
 
 格子编码（只按盘口绝对值分档，供展示与分档统计，不参与判定方向）：
   F0  平手盘        Q1  0.25        Q2  0.50
@@ -97,20 +95,23 @@ CLOSE_LOW_MAX = 0.85        # 收盘水位分档：低水 ≤0.85
 CLOSE_MID_MAX = 1.00        # 中水 <1.00；≥1.00 为高水
 CLOSE_MOVE_MIN = 0.03       # 盘不动时水位变化 ≥0.03 才算升/降水
 
-# 收盘档判定 = 收盘水差 ≥0.20 -> 收盘可买；未达 -> 观察不下注。
-# 水差方向固定为「对方收盘水位 − 推荐方收盘水位」，推荐方必须仍是低水方。
-# 不看盘口走向、不逐格、不看水位高低，F0 平手盘同样适用。
-# 七季 1920~2526 宽池 10,574 注按收盘价结算：
-#   可买 2,728 注 56.07%、7/7 季过 50、最低季 53.3；
-#   观察 7,846 注 49.41%、2/7 季、最低季 47.9（24-25）。
+# 收盘档：同向水差 ≥0.20 买原推荐方；水差 ≤−0.25 改买对方。
+# g = 对方收盘水位 − 初盘推荐方收盘水位；中间区域观察不下注。
+# 不看盘口走向、不逐格，F0 平手盘同样适用。
 CLOSE_MIN_GAP = 0.20
+CLOSE_REVERSE_MIN_GAP = 0.25
+CLOSE_VERSION = 'close-basis-v2-bidir25'
 MOVE_CN = {'flat': '不动', 'up': '升盘', 'down': '降盘', 'flip': '翻盘'}
 CLOSE_ALLOW_MOVES = ('flat', 'up', 'down', 'flip')
 
-# 七季 1920~2526 宽池 10,574 注，按收盘盘口 + 收盘水位结算
+# 七季 1920~2526 宽池 10,574 注，按实际收盘买入方向结算。
 CLOSE_TIERS = {
-    'buy': {'name': '收盘可买', 'n': 2728, 'wr': 56.07, 'pos': '7/7', 'low': 53.3},
-    'watch': {'name': '观察不下注', 'n': 7846, 'wr': 49.41, 'pos': '2/7', 'low': 47.9},
+    'buy': {'name': '收盘可买', 'n': 4125, 'wr': 55.76, 'pos': '7/7', 'low': 53.6},
+    'watch': {'name': '观察不下注', 'n': 6449, 'wr': 50.35, 'pos': '4/7', 'low': 49.3},
+}
+CLOSE_DIRECTIONS = {
+    'same': {'name': '同向买入', 'n': 2728, 'wr': 56.07, 'pos': '7/7', 'low': 53.3},
+    'reverse': {'name': '反向买入', 'n': 1397, 'wr': 55.15, 'pos': '7/7', 'low': 51.7},
 }
 CLOSE_BASIS = 'close'
 
@@ -174,17 +175,19 @@ def move_cn(move: str | None) -> str:
 def close_tier_state(cell: str | None, move: str | None,
                      close_buy: float | None = None,
                      close_other: float | None = None) -> tuple[str, str]:
-    """收盘两档：收盘水差 ≥0.20 即可买（不看格子、不看盘口走向）。
+    """稳健双向收盘：g≥+0.20 买原方向，g≤−0.25 改买对方，其余观察。
 
-    close_buy / close_other 为推荐方与对方收盘水位（香港水位）。
-    缺水位或推荐方已转为高水方（水差为负）一律观察。
+    close_buy / close_other 始终是初盘推荐方与对方收盘水位（香港水位）。
+    格子与盘口走向不参与判定；缺水位一律观察。
     """
     if close_buy is None or close_other is None:
         return 'watch', '缺收盘水位，无法判定'
     gap = float(close_other) - float(close_buy)
     if gap >= CLOSE_MIN_GAP - WATER_EPS:
-        return 'buy', f'收盘水差 {gap:.2f} ≥{CLOSE_MIN_GAP:.2f}'
-    return 'watch', f'收盘水差 {gap:.2f} <{CLOSE_MIN_GAP:.2f}'
+        return 'buy', f'同向收盘水差 {gap:.2f} ≥{CLOSE_MIN_GAP:.2f}'
+    if gap <= -CLOSE_REVERSE_MIN_GAP + WATER_EPS:
+        return 'buy', f'反向收盘水差 {gap:.2f} ≤-{CLOSE_REVERSE_MIN_GAP:.2f}，改买对方'
+    return 'watch', f'收盘水差 {gap:.2f}，未达同向或反向门槛'
 
 
 def close_hint(close_buy: float | None, close_other: float | None,
@@ -193,24 +196,32 @@ def close_hint(close_buy: float | None, close_other: float | None,
                open_line: float | None = None,
                role: str | None = None,
                cell: str | None = None,
-               open_buy: float | None = None) -> dict:
-    """收盘提示：收盘水差 ≥0.20 -> 收盘可买（按收盘价结算），否则观察不下注。
+               open_buy: float | None = None,
+               other_team: str | None = None) -> dict:
+    """返回收盘档位、实际买入相对方向与提示文案。
 
-    判定只看两边收盘水位差；state 里的盘口走向/水位细分仅用于页面展示。
-    缺收盘水位一律按观察处理。
+    direction=same 表示买初盘推荐方，reverse 表示改买对方，None 表示观察。
+    close_buy / close_other 仍按初盘推荐方/对方传入，不因反向而交换。
     """
     move = line_move(open_line, close_line) if (open_line is not None and close_line is not None) else None
     state = close_state(move, open_buy, close_buy) if move else None
     tier, why = close_tier_state(cell, move, close_buy, close_other)
+    signed_gap = (float(close_other) - float(close_buy)
+                  if close_buy is not None and close_other is not None else None)
+    direction = None
+    if tier == 'buy':
+        direction = 'reverse' if signed_gap <= -CLOSE_REVERSE_MIN_GAP + WATER_EPS else 'same'
     out = {'tier': tier, 'why': why, 'settle': CLOSE_BASIS,
            'close_line': close_line, 'close_buy': close_buy,
-           'cell': cell, 'state': state,
+           'cell': cell, 'state': state, 'direction': direction,
+           'signed_gap': round(signed_gap, 2) if signed_gap is not None else None,
            'close_gap': (round(close_gap(close_buy, close_other), 2)
                          if close_buy is not None and close_other is not None else None)}
     if move:
         out['line_move'] = move
+    selected_team = other_team if direction == 'reverse' else buy_team
     if tier == 'buy':
-        out['label'] = f'收盘可买 {buy_team}' if buy_team else '收盘可买'
+        out['label'] = f'收盘可买 {selected_team}' if selected_team else '收盘可买'
     else:
         out['label'] = f'观察 {buy_team}（不下注）' if buy_team else '观察不下注'
     return out

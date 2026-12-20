@@ -124,9 +124,10 @@ function winrate(rows,field){
  const eff=wins+losses;return{eff,net:wins-losses,rate:eff?100*wins/eff:null};
 }
 function liveState(x){
-  const f=x.final||{},team=x.side==='home'?x.home:x.away;
+  const f=x.final||{},initialTeam=x.side==='home'?x.home:x.away;
+  const team=f.side==='home'?x.home:f.side==='away'?x.away:initialTeam;
   if(f.status!=='ready')return{cell:f.status==='missing'?'未采集':'待采集',tag:f.status==='missing'?'缺收盘':'待采',tone:f.status==='missing'?'wait':'',line:f.status==='missing'?'未采集':'待采集'};
-  /* 临场推荐：白名单命中直接写队名，未命中写“无推荐” */
+  /* 临场推荐展示实际收盘买入队名；反向场由 feed 的 final.side 指向对方 */
   if(f.tier==='buy')return{cell:team,tag:'收盘可买',tone:'buy',line:lineText(f.line)};
   if(f.tier==='drop')return{cell:'无推荐',tag:'无推荐',tone:'drop',line:lineText(f.line)};
   return{cell:'无推荐',tag:'无推荐',tone:'watch',line:lineText(f.line)};
@@ -178,7 +179,8 @@ function renderToday(feed,results){
   $('match-count').textContent=`推荐 ${items.length} 场${live?' · 进行中 '+live:''}`;
 }
 function detailHtml(r,basis){
- const team=r.side==='home'?r.home:r.away;
+ const picked=basis==='close'?(r.close_side||r.side):r.side;
+ const team=picked==='home'?r.home:r.away;
  const line=basis==='open'?r.line:r.close_line;
  const result=basis==='open'?r.result:r.close_result;
  return `<div class="match">

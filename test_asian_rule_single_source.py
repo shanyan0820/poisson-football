@@ -3,7 +3,7 @@
 历史事故：改 asian_water_rules.py 的区间上限和盘口分支后，fetch_yapan.py
 里另抄的一份硬编码仍是旧值，页面数字变了、真实推荐没变，且连续几天无人发现。
 2026-12-14 起推荐口径切换为底池：初盘判定只允许来自 base_pool_rules.judge。
-2026-12-20 起为宽池 v4（初盘水差≥0.20、剔 0.75/1.25；收盘水差≥0.20）。
+2026-12-20 起为宽池 v4；收盘升级为稳健双向版（同向≥0.20、反向≤−0.25改买对方）。
 """
 import unittest
 from pathlib import Path
@@ -29,6 +29,8 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertEqual(B.EXCLUDE_Q, (3, 5))
         self.assertAlmostEqual(B.SHALLOW_SP, 0.20)
         self.assertAlmostEqual(B.CLOSE_MIN_GAP, 0.20)
+        self.assertAlmostEqual(B.CLOSE_REVERSE_MIN_GAP, 0.25)
+        self.assertEqual(B.CLOSE_VERSION, 'close-basis-v2-bidir25')
         self.assertNotIn('T1', B.LEAGUE_ALLOWED)
         self.assertEqual(len(B.LEAGUE_ALLOWED), 15)
 

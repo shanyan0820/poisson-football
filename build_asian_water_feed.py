@@ -29,7 +29,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 # 两步法：第一步 23 条出推荐与结算，第二步只出临场提示（维持/放弃/反手）
-from base_pool_rules import close_hint, POOL_CELLS, POOL_STATS, POOL_CODES, LEAGUE_ALLOWED
+from base_pool_rules import close_hint, POOL_CELLS, POOL_STATS, POOL_CODES, LEAGUE_ALLOWED, CLOSE_VERSION
 
 LEAGUE_CN = {
     'E0': '英超', 'E1': '英冠', 'SP1': '西甲', 'SP2': '西乙',
@@ -41,7 +41,7 @@ LEAGUE_CN = {
 # 底池 v3 · 12 个格子 · 15 联赛 · 7 季 · 平博初盘 · 扣走盘
 BACKTEST = {'n': POOL_STATS['n'], 'rate': POOL_STATS['wr'], 'seasons': POOL_STATS['pos'],
             'low': POOL_STATS['low'], 'eff': POOL_STATS['eff'], 'net': POOL_STATS['net'],
-            'band': '底池 v3 · 初盘结算'}
+            'band': '底池 v4 · 初盘结算'}
 
 
 def _en2zh() -> dict:
@@ -116,13 +116,15 @@ def structure_confidence(base: dict, div: str) -> dict:
             'structure': True, 'structure_label': STRUCTURE_RULE['label']}
 
 
-# 临场信号（收盘/最近观测）：收盘我方仍低水且 |水位差| >= 0.20 -> 存活
+# 临场信号：同向水差≥0.20买原方向；反向≤−0.25改买收盘低水的对方。
 FINAL_RULE = {
     'when': '开赛前 1 小时内首采（T−60），T−8 复核',
     'basis': 'close',
+    'version': CLOSE_VERSION,
     'note': '开球前 1 小时内首次采集到的盘口水位即可给出结论；开球前 8 分钟再采一次，'
             '采到就用更新的盘口覆盖前者，采不到沿用第一次的结果；'
-            '判“可买”的场次按收盘盘口 + 收盘水位结算，其余仅标注不下注。',
+            '同向水差≥0.20买原方向，反向水差≤−0.25改买对方；'
+            '可买场次按实际买入方向的收盘盘口 + 收盘水位结算，其余仅标注不下注。',
 }
 
 
@@ -369,18 +371,25 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if info and info['lead_hours'] <= late_lead_limit(f"{rec['date']} {rec['time']}") + 1e-9:
             f_buy = info['home_water'] if side == 'home' else info['away_water']
             f_other = info['away_water'] if side == 'home' else info['home_water']
-            hint = close_hint(f_buy, f_other, buy_team=_cn(buy_team),
+            hint = close_hint(f_buy, f_other, buy_team=_cn(buy_team), other_team=_cn(other_team),
                               close_line=info['line'], open_line=line,
                               cell=rule_code, open_buy=rec['buy_water'])
             label = hint['label']
+            close_side = ('away' if side == 'home' else 'home') if hint['direction'] == 'reverse' else side
+            actual_buy = f_other if hint['direction'] == 'reverse' else f_buy
+            actual_other = f_buy if hint['direction'] == 'reverse' else f_other
             rec['final'].update({'status': 'ready', 'tier': hint['tier'],
                                  'cell': hint.get('cell'),
                                  'close_state': hint.get('state'),
                                  'verdict': label, 'label': label, 'why': hint['why'],
-                                 'side': side, 'line': info['line'],
-                                 'buy_water': round(f_buy, 2),
-                                 'other_water': round(f_other, 2),
-                                 'close_gap': hint['close_gap'], 'settle': 'close',
+                                 'side': close_side, 'origin_side': side,
+                                 'direction': hint['direction'], 'line': info['line'],
+                                 'buy_water': round(actual_buy, 2),
+                                 'other_water': round(actual_other, 2),
+                                 'home_water': round(info['home_water'], 2),
+                                 'away_water': round(info['away_water'], 2),
+                                 'close_gap': hint['close_gap'], 'signed_gap': hint['signed_gap'],
+                                 'settle': 'close', 'close_version': CLOSE_VERSION,
                                  'lead_hours': info['lead_hours']})
         else:
             passed = False
@@ -399,10 +408,13 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if info and info['lead_hours'] <= late_lead_limit(f"{rec['date']} {rec['time']}") + 1e-9:
             buy_late = info['home_water'] if side == 'home' else info['away_water']
             other_late = info['away_water'] if side == 'home' else info['home_water']
-            hint = close_hint(buy_late, other_late, buy_team=_cn(buy_team),
+            hint = close_hint(buy_late, other_late, buy_team=_cn(buy_team), other_team=_cn(other_team),
                               close_line=info['line'], open_line=line,
                               cell=rule_code, open_buy=rec['buy_water'])
             label = hint['label']
+            close_side = ('away' if side == 'home' else 'home') if hint['direction'] == 'reverse' else side
+            actual_buy = other_late if hint['direction'] == 'reverse' else buy_late
+            actual_other = buy_late if hint['direction'] == 'reverse' else other_late
             move = ('升盘' if abs(info['line']) > abs(line) + 1e-9
                     else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
             water_move = ('升' if buy_late > rec['buy_water'] + 1e-9
@@ -410,22 +422,43 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             line_txt = f"{('客让' if line>0 else '主让')} {abs(line):.2f}→{('客让' if info['line']>0 else '主让')} {abs(info['line']):.2f}"
             rec['late'] = {
                 'lead_hours': info['lead_hours'], 'line': info['line'],
-                'spread': info['spread'], 'buy_water': round(buy_late, 2),
+                'spread': info['spread'], 'buy_water': round(actual_buy, 2),
+                'other_water': round(actual_other, 2),
+                'home_water': round(info['home_water'], 2),
+                'away_water': round(info['away_water'], 2),
+                'side': close_side, 'origin_side': side, 'direction': hint['direction'],
                 'move': move, 'water_move': water_move,
                 'tier': hint['tier'], 'verdict': label, 'label': label, 'why': hint['why'],
                 'close_state': hint.get('state'),
-                'settle': 'close', 'other_water': round(other_late, 2),
-                'close_gap': hint['close_gap'],
+                'settle': 'close', 'close_version': CLOSE_VERSION,
+                'close_gap': hint['close_gap'], 'signed_gap': hint['signed_gap'],
                 'plain': (f"{_cn(buy_team)} 盘口 {line_txt}，水位 "
                           f"{rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}），"
                           f"对方 {other_late:.2f}（水差 {abs(buy_late-other_late):.2f}）→ {label}"),
             }
         items.append(rec)
 
-    # 自检：买的一边水位必须严格更低，否则直接失败，不产出坏数据
+    # 自检：初盘买的一边水位必须严格更低；收盘可买按实际买入方向再次校验。
     for it in items:
         if not it['buy_water'] < it['other_water']:
             raise SystemExit(f"方向自检失败：{it['home']} vs {it['away']}")
+        fin = it.get('final') or {}
+        if fin.get('status') != 'ready':
+            continue
+        if fin.get('origin_side') != it['side'] or fin.get('close_version') != CLOSE_VERSION:
+            raise SystemExit(f"收盘版本/初盘方向自检失败：{it['home']} vs {it['away']}")
+        if fin.get('home_water') is None or fin.get('away_water') is None:
+            raise SystemExit(f"收盘双方水位缺失：{it['home']} vs {it['away']}")
+        expected = it['side']
+        if fin.get('direction') == 'reverse':
+            expected = 'away' if it['side'] == 'home' else 'home'
+        if fin.get('side') != expected:
+            raise SystemExit(f"收盘实际方向自检失败：{it['home']} vs {it['away']}")
+        if fin.get('tier') == 'buy':
+            if fin.get('direction') not in ('same', 'reverse') or not fin['buy_water'] < fin['other_water']:
+                raise SystemExit(f"收盘低水方向自检失败：{it['home']} vs {it['away']}")
+        elif fin.get('direction') is not None:
+            raise SystemExit(f"观察场误带买入方向：{it['home']} vs {it['away']}")
 
     items.sort(key=lambda x: x['kickoff'])
     return {
@@ -438,7 +471,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'aliases': _aliases(),
         'backtest': BACKTEST,
         'pool': POOL_STATS,
-        'rule_set': 'base-pool-v4（宽池水差）',
+        'rule_set': 'base-pool-v4（宽池水差＋稳健双向收盘）',
+        'close_version': CLOSE_VERSION,
         'final_rule': FINAL_RULE,
         'items': items,
         'watch': watch,

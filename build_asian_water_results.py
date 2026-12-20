@@ -195,46 +195,57 @@ def lookup_actual(rows: list, league, date, home, away, team_en: dict) -> tuple[
     return hits[0], False, postponed
 
 
-def recount_close_tier(item: dict, fin: dict) -> tuple[str | None, str | None, str | None]:
-    """按当前线上收盘规则重判该场的收盘档（只判档，不改方向、不改结算）。
-
-    历史台账里的 close_tier 是当时规则下的结果；规则改过后必须用当前的「收盘水差 ≥0.20」
-    重新判一遍，否则赛后统计会停留在旧口径。缺收盘水位时按观察处理。
-    """
+def recount_close_tier(item: dict, fin: dict) -> tuple[str | None, str | None, str | None, str | None]:
+    """按当前双向收盘规则重判；初盘方向不变，返回实际收盘相对方向。"""
     code = ((item.get("rule") or {}).get("code") if isinstance(item.get("rule"), dict)
             else item.get("rule"))
     if not code:
-        # 老台账没存格子：从 feed 写入的 cell / why 文案里取（v4 起判定只看收盘水差，格子仅用于展示）
         code = fin.get("cell") or None
         if not code:
             m = re.search(r"\b([SD]\d[RG])\b", str(fin.get("why") or ""))
             code = m.group(1) if m else None
     try:
+        if fin.get("home_water") is not None and fin.get("away_water") is not None:
+            original_buy = float(fin["home_water"] if item["side"] == "home" else fin["away_water"])
+            original_other = float(fin["away_water"] if item["side"] == "home" else fin["home_water"])
+        else:
+            # 兼容旧 feed：旧数据的 side/buy_water 都是初盘推荐方。
+            original_buy = float(fin["buy_water"])
+            original_other = float(fin["other_water"])
         hint = bp.close_hint(
-            None if fin.get("buy_water") is None else float(fin["buy_water"]),
-            None if fin.get("other_water") is None else float(fin["other_water"]),
+            original_buy, original_other,
             close_line=None if fin.get("line") is None else float(fin["line"]),
             open_line=None if item.get("line") is None else float(item["line"]),
             cell=code,
             open_buy=None if item.get("buy_water") is None else float(item["buy_water"]),
         )
-    except (TypeError, ValueError):
-        return fin.get("tier"), fin.get("why"), fin.get("close_state")
-    return hint["tier"], hint["why"], hint.get("state")
+    except (TypeError, ValueError, KeyError):
+        return fin.get("tier"), fin.get("why"), fin.get("close_state"), fin.get("direction")
+    return hint["tier"], hint["why"], hint.get("state"), hint.get("direction")
 
 
 def settle_close(item: dict, actual: dict) -> dict | None:
-    """收盘档结算：用临场采集冻结的收盘盘口 + 收盘水位重算一次，与初盘结算并列而不替换。"""
+    """按收盘实际买入方向结算；反向场改买对方，初盘结算完全不变。"""
     fin = item.get("final") or {}
     if fin.get("settle") != "close" or fin.get("line") is None or fin.get("buy_water") is None:
         return None
     hg, ag = actual["home_goals"], actual["away_goals"]
+    tier, why, state, direction = recount_close_tier(item, fin)
+    close_side = item["side"]
+    if tier == "buy" and direction == "reverse":
+        close_side = "away" if item["side"] == "home" else "home"
+    if fin.get("home_water") is not None and fin.get("away_water") is not None:
+        water = float(fin["home_water"] if close_side == "home" else fin["away_water"])
+    elif fin.get("side") == close_side:
+        water = float(fin["buy_water"])
+    else:
+        water = float(fin["other_water"])
     home_unit = settle_home(hg - ag + float(fin["line"]))
-    unit = home_unit if item["side"] == "home" else -home_unit
-    water = float(fin["buy_water"])
-    tier, why, state = recount_close_tier(item, fin)
+    unit = home_unit if close_side == "home" else -home_unit
     return {
         "close_tier": tier, "close_why": why, "close_state": state,
+        "close_version": bp.CLOSE_VERSION,
+        "close_side": close_side, "close_direction": direction or "watch",
         "close_line": float(fin["line"]),
         "close_water": water, "close_gap": fin.get("close_gap"),
         "close_lead": fin.get("lead_hours"),
@@ -346,22 +357,26 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     by_tier = {t: summarize_close([x for x in close_rows if x.get("close_tier") == t])
                for t in ("buy", "watch")}
     close_items = [{k: x.get(k) for k in ("league", "league_cn", "date", "time", "home", "away",
-                                          "side", "close_tier", "close_state", "close_line", "close_water",
-                                          "close_gap", "close_lead", "score", "close_result")}
+                                          "side", "close_side", "close_direction", "close_tier", "close_state",
+                                          "close_line", "close_water", "close_gap", "close_lead", "score",
+                                          "close_result")}
                    for x in sorted(close_rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
-        "rule": {"rule_set": "base-pool-v4（宽池水差）", "source": "平博单家初盘", "selection": "买低水方（底池初盘）",
-                  "settle_basis": "初盘锁定值与初盘水位；开赛前1小时提示只作预警，不参与结算"},
+        "rule": {"rule_set": "base-pool-v4（宽池水差＋稳健双向收盘）", "source": "平博单家初盘", "selection": "买低水方（底池初盘）",
+                  "settle_basis": "初盘锁定值与初盘水位独立结算；收盘按实际买入方向的收盘盘口与水位独立结算"},
         "backtest": dict(BACKTEST), "summary": summarize(items),
         "by_version": {v: summarize([x for x in items if x.get("rule_version") == v])
                        for v in ("base-pool-v4", "v1-legacy")},
         "by_league": by_league, "items": items,
         "close_basis": {
-            "version": "close-basis-v1",
-            "settle_basis": "收盘盘口 + 收盘水位（开赛前 20 分钟首采、8 分钟复核）",
-            "summary": close_summary, "by_tier": by_tier, "items": close_items,
+            "version": bp.CLOSE_VERSION,
+            "settle_basis": "同向买原方向、反向改买对方；均按实际买入方向的收盘盘口 + 收盘水位结算",
+            "summary": close_summary, "by_tier": by_tier,
+            "by_direction": {d: summarize_close([x for x in close_rows if x.get("close_direction") == d])
+                             for d in ("same", "reverse")},
+            "items": close_items,
         },
     }
 
