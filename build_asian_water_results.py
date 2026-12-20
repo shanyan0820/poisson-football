@@ -229,6 +229,23 @@ def recount_close_tier(item: dict, fin: dict) -> tuple[str | None, str | None, s
     return hint["tier"], hint["why"], hint.get("state"), hint.get("direction")
 
 
+def excluded_by_line(item: dict) -> bool:
+    """现行宽池剔除 0.75 / 1.25 整档：这类场次一律不进台账。
+
+    只对带规则码的底池推荐生效；旧版无码场次（rule_version=v1-legacy）属另一套历史
+    口径，按原样保留，不做追溯删除。
+    """
+    rule = item.get("rule")
+    code = rule.get("code") if isinstance(rule, dict) else rule
+    if not code:
+        return False
+    try:
+        a = abs(float(item.get("line")))
+    except (TypeError, ValueError):
+        return False
+    return int(round(a / 0.25)) in bp.EXCLUDE_Q
+
+
 def settle_close(item: dict, actual: dict) -> dict | None:
     """按收盘实际买入方向结算；反向场改买对方，初盘结算完全不变。"""
     fin = item.get("final") or {}
@@ -334,6 +351,9 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     rows = result_index(archive, team_en)
     items = []
     for old in frozen.values():
+        # 规则收紧后仍残留的整档场次（0.75 / 1.25）不得继续计入成绩。
+        if excluded_by_line(old):
+            continue
         # 收盘观测同一份数据源：feed 里的收盘盘口/水位始终以最新 feed 为准（规则改过后由 feed 重判档位），
         # 初盘方向、盘口、买入水位仍冻结在台账，不会被改写。
         alt = feed_finals.get(old["key"])

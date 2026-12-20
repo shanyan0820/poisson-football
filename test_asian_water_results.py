@@ -150,5 +150,30 @@ class AsianWaterResultsTests(unittest.TestCase):
         self.assertAlmostEqual(row["close_profit"], 0.80)
 
 
+class ExcludedLineTests(unittest.TestCase):
+    """现行宽池剔除 0.75 / 1.25 整档：这类场次不得计入台账成绩。"""
+
+    def _run(self, **changes):
+        pick = feed_item(**changes)
+        feed = {"generated_at": "2026-12-06T12:00:00+08:00", "items": [pick]}
+        return build_results(feed, archive(2, 0), team_en=TEAMS)
+
+    def test_quarter_and_three_quarter_lines_are_dropped(self):
+        for line in (0.75, -0.75, 1.25, -1.25):
+            result = self._run(line=line, rule={"code": "S3R"})
+            self.assertEqual(result["summary"]["recommended"], 0, line)
+            self.assertEqual(result["items"], [], line)
+
+    def test_regular_line_is_kept(self):
+        result = self._run(line=-0.5, rule={"code": "Q2"})
+        self.assertEqual(result["summary"]["recommended"], 1)
+        self.assertEqual(result["items"][0]["result"], "full_win")
+
+    def test_legacy_row_without_rule_is_kept(self):
+        result = self._run(line=0.75, rule=None)
+        self.assertEqual(result["summary"]["recommended"], 1)
+        self.assertEqual(result["items"][0]["rule_version"], "v1-legacy")
+
+
 if __name__ == '__main__':
     unittest.main()
