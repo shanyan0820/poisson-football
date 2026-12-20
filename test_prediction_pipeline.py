@@ -778,7 +778,7 @@ class PageContractTests(unittest.TestCase):
         html = self.read("index.html")
         for title in ("今日推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计"):
             self.assertIn(title, html)
-        for label in ("初盘盘口", "临场盘口", "初盘推荐", "临场推荐", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "已结算场次", "有效场次"):
+        for label in ("初盘盘口", "决策盘口", "初盘推荐", "决策推荐", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "已结算场次", "有效场次"):
             self.assertIn(label, html)
         self.assertNotIn("平博", html)
         self.assertIn("Market Signal Model", html)
@@ -1127,3 +1127,57 @@ class LateSignalTests(unittest.TestCase):
         self.assertEqual(feed.LATE_BACKTEST['alive']['rate'], 56.1)
         self.assertEqual(feed.LATE_BACKTEST['dead']['rate'], 49.29)
 
+
+
+class DecisionWindowTests(unittest.TestCase):
+    """决策价：开球前 45~90 分钟窗口内最晚一次快照；窗口外不得当决策价。"""
+
+    def _log(self, rows):
+        import csv, tempfile
+        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False,
+                                         encoding='utf-8-sig') as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+            w.writeheader(); w.writerows(rows)
+            return fh.name
+
+    def test_picks_latest_inside_window(self):
+        import build_asian_water_feed as feed
+        from pathlib import Path
+        rows = [
+            {'match_id': '9', 'lead_hours': '1.6', 'pin_live_line': '-0.5',
+             'pin_live_h': '0.80', 'pin_live_a': '1.02', 'Div': 'E0'},
+            {'match_id': '9', 'lead_hours': '1.2', 'pin_live_line': '-0.5',
+             'pin_live_h': '0.82', 'pin_live_a': '1.00', 'Div': 'E0'},
+            {'match_id': '9', 'lead_hours': '0.8', 'pin_live_line': '-0.25',
+             'pin_live_h': '0.88', 'pin_live_a': '0.93', 'Div': 'E0'},
+            {'match_id': '9', 'lead_hours': '0.4', 'pin_live_line': '-0.25',
+             'pin_live_h': '0.95', 'pin_live_a': '0.86', 'Div': 'E0'},
+        ]
+        got = feed.decision_signals(Path(self._log(rows)))['9']
+        self.assertAlmostEqual(got['lead_hours'], 0.8)
+        self.assertAlmostEqual(got['line'], -0.25)
+        self.assertAlmostEqual(got['home_water'], 0.88)
+
+    def test_outside_window_returns_nothing(self):
+        import build_asian_water_feed as feed
+        from pathlib import Path
+        rows = [
+            {'match_id': '7', 'lead_hours': '3.0', 'pin_live_line': '-0.5',
+             'pin_live_h': '0.80', 'pin_live_a': '1.02', 'Div': 'E0'},
+            {'match_id': '7', 'lead_hours': '0.3', 'pin_live_line': '-0.5',
+             'pin_live_h': '0.80', 'pin_live_a': '1.02', 'Div': 'E0'},
+        ]
+        self.assertEqual(feed.decision_signals(Path(self._log(rows))), {})
+
+    def test_decision_hint_reverse_buys_other_side(self):
+        import build_asian_water_feed as feed
+        info = {'lead_hours': 0.8, 'line': 0.5, 'home_water': 0.83, 'away_water': 1.08,
+                'spread': 0.25, 'snapshot_at': ''}
+        # 初盘买客队 0.81；决策价主队 0.83、客队 1.08 -> g = -0.25 反向买主队
+        hint = feed.decision_hint(info, 'away', 0.25, 'Q1', '标准列日', '安德莱赫特', 0.81)
+        self.assertEqual(hint['tier'], 'buy')
+        self.assertEqual(hint['direction'], 'reverse')
+        self.assertEqual(hint['side'], 'home')
+        self.assertAlmostEqual(hint['buy_water'], 0.83)
+        self.assertIn('可买', hint['verdict'])
+        self.assertEqual(hint['settle'], 'decision')

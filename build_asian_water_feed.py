@@ -248,6 +248,13 @@ CLOSING_CASES = {
 # 更早的历史场次仍按 30 分钟口径，避免新门槛回溯改写既有收盘判定与赛后统计。
 LATE_MAX_LEAD = 1.0
 LATE_MAX_LEAD_LEGACY = 0.5
+
+# 决策价窗口：开球前 45~90 分钟。收盘采集时刻不固定（巡检一小时一趟），
+# 真正收盘价往往在开球前 8 分钟内，来不及下单；该窗口取「窗口内最晚一次快照」作为
+# 可执行价格。收盘价继续采集，只用于复盘与 CLV，不作为下注依据。
+DECISION_MIN_LEAD = 0.75
+DECISION_MAX_LEAD = 1.5
+DECISION_WINDOW_CN = '开球前45~90分钟'
 LATE_RULE_START = '2026-12-19 18:00'
 
 
@@ -311,6 +318,68 @@ def late_signals(log_path: Path) -> dict:
     return out
 
 
+def decision_signals(log_path: Path) -> dict:
+    """每场取「开球前 45~90 分钟」窗口内最晚一次观测，作为可执行的决策价。
+
+    窗口外的一律不取：早于 90 分钟的价格离收盘太远，晚于 45 分钟来不及下单。
+    没有落在窗口内的快照则该场无决策价，页面显示「无决策价」，不得用初盘或收盘冒充。
+    """
+    if not log_path.exists():
+        return {}
+    rows = list(csv.DictReader(log_path.open(encoding='utf-8-sig')))
+    picked = {}
+    for r in rows:
+        mid = r.get('match_id') or f"{r.get('Div')}|{r.get('HomeTeam')}|{r.get('AwayTeam')}"
+        try:
+            lead = float(r.get('lead_hours') or 999)
+        except (TypeError, ValueError):
+            continue
+        if not (DECISION_MIN_LEAD - 1e-9 <= lead <= DECISION_MAX_LEAD + 1e-9):
+            continue
+        if mid not in picked or lead < picked[mid][0]:
+            picked[mid] = (lead, r)
+    out = {}
+    for mid, (lead, r) in picked.items():
+        try:
+            line = float(r['pin_live_line'])
+            hw = float(r['pin_live_h'])
+            aw = float(r['pin_live_a'])
+        except (ValueError, KeyError):
+            continue
+        sp = round((hw - aw) if line < 0 else (aw - hw), 4)
+        out[mid] = {'lead_hours': round(lead, 1), 'line': line,
+                    'spread': sp, 'home_water': hw, 'away_water': aw,
+                    'snapshot_at': (r.get('snapshot_at') or '')}
+    return out
+
+
+def decision_hint(info: dict, side: str, open_line: float, rule_code: str | None,
+                  buy_team: str, other_team: str, open_buy: float) -> dict:
+    """决策价判定：沿用同一套 g 口径，只换数据时点；文案用「可买/观察」，不写收盘。"""
+    f_buy = info['home_water'] if side == 'home' else info['away_water']
+    f_other = info['away_water'] if side == 'home' else info['home_water']
+    hint = close_hint(f_buy, f_other, buy_team=buy_team, other_team=other_team,
+                      close_line=info['line'], open_line=open_line,
+                      cell=rule_code, open_buy=open_buy)
+    direction = hint['direction']
+    close_side = ('away' if side == 'home' else 'home') if direction == 'reverse' else side
+    actual_buy = f_other if direction == 'reverse' else f_buy
+    actual_other = f_buy if direction == 'reverse' else f_other
+    label = (hint['label'].replace('收盘可买', '可买')
+             if hint['tier'] == 'buy' else hint['label'])
+    return {
+        'status': 'ready', 'window': DECISION_WINDOW_CN,
+        'lead_hours': info['lead_hours'], 'line': info['line'],
+        'home_water': round(info['home_water'], 2),
+        'away_water': round(info['away_water'], 2),
+        'tier': hint['tier'], 'verdict': label, 'label': label,
+        'side': close_side, 'origin_side': side, 'direction': direction,
+        'buy_water': round(actual_buy, 2), 'other_water': round(actual_other, 2),
+        'signed_gap': hint['signed_gap'], 'close_gap': hint['close_gap'],
+        'why': hint['why'], 'settle': 'decision',
+    }
+
+
 def _aliases() -> dict:
     path = Path(__file__).resolve().parent / 'data' / 'team_aliases.json'
     if not path.exists():
@@ -321,6 +390,7 @@ def _aliases() -> dict:
 def build(lock: Path, log_path: Path | None = None) -> dict:
     rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
     late = late_signals(log_path) if log_path else {}
+    decision = decision_signals(log_path) if log_path else {}
     items, watch, open_lines = [], [], []
     for r in rows:
         if r.get('Div') not in LEAGUE_CN:
@@ -435,6 +505,25 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 'plain': (f"{_cn(buy_team)} 盘口 {line_txt}，水位 "
                           f"{rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}），"
                           f"对方 {other_late:.2f}（水差 {abs(buy_late-other_late):.2f}）→ {label}"),
+            }
+        # 决策价：开球前 45~90 分钟窗口内最晚一次快照，供实际下单使用。
+        dec_info = decision.get(r.get('match_id') or '')
+        if dec_info:
+            rec['decision'] = decision_hint(dec_info, side, line, rule_code,
+                                            _cn(buy_team), _cn(other_team), rec['buy_water'])
+        else:
+            passed_dec = False
+            try:
+                passed_dec = (datetime.fromisoformat(f"{rec['date']}T{rec['time']}")
+                              <= datetime.now() - timedelta(minutes=45))
+            except (ValueError, TypeError):
+                passed_dec = False
+            rec['decision'] = {
+                'status': 'missing' if passed_dec else 'pending',
+                'window': DECISION_WINDOW_CN,
+                'verdict': ('无决策价（窗口内未采到）' if passed_dec
+                            else '待采（开球前45~90分钟）'),
+                'settle': 'decision',
             }
         items.append(rec)
 

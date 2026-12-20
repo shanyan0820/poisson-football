@@ -64,7 +64,7 @@
 <body>
 <header class="hero"><div class="hero-inner">
   <div class="brand"><h1>老杨足球实验室</h1><span class="live">Market Signal Model</span></div>
-  <p>今日推荐 · 初盘与临场双口径</p>
+  <p>今日推荐 · 初盘与决策价双口径</p>
   <div class="hero-meta"><span class="updated" id="updated">正在读取数据…</span><span class="updated" id="match-count"></span></div>
 </div></header>
 <main class="wrap">
@@ -75,7 +75,7 @@
   <section class="card">
     <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
     <div id="today-list"></div>
-    <p class="hint">每天 15:00 更新推荐，请注意推荐时盘口，临场前20分钟或有变化</p>
+    <p class="hint">每天 15:00 更新推荐；决策价取开球前 45~90 分钟最晚一次盘口，无则标注「无决策价」</p>
   </section>
 
   <section class="card">
@@ -124,13 +124,12 @@ function winrate(rows,field){
  const eff=wins+losses;return{eff,net:wins-losses,rate:eff?100*wins/eff:null};
 }
 function liveState(x){
-  const f=x.final||{},initialTeam=x.side==='home'?x.home:x.away;
+  const f=x.decision||{},initialTeam=x.side==='home'?x.home:x.away;
   const team=f.side==='home'?x.home:f.side==='away'?x.away:initialTeam;
-  if(f.status!=='ready')return{cell:f.status==='missing'?'未采集':'待采集',tag:f.status==='missing'?'缺收盘':'待采',tone:f.status==='missing'?'wait':'',line:f.status==='missing'?'未采集':'待采集'};
-  /* 临场推荐展示实际收盘买入队名；反向场由 feed 的 final.side 指向对方 */
-  if(f.tier==='buy')return{cell:team,tag:'收盘可买',tone:'buy',line:lineText(f.line)};
-  if(f.tier==='drop')return{cell:'无推荐',tag:'无推荐',tone:'drop',line:lineText(f.line)};
-  return{cell:'无推荐',tag:'无推荐',tone:'watch',line:lineText(f.line)};
+  if(f.status!=='ready')return{cell:f.status==='missing'?'无决策价':'待采',tag:f.status==='missing'?'无决策价':'待采',tone:'wait',line:'—'};
+  /* 决策价：开球前 45~90 分钟窗口内最晚一次快照，反向场按实际买入队名展示 */
+  if(f.tier==='buy')return{cell:team,tag:'可买',tone:'buy',line:lineText(f.line)};
+  return{cell:'不下注',tag:'观察',tone:'watch',line:lineText(f.line)};
 }
 function settledSet(results){
   const ids=new Set(),keys=new Set();
@@ -149,13 +148,13 @@ function todayHtml(x,phase){
   const team=x.side==='home'?x.home:x.away,st=liveState(x);
   const ph=phase?`<span class="tag ${phase.tone}">${esc(phase.tag)}</span>`:'';
   return `<div class="match">
-  <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="m-tags">${ph}<span class="tag ${st.tone}">临场 ${esc(st.tag)}</span></span></div>
+  <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="m-tags">${ph}<span class="tag ${st.tone}">决策 ${esc(st.tag)}</span></span></div>
   <div class="m-teams">${esc(x.home)} <span style="color:#98a49f;font-size:12px">vs</span> ${esc(x.away)}</div>
   <div class="m-grid" style="--cols:2">
     <div class="m-cell"><span>初盘盘口</span><b>${lineText(x.line)}</b></div>
-    <div class="m-cell"><span>临场盘口</span><b>${st.line}</b></div>
+    <div class="m-cell"><span>决策盘口</span><b>${st.line}</b></div>
     <div class="m-cell"><span>初盘推荐</span><b>${esc(team)}</b></div>
-    <div class="m-cell"><span>临场推荐</span><b>${esc(st.cell)}</b></div>
+    <div class="m-cell"><span>决策推荐</span><b>${esc(st.cell)}</b></div>
   </div>
  </div>`;
 }
