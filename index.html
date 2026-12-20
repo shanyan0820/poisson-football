@@ -152,8 +152,8 @@ function todayHtml(x,phase){
   <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="m-tags">${ph}<span class="tag ${st.tone}">临场 ${esc(st.tag)}</span></span></div>
   <div class="m-teams">${esc(x.home)} <span style="color:#98a49f;font-size:12px">vs</span> ${esc(x.away)}</div>
   <div class="m-grid" style="--cols:2">
-    <div class="m-cell"><span>平博初盘</span><b>${lineText(x.line)}</b></div>
-    <div class="m-cell"><span>平博临场盘</span><b>${st.line}</b></div>
+    <div class="m-cell"><span>初盘盘口</span><b>${lineText(x.line)}</b></div>
+    <div class="m-cell"><span>临场盘口</span><b>${st.line}</b></div>
     <div class="m-cell"><span>初盘推荐</span><b>${esc(team)}</b></div>
     <div class="m-cell"><span>临场推荐</span><b>${esc(st.cell)}</b></div>
   </div>

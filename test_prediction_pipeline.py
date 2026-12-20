@@ -778,8 +778,9 @@ class PageContractTests(unittest.TestCase):
         html = self.read("index.html")
         for title in ("今日推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计"):
             self.assertIn(title, html)
-        for label in ("平博初盘", "平博临场盘", "初盘推荐", "临场推荐", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "已结算场次", "有效场次"):
+        for label in ("初盘盘口", "临场盘口", "初盘推荐", "临场推荐", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "已结算场次", "有效场次"):
             self.assertIn(label, html)
+        self.assertNotIn("平博", html)
         self.assertIn("Market Signal Model", html)
         # 七季回测段已下线
         self.assertNotIn("七赛季 15 联赛统计", html)
