@@ -202,7 +202,7 @@ jobs:
           assert asian['summary']['settled'] == sum(bool(r.get('result')) for r in asian['items'])
           assert all(r['league'] != 'T1' and r['buy_water'] < r['other_water'] for r in asian['items'])
           assert len({r['key'] for r in asian['items']}) == len(asian['items'])
-          assert {'v1-legacy'} <= set(asian['by_version']) <= {'base-pool-v3', 'two-step-v1', 'v1-legacy'}
+          assert {'v1-legacy'} <= set(asian['by_version']) <= {'base-pool-v4', 'two-step-v1', 'v1-legacy'}
           assert sum(v['recommended'] for v in asian['by_version'].values()) == asian['summary']['recommended']
           assert 'data/asian_water_results.json' in Path('predictions.html').read_text(encoding='utf-8')
           assert 'data/fusion_report.json' not in Path('predictions.html').read_text(encoding='utf-8')
