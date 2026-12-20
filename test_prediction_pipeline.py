@@ -767,7 +767,7 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("data/asian_water.json", html)
         self.assertIn("data/asian_water_results.json", html)
         self.assertIn("close_basis", html)
-        self.assertIn("base-pool-v3", html)
+        self.assertIn("base-pool-v4", html)
 
     def test_settlement_page_uses_asian_water_results(self):
         predictions = Path(__file__).with_name("predictions.html").read_text(encoding="utf-8")
