@@ -192,7 +192,7 @@ function detailHtml(r,basis){
  </div>`;
 }
 function renderSeason(results){
- const opens=(results.items||[]).filter(r=>r.rule_version==='base-pool-v3'&&r.date>=SEASON_START&&r.result);
+ const opens=(results.items||[]).filter(r=>r.rule_version==='base-pool-v4'&&r.date>=SEASON_START&&r.result);
  const s=winrate(opens,'result');
  $('open-net').textContent=opens.length?(s.net>0?'+':'')+s.net.toFixed(1):'—';
  $('open-rate').textContent=s.rate==null?'—':s.rate.toFixed(2)+'%';

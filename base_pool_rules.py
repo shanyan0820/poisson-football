@@ -1,25 +1,23 @@
-"""底池 v3 规则模块（初盘推荐 + 收盘档）
+"""底池 v4 规则模块（宽池初盘推荐 + 收盘水差判定）——2026-12-20 定稿
 
-初盘：命中 11 个格子之一 -> 推荐，方向买低水方，结算按初盘盘口 + 初盘水位。
+初盘：15 联赛、任意盘口，初盘水差 ≥0.20 即买低水方，按初盘盘口 + 初盘水位结算。
+      只整档剔除 0.75 与 1.25（宽池+收盘水差口径下两档为负贡献）：
+        0.75 档 212 注 49.18%、2/7 季、最低季 30.8（让方低水 45.25% 是主因）
+        1.25 档  84 注 47.10%、2/7 季、最低季 28.6
+      不再区分让球方/受让方低水，不再设深盘水差分带，不再限 1.75 必须主让。
 
-收盘：按收盘盘口 + 收盘水位结算（basis=close），判定用「格 × 收盘状态」白名单：
-      收盘状态 = 盘口走向（不动 / 升盘 / 降盘 / 翻盘）+ 水位变化与水位档，共 10 种；
-      白名单 CLOSE_ALLOW 逐格列出可买的收盘走向，命中即 buy，未命中一律 watch（不下注）。
-      白名单来源（2026-12-20 定稿）：只分 4 种收盘走向（不动 / 升盘 / 降盘 / 翻盘），
-      每格把赢盘率 <50% 的走向剔掉、≥50% 的全留；不看水位细分，也不另设样本量门槛。
-        命中 6,938 注 52.82%、7/7 季过 50、最低季 51.5（2021-22）
-        未命中 2,288 注 46.71%、0/7 季、最低季 44.1（24-25）
+收盘：按收盘盘口 + 收盘水位结算（basis=close），判定只看收盘水差：
+      对方收盘水位 − 推荐方收盘水位 ≥ 0.20 -> 收盘可买；否则观察不下注。
+      不看盘口走向、不逐格、不看水位高低，F0 平手盘同样适用。
+      七季 1920~2526 实测（10,574 注底池内）：
+        可买 2,728 注 56.07%、7/7 季过 50、最低季 53.3（2021/2122）
+        观察 7,846 注 49.41%、2/7 季、最低季 47.9（24-25）
+      留一季调参：七次训练均选中阈值 0.22，测试季平均 56.50%、最低 53.14；
+      0.20 与 0.22 差距 0.3pp 以内，取 0.20 与初盘门槛同值。
 
-格子编码：
-  S<档><角色>  浅盘 0.25/0.50/0.75/1.00 × R=受让方低水 / G=让球方低水，水差 ≥0.20
-               例外：0.75 只做受让方低水（S3G 已剔除：607 注 52.34%、4/7 季、最低季 43.5）
-  D5R  1.25 受方低水，水差 [0.10,0.20) ∪ [0.25,0.40)
-  D6R 已剔除（1.50 主让，88 注 56.82% 但仅 4/7 季过 50、最低季 22.2）
-  D7R  1.75 主让、受方低水，水差 [0.10,0.20) ∪ [0.25,0.40)
-  D8R  2.00+ 受方低水，水差 [0.10,0.20) ∪ [0.25,0.40)
-  F0   平手盘（AH=0），买低水方，初盘水差 ≥0.20
-       七季 2,269 注 55.45%、7/7 季、最低季 54.2
-       收盘档白名单未定（平手盘收盘四态待回测），收盘一律显示不下注。
+格子编码（只按盘口绝对值分档，供展示与分档统计，不参与判定方向）：
+  F0  平手盘        Q1  0.25        Q2  0.50
+  Q4  1.00          Q6  1.50        Q7  1.75        D8  2.00 及以上
 """
 from __future__ import annotations
 
@@ -29,64 +27,47 @@ WATER_EPS = 0.005          # 水位“不动”容差（与盘口无关）
 LEAGUE_ALLOWED = {'E0', 'E1', 'SP1', 'SP2', 'I1', 'I2', 'D1', 'D2',
                   'F1', 'F2', 'N1', 'P1', 'B1', 'SC0', 'G1'}   # 土超 T1 不进
 
-# 七季 1920~2526 初盘结算统计（n 注 / 赢盘 / 过 50 季 / 最低季）
+# 七季 1920~2526 初盘结算统计（n 注 / 赢盘 / 过 50 季 / 最低季），按盘口档
+# 初盘统计只要求初盘字段；收盘统计另要求收盘水位有效，故底池 10,576 注中 10,574 注进收盘回放。
 POOL_CELLS = {
-    'S1R': {'name': '浅盘0.25 受方低水≥0.20', 'q': 1, 'role': 'recv', 'n': 3066, 'wr': 53.31, 'pos': '7/7', 'low': 50.9},
-    'S1G': {'name': '浅盘0.25 让方低水≥0.20', 'q': 1, 'role': 'giver', 'n': 1607, 'wr': 54.10, 'pos': '7/7', 'low': 52.3},
-    'S2R': {'name': '浅盘0.50 受方低水≥0.20', 'q': 2, 'role': 'recv', 'n': 1194, 'wr': 56.78, 'pos': '7/7', 'low': 52.1},
-    'S2G': {'name': '浅盘0.50 让方低水≥0.20', 'q': 2, 'role': 'giver', 'n': 602, 'wr': 54.49, 'pos': '7/7', 'low': 50.5},
-    'S3R': {'name': '浅盘0.75 受方低水≥0.20', 'q': 3, 'role': 'recv', 'n': 639, 'wr': 54.59, 'pos': '6/7', 'low': 48.8},
-    'S4R': {'name': '浅盘1.00 受方低水≥0.20', 'q': 4, 'role': 'recv', 'n': 645, 'wr': 54.98, 'pos': '5/7', 'low': 46.5},
-    'S4G': {'name': '浅盘1.00 让方低水≥0.20', 'q': 4, 'role': 'giver', 'n': 418, 'wr': 54.15, 'pos': '5/7', 'low': 43.5},
-    'D5R': {'name': '深盘1.25 受方低水0.10-0.20/0.25-0.40', 'q': 5, 'role': 'recv', 'n': 500, 'wr': 53.83, 'pos': '6/7', 'low': 50.0},
-    'D7R': {'name': '深盘1.75 主让 受方低水0.10-0.20/0.25-0.40', 'q': 7, 'role': 'recv', 'n': 121, 'wr': 57.82, 'pos': '5/7', 'low': 48.5},
-    'D8R': {'name': '深盘2.00+ 受方低水0.10-0.20/0.25-0.40', 'q': 8, 'role': 'recv', 'n': 347, 'wr': 55.61, 'pos': '7/7', 'low': 51.9},
     'F0': {'name': '平手盘 低水方 水差≥0.20', 'q': 0, 'role': 'recv', 'n': 2269, 'wr': 55.45, 'pos': '7/7', 'low': 54.2},
+    'Q1': {'name': '0.25 低水方 水差≥0.20', 'q': 1, 'role': 'recv', 'n': 4673, 'wr': 53.58, 'pos': '7/7', 'low': 52.5},
+    'Q2': {'name': '0.50 低水方 水差≥0.20', 'q': 2, 'role': 'recv', 'n': 1796, 'wr': 56.01, 'pos': '7/7', 'low': 52.7},
+    'Q4': {'name': '1.00 低水方 水差≥0.20', 'q': 4, 'role': 'recv', 'n': 1063, 'wr': 54.65, 'pos': '6/7', 'low': 50.0},
+    'Q6': {'name': '1.50 低水方 水差≥0.20', 'q': 6, 'role': 'recv', 'n': 364, 'wr': 55.77, 'pos': '6/7', 'low': 50.0},
+    'Q7': {'name': '1.75 低水方 水差≥0.20', 'q': 7, 'role': 'recv', 'n': 138, 'wr': 53.72, 'pos': '5/7', 'low': 38.6},
+    'D8': {'name': '2.00+ 低水方 水差≥0.20', 'q': 8, 'role': 'recv', 'n': 273, 'wr': 50.44, 'pos': '4/7', 'low': 42.5},
 }
-POOL_STATS = {'n': 9139, 'wr': 54.45, 'pos': '7/7', 'low': 52.7,
-              'eff': 7953.5, 'net': 708.5}
+POOL_STATS = {'n': 10576, 'wr': 54.52, 'pos': '7/7', 'low': 53.1,
+              'eff': 9587, 'net': 800.5}
 POOL_CODES = tuple(POOL_CELLS)
 
-SHALLOW_SP = 0.20
-DEEP_BANDS = ((0.10, 0.20), (0.25, 0.40))
-
-
-def _in_band(sp: float) -> bool:
-    return any(lo - EPS <= sp < hi - EPS for lo, hi in DEEP_BANDS)
+SHALLOW_SP = 0.20           # 初盘水差下限（全盘口统一）
+EXCLUDE_Q = (3, 5)          # 0.75 / 1.25 整档剔除
 
 
 def cell_code(line: float, home_water: float, away_water: float) -> str | None:
-    """按初盘盘口 + 水位判定落在哪个格子；不入池返回 None。
+    """宽池判定：初盘水差 ≥0.20 且盘口不在 0.75/1.25 两档 -> 返回盘口档编码。
+    只看盘口绝对值与两边水位差，不区分让球方向；不入池返回 None。
     home_water / away_water 为香港水位（0.xx）。"""
     if line is None:
         return None
     if home_water is None or away_water is None:
         return None
     hw, aw = float(home_water), float(away_water)
-    if hw <= 0 or aw <= 0 or abs(hw - aw) < EPS:
+    if hw <= 0 or aw <= 0:
         return None
-    if abs(line) < EPS:                      # 平手盘：只看水差，不看让球方向
-        return 'F0' if abs(hw - aw) >= SHALLOW_SP - EPS else None
-    q = min(int(round(abs(line) / 0.25)), 8)
-    sp = abs(hw - aw)
-    low_home = hw < aw
-    is_giver = low_home == (line < 0)
-    home_gives = line < 0
-    if q <= 4:
-        if sp < SHALLOW_SP - EPS:
-            return None
-        if q == 3 and is_giver:
-            return None          # 0.75 让方低水已剔除
-        return f'S{q}{"G" if is_giver else "R"}'
-    if is_giver:
+    if abs(hw - aw) < SHALLOW_SP - WATER_EPS:
         return None
-    if q == 5:
-        return 'D5R' if _in_band(sp) else None
-    if q == 6:
-        return None              # 1.50 已整档剔除
-    if q == 7:
-        return 'D7R' if (home_gives and _in_band(sp)) else None
-    return 'D8R' if _in_band(sp) else None
+    a = abs(float(line))
+    q = int(round(a / 0.25))
+    if q in EXCLUDE_Q:
+        return None
+    if a < EPS:
+        return 'F0'
+    if q >= 8:
+        return 'D8'
+    return f'Q{q}'
 
 
 def judge(league: str, line: float, home_odds: float, away_odds: float,
@@ -116,31 +97,20 @@ CLOSE_LOW_MAX = 0.85        # 收盘水位分档：低水 ≤0.85
 CLOSE_MID_MAX = 1.00        # 中水 <1.00；≥1.00 为高水
 CLOSE_MOVE_MIN = 0.03       # 盘不动时水位变化 ≥0.03 才算升/降水
 
-# 收盘档判定 = 格 × 收盘走向命中白名单 -> 收盘可买；未命中 -> 观察不下注。
-# 只按 4 种收盘走向判定（不动/升盘/降盘/翻盘），水位只用于页面展示，不参与判定。
-# 七季 1516~2526 底池内 9,226 注按收盘价结算：
-#   可买 6,938 注 52.82%、7/7 季过 50、最低季 51.5（2021-22）；
-#   观察 2,288 注 46.71%、0/7 季、最低季 44.1（24-25）。
-CLOSE_ALLOW = {
-    'S1R': ('flat', 'up', 'flip'),
-    'S1G': ('flat', 'down', 'flip'),
-    'S2R': ('flat', 'down'),
-    'S2G': ('flat', 'up'),
-    'S3R': ('flat', 'down'),
-    'S4R': ('flat', 'down'),
-    'S4G': ('flat', 'down'),
-    'D5R': ('flat', 'up'),
-    'D7R': ('flat', 'up'),
-    'D8R': ('flat', 'up', 'down'),
-    'F0': (),        # 平手盘收盘档：四态回测无一过关（全部 50.86%、0/7 季），一律不下注
-}
+# 收盘档判定 = 收盘水差 ≥0.20 -> 收盘可买；未达 -> 观察不下注。
+# 水差方向固定为「对方收盘水位 − 推荐方收盘水位」，推荐方必须仍是低水方。
+# 不看盘口走向、不逐格、不看水位高低，F0 平手盘同样适用。
+# 七季 1920~2526 宽池 10,574 注按收盘价结算：
+#   可买 2,728 注 56.07%、7/7 季过 50、最低季 53.3；
+#   观察 7,846 注 49.41%、2/7 季、最低季 47.9（24-25）。
+CLOSE_MIN_GAP = 0.20
 MOVE_CN = {'flat': '不动', 'up': '升盘', 'down': '降盘', 'flip': '翻盘'}
 CLOSE_ALLOW_MOVES = ('flat', 'up', 'down', 'flip')
 
-# 七季 1516~2526 底池内 9,226 注，按收盘盘口 + 收盘水位结算（只看白名单，不套水位门槛）
+# 七季 1920~2526 宽池 10,574 注，按收盘盘口 + 收盘水位结算
 CLOSE_TIERS = {
-    'buy': {'name': '收盘可买', 'n': 6897, 'wr': 52.76, 'pos': '7/7', 'low': 51.2},
-    'watch': {'name': '观察不下注', 'n': 2241, 'wr': 46.71, 'pos': '0/7', 'low': 44.6},
+    'buy': {'name': '收盘可买', 'n': 2728, 'wr': 56.07, 'pos': '7/7', 'low': 53.3},
+    'watch': {'name': '观察不下注', 'n': 7846, 'wr': 49.41, 'pos': '2/7', 'low': 47.9},
 }
 CLOSE_BASIS = 'close'
 
@@ -201,22 +171,20 @@ def move_cn(move: str | None) -> str:
     return MOVE_CN.get(move or '', move or '')
 
 
-def close_tier_state(cell: str | None, move: str | None) -> tuple[str, str]:
-    """收盘两档（白名单口径）：格 + 收盘走向（flat/up/down/flip）命中即可买。
+def close_tier_state(cell: str | None, move: str | None,
+                     close_buy: float | None = None,
+                     close_other: float | None = None) -> tuple[str, str]:
+    """收盘两档：收盘水差 ≥0.20 即可买（不看格子、不看盘口走向）。
 
-    七季 9,226 注实测：命中 6,938 注 52.82%、7/7 季过 50、最低季 51.5；
-    未命中 2,288 注为观察档（不下注，46.71%、0/7 季、最低季 44.1）。
+    close_buy / close_other 为推荐方与对方收盘水位（香港水位）。
+    缺水位或推荐方已转为高水方（水差为负）一律观察。
     """
-    if not move:
-        return 'watch', '缺收盘盘口走向，无法判定'
-    if cell == 'F0':
-        return 'watch', '平手盘收盘档不开（四态回测无一过关）'
-    if not cell:
-        return 'watch', '未识别格子，按观察处理'
-    allowed = CLOSE_ALLOW.get(cell) or ()
-    if move in allowed:
-        return 'buy', f'{cell} 收盘{move_cn(move)}在白名单内'
-    return 'watch', f'{cell} 收盘{move_cn(move)}不在白名单'
+    if close_buy is None or close_other is None:
+        return 'watch', '缺收盘水位，无法判定'
+    gap = float(close_other) - float(close_buy)
+    if gap >= CLOSE_MIN_GAP - WATER_EPS:
+        return 'buy', f'收盘水差 {gap:.2f} ≥{CLOSE_MIN_GAP:.2f}'
+    return 'watch', f'收盘水差 {gap:.2f} <{CLOSE_MIN_GAP:.2f}'
 
 
 def close_hint(close_buy: float | None, close_other: float | None,
@@ -226,18 +194,14 @@ def close_hint(close_buy: float | None, close_other: float | None,
                role: str | None = None,
                cell: str | None = None,
                open_buy: float | None = None) -> dict:
-    """收盘提示：格 × 收盘走向命中白名单 -> 收盘可买（按收盘价结算），否则观察不下注。
+    """收盘提示：收盘水差 ≥0.20 -> 收盘可买（按收盘价结算），否则观察不下注。
 
-    判定只看走向；state 里的水位细分仅用于页面展示。格子或走向缺失一律按观察处理。
+    判定只看两边收盘水位差；state 里的盘口走向/水位细分仅用于页面展示。
+    缺收盘水位一律按观察处理。
     """
     move = line_move(open_line, close_line) if (open_line is not None and close_line is not None) else None
-    state = None
-    if move and cell and close_buy is not None:
-        # 唯一判定：格 × 收盘走向白名单。格子缺失时一律按观察处理（不放行）。
-        state = close_state(move, open_buy, close_buy)
-        tier, why = close_tier_state(cell, move)
-    else:
-        tier, why = 'watch', '缺盘口走向或格子，无法判定'
+    state = close_state(move, open_buy, close_buy) if move else None
+    tier, why = close_tier_state(cell, move, close_buy, close_other)
     out = {'tier': tier, 'why': why, 'settle': CLOSE_BASIS,
            'close_line': close_line, 'close_buy': close_buy,
            'cell': cell, 'state': state,

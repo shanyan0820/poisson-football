@@ -358,7 +358,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             'buy_water': hw if side == 'home' else aw,
             'other_water': aw if side == 'home' else hw,
             'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
-            # 命中的是底池 12 个格子里的哪一个（含 7 季初盘统计），供卡片展示依据
+            # 命中的是宽池哪个盘口档（含 7 季初盘统计），供卡片展示依据
             'rule': ({'code': rule_code} if rule_code else None),
         })
         buy_team = rec['home'] if side == 'home' else rec['away']
@@ -438,7 +438,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'aliases': _aliases(),
         'backtest': BACKTEST,
         'pool': POOL_STATS,
-        'rule_set': 'base-pool-v3（底池12格）',
+        'rule_set': 'base-pool-v4（宽池水差）',
         'final_rule': FINAL_RULE,
         'items': items,
         'watch': watch,

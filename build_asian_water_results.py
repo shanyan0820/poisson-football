@@ -198,13 +198,13 @@ def lookup_actual(rows: list, league, date, home, away, team_en: dict) -> tuple[
 def recount_close_tier(item: dict, fin: dict) -> tuple[str | None, str | None, str | None]:
     """按当前线上收盘规则重判该场的收盘档（只判档，不改方向、不改结算）。
 
-    历史台账里的 close_tier 是当时规则下的结果；规则改过后必须用当前的「格 × 收盘状态白名单」
-    重新判一遍，否则赛后统计会停留在旧口径。缺格子/盘口走向时按观察处理。
+    历史台账里的 close_tier 是当时规则下的结果；规则改过后必须用当前的「收盘水差 ≥0.20」
+    重新判一遍，否则赛后统计会停留在旧口径。缺收盘水位时按观察处理。
     """
     code = ((item.get("rule") or {}).get("code") if isinstance(item.get("rule"), dict)
             else item.get("rule"))
     if not code:
-        # 老台账没存格子：从 feed 写入的 cell / why 文案里取（格式 “S2G 收盘状态 …”）
+        # 老台账没存格子：从 feed 写入的 cell / why 文案里取（v4 起判定只看收盘水差，格子仅用于展示）
         code = fin.get("cell") or None
         if not code:
             m = re.search(r"\b([SD]\d[RG])\b", str(fin.get("why") or ""))
@@ -335,7 +335,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             item.setdefault("score", None)
             item.setdefault("profit", None)
             item["status_note"] = "postponed" if postponed else "ambiguous" if ambiguous else None
-        item["rule_version"] = "base-pool-v3" if item.get("rule") else "v1-legacy"
+        item["rule_version"] = "base-pool-v4" if item.get("rule") else "v1-legacy"
         items.append(item)
     items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
     by_league = {}
@@ -352,11 +352,11 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
-        "rule": {"rule_set": "base-pool-v3（底池12格）", "source": "平博单家初盘", "selection": "买低水方（底池初盘）",
+        "rule": {"rule_set": "base-pool-v4（宽池水差）", "source": "平博单家初盘", "selection": "买低水方（底池初盘）",
                   "settle_basis": "初盘锁定值与初盘水位；开赛前1小时提示只作预警，不参与结算"},
         "backtest": dict(BACKTEST), "summary": summarize(items),
         "by_version": {v: summarize([x for x in items if x.get("rule_version") == v])
-                       for v in ("base-pool-v3", "v1-legacy")},
+                       for v in ("base-pool-v4", "v1-legacy")},
         "by_league": by_league, "items": items,
         "close_basis": {
             "version": "close-basis-v1",

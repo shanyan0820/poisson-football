@@ -2,7 +2,8 @@
 
 历史事故：改 asian_water_rules.py 的区间上限和盘口分支后，fetch_yapan.py
 里另抄的一份硬编码仍是旧值，页面数字变了、真实推荐没变，且连续几天无人发现。
-2026-12-14 起推荐口径切换为底池 v3：初盘判定只允许来自 base_pool_rules.judge。
+2026-12-14 起推荐口径切换为底池：初盘判定只允许来自 base_pool_rules.judge。
+2026-12-20 起为宽池 v4（初盘水差≥0.20、剔 0.75/1.25；收盘水差≥0.20）。
 """
 import unittest
 from pathlib import Path
@@ -19,13 +20,15 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertIn("pool_judge(", src)
         self.assertNotIn("ts_judge(", src)
 
-    def test_pool_shape_v3(self):
-        # 10 格 + F0（平手盘；1.50 的 D6R 已于 12-20 整档剔除）
-        self.assertEqual(len(B.POOL_CELLS), 11)
+    def test_pool_shape_v4(self):
+        # 宽池：7 个盘口档（平手/0.25/0.50/1.00/1.50/1.75/2.00+），0.75 与 1.25 整档剔除
+        self.assertEqual(len(B.POOL_CELLS), 7)
         self.assertIn('F0', B.POOL_CODES)
         self.assertEqual(B.POOL_CELLS['F0']['n'], 2269)
-        self.assertEqual(B.POOL_STATS['n'], 9139)
-        self.assertNotIn('S3G', B.POOL_CODES)
+        self.assertEqual(B.POOL_STATS['n'], 10576)
+        self.assertEqual(B.EXCLUDE_Q, (3, 5))
+        self.assertAlmostEqual(B.SHALLOW_SP, 0.20)
+        self.assertAlmostEqual(B.CLOSE_MIN_GAP, 0.20)
         self.assertNotIn('T1', B.LEAGUE_ALLOWED)
         self.assertEqual(len(B.LEAGUE_ALLOWED), 15)
 
