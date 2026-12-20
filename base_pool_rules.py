@@ -4,13 +4,11 @@
 
 收盘：按收盘盘口 + 收盘水位结算（basis=close），判定用「格 × 收盘状态」白名单：
       收盘状态 = 盘口走向（不动 / 升盘 / 降盘 / 翻盘）+ 水位变化与水位档，共 10 种；
-      白名单 CLOSE_ALLOW 逐格列出可买的状态，命中即 buy，未命中一律 watch（不下注）。
-        命中 6,496 注 53.57%、7/7 季过 50、最低季 51.6
-        未命中 2,730 注 46.08%、0/7 季、最低季 42.2
-      白名单来源（2026-12-20 改版）：七季逐格拆 11 格 × 10 状态，每格只保留「赢盘 >50% 且
-      该状态注数 ≥30」的状态，其余全部剔除（不再用 51%/有量季 等复合条件）。
-        命中 5,844 注 53.48%、7/7 季过 50、最低季 50.4（2021-22）
-        未命中 3,382 注 46.0%、0/7 季
+      白名单 CLOSE_ALLOW 逐格列出可买的收盘走向，命中即 buy，未命中一律 watch（不下注）。
+      白名单来源（2026-12-20 定稿）：只分 4 种收盘走向（不动 / 升盘 / 降盘 / 翻盘），
+      每格把赢盘率 <50% 的走向剔掉、≥50% 的全留；不看水位细分，也不另设样本量门槛。
+        命中 6,938 注 52.82%、7/7 季过 50、最低季 51.5（2021-22）
+        未命中 2,288 注 46.71%、0/7 季、最低季 44.1（24-25）
 
 格子编码：
   S<档><角色>  浅盘 0.25/0.50/0.75/1.00 × R=受让方低水 / G=让球方低水，水差 ≥0.20
@@ -119,31 +117,32 @@ CLOSE_LOW_MAX = 0.85        # 收盘水位分档：低水 ≤0.85
 CLOSE_MID_MAX = 1.00        # 中水 <1.00；≥1.00 为高水
 CLOSE_MOVE_MIN = 0.03       # 盘不动时水位变化 ≥0.03 才算升/降水
 
-# 收盘档判定 = 格 × 收盘状态命中白名单 -> 收盘可买；未命中 -> 观察不下注。
-# 不再套任何水位绝对门槛（旧的「收水 ≤0.85 且水差 ≥0.20」已下线，只按白名单）。
+# 收盘档判定 = 格 × 收盘走向命中白名单 -> 收盘可买；未命中 -> 观察不下注。
+# 只按 4 种收盘走向判定（不动/升盘/降盘/翻盘），水位只用于页面展示，不参与判定。
 # 七季 1516~2526 底池内 9,226 注按收盘价结算：
-#   可买 6,496 注 53.57%、7/7 季过 50、最低季 51.6；观察 2,730 注 46.08%、0/7 季、最低季 42.2。
+#   可买 6,938 注 52.82%、7/7 季过 50、最低季 51.5（2021-22）；
+#   观察 2,288 注 46.71%、0/7 季、最低季 44.1（24-25）。
 CLOSE_ALLOW = {
-    'S1R': ('不动·升水', '不动·降水', '不动·持平',
-            '升盘·低水', '升盘·中水', '降盘·中水', '翻盘'),
-    'S1G': ('不动·升水', '不动·降水', '不动·持平'),
-    'S2R': ('不动·升水', '不动·降水', '不动·持平', '降盘·低水', '降盘·中水'),
-    'S2G': ('不动·升水', '不动·持平', '升盘·中水'),
-    'S3R': ('不动·升水', '降盘·中水'),
-    'S4R': ('不动·升水', '不动·持平', '降盘·高水'),
-    'S4G': ('不动·持平',),
-    'D5R': ('不动·降水', '不动·持平', '降盘·中水', '降盘·高水'),
-    'D6R': (),
-    'D7R': ('不动·升水',),
-    'D8R': ('不动·升水', '降盘·中水'),
-    'F0': (),        # 平手盘收盘档：四态回测后再定，暂不放行
+    'S1R': ('flat', 'up', 'flip'),
+    'S1G': ('flat', 'down', 'flip'),
+    'S2R': ('flat', 'down'),
+    'S2G': ('flat', 'up'),
+    'S3R': ('flat', 'down'),
+    'S4R': ('flat', 'down'),
+    'S4G': ('flat', 'down'),
+    'D5R': ('flat', 'up'),
+    'D6R': ('up', 'down'),
+    'D7R': ('flat', 'up'),
+    'D8R': ('flat', 'up', 'down'),
+    'F0': (),        # 平手盘收盘档：四态回测无一过关（全部 50.86%、0/7 季），一律不下注
 }
-CLOSE_ALLOW_STATES = sorted({s for v in CLOSE_ALLOW.values() for s in v})
+MOVE_CN = {'flat': '不动', 'up': '升盘', 'down': '降盘', 'flip': '翻盘'}
+CLOSE_ALLOW_MOVES = ('flat', 'up', 'down', 'flip')
 
 # 七季 1516~2526 底池内 9,226 注，按收盘盘口 + 收盘水位结算（只看白名单，不套水位门槛）
 CLOSE_TIERS = {
-    'buy': {'name': '收盘可买', 'n': 5844, 'wr': 53.48, 'pos': '7/7', 'low': 50.4},
-    'watch': {'name': '观察不下注', 'n': 3382, 'wr': 46.00, 'pos': '0/7', 'low': 42.2},
+    'buy': {'name': '收盘可买', 'n': 6938, 'wr': 52.82, 'pos': '7/7', 'low': 51.5},
+    'watch': {'name': '观察不下注', 'n': 2288, 'wr': 46.71, 'pos': '0/7', 'low': 44.1},
 }
 CLOSE_BASIS = 'close'
 
@@ -199,22 +198,27 @@ def close_state(move: str, open_buy: float | None, close_buy: float | None) -> s
     return f'{prefix}·{lvl_cn}'
 
 
-def close_tier_state(cell: str | None, state: str | None) -> tuple[str, str]:
-    """收盘两档（白名单口径）：格 + 收盘状态命中白名单即可买，不看水位绝对门槛。
+def move_cn(move: str | None) -> str:
+    """走向代码转中文：flat/up/down/flip -> 不动/升盘/降盘/翻盘。"""
+    return MOVE_CN.get(move or '', move or '')
 
-    七季 9,226 注实测：命中 6,496 注 53.57%、7/7 季过 50、最低季 51.6；
-    未命中 2,730 注为观察档（不下注，46.08%、0/7 季、最低季 42.2）。
+
+def close_tier_state(cell: str | None, move: str | None) -> tuple[str, str]:
+    """收盘两档（白名单口径）：格 + 收盘走向（flat/up/down/flip）命中即可买。
+
+    七季 9,226 注实测：命中 6,938 注 52.82%、7/7 季过 50、最低季 51.5；
+    未命中 2,288 注为观察档（不下注，46.71%、0/7 季、最低季 44.1）。
     """
-    if not state:
-        return 'watch', '缺收盘水位，无法判定'
+    if not move:
+        return 'watch', '缺收盘盘口走向，无法判定'
     if cell == 'F0':
-        return 'watch', '平手盘收盘档待定（暂不下注）'
+        return 'watch', '平手盘收盘档不开（四态回测无一过关）'
     if not cell:
         return 'watch', '未识别格子，按观察处理'
     allowed = CLOSE_ALLOW.get(cell) or ()
-    if state in allowed:
-        return 'buy', f'{cell} 收盘状态 {state} 在白名单内'
-    return 'watch', f'{cell} 收盘状态 {state} 不在白名单'
+    if move in allowed:
+        return 'buy', f'{cell} 收盘{move_cn(move)}在白名单内'
+    return 'watch', f'{cell} 收盘{move_cn(move)}不在白名单'
 
 
 def close_hint(close_buy: float | None, close_other: float | None,
@@ -224,19 +228,18 @@ def close_hint(close_buy: float | None, close_other: float | None,
                role: str | None = None,
                cell: str | None = None,
                open_buy: float | None = None) -> dict:
-    """收盘提示：格 × 收盘状态命中白名单 -> 收盘可买（按收盘价结算），否则观察不下注。
+    """收盘提示：格 × 收盘走向命中白名单 -> 收盘可买（按收盘价结算），否则观察不下注。
 
-    只有白名单一道关，不再套水位绝对门槛；格子或状态缺失一律按观察处理（不放行）。
+    判定只看走向；state 里的水位细分仅用于页面展示。格子或走向缺失一律按观察处理。
     """
     move = line_move(open_line, close_line) if (open_line is not None and close_line is not None) else None
     state = None
-    if move and (cell or open_buy is not None):
-        # 唯一判定：格 × 收盘状态白名单。格子缺失时一律按观察处理（不放行）。
+    if move and cell and close_buy is not None:
+        # 唯一判定：格 × 收盘走向白名单。格子缺失时一律按观察处理（不放行）。
         state = close_state(move, open_buy, close_buy)
-        tier, why = close_tier_state(cell, state)
+        tier, why = close_tier_state(cell, move)
     else:
-        # 缺盘口走向（或格 / 初盘水位）时无法识别状态，一律观察，不再退回旧水位门槛
-        tier, why = 'watch', '缺盘口走向，无法识别收盘状态' 
+        tier, why = 'watch', '缺盘口走向或格子，无法判定'
     out = {'tier': tier, 'why': why, 'settle': CLOSE_BASIS,
            'close_line': close_line, 'close_buy': close_buy,
            'cell': cell, 'state': state,

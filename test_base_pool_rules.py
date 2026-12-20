@@ -115,16 +115,16 @@ class CloseHintTests(unittest.TestCase):
         self.assertEqual(h['close_gap'], 0.25)
 
     def test_whitelist_miss_by_state(self):
-        # S1R 降盘·高水 不在白名单
+        # S1R 降盘不在白名单（只留 不动/升盘/翻盘）
         h = bp.close_hint(1.02, 0.78, close_line=-0.25, open_line=-0.50,
                           cell='S1R', open_buy=0.80)
         self.assertEqual(h['state'], '降盘·高水')
         self.assertEqual(h['tier'], 'watch')
 
     def test_same_state_differs_by_cell(self):
-        # 不动·降水 在 S1R 可买、在 S2G 不可买
-        args = dict(close_line=-0.50, open_line=-0.50, open_buy=0.84)
-        self.assertEqual(bp.close_hint(0.79, 1.03, cell='S1R', **args)['tier'], 'buy')
+        # 同为降盘：S2R 可买、S2G 不可买
+        args = dict(close_line=-0.25, open_line=-0.50, open_buy=0.84)
+        self.assertEqual(bp.close_hint(0.79, 1.03, cell='S2R', **args)['tier'], 'buy')
         self.assertEqual(bp.close_hint(0.79, 1.03, cell='S2G', **args)['tier'], 'watch')
 
     def test_unknown_cell_is_watch(self):
@@ -145,21 +145,22 @@ class CloseHintTests(unittest.TestCase):
         self.assertEqual(h2['label'], '观察 曼联（不下注）')
 
     def test_allow_table_covers_all_cells(self):
-        # 11 个让球格 + F0 平手盘（收盘档待定，故意留空）
+        # 11 个让球格 + F0 平手盘（收盘档不开，故意留空）
         self.assertEqual(len(bp.CLOSE_ALLOW), 12)
         self.assertTrue(bp.CLOSE_ALLOW['S4G'])
         self.assertEqual(bp.CLOSE_ALLOW['F0'], ())
         for code, v in bp.CLOSE_ALLOW.items():
-            if code in ('F0', 'D6R'):      # F0 收盘待定；D6R 全部状态 ≤50% 已清空
+            if code == 'F0':
                 continue
             self.assertTrue(v, code)
-            for st in v:
-                self.assertEqual(bp.close_tier_state(code, st)[0], 'buy', f'{code}/{st}')
+            for mv in v:
+                self.assertIn(mv, bp.CLOSE_ALLOW_MOVES, code)
+                self.assertEqual(bp.close_tier_state(code, mv)[0], 'buy', f'{code}/{mv}')
 
     def test_s4g_states(self):
-        for st in bp.CLOSE_ALLOW['S4G']:
-            self.assertEqual(bp.close_tier_state('S4G', st)[0], 'buy', st)
-        self.assertEqual(bp.close_tier_state('S4G', '不动·升水')[0], 'watch')
+        for mv in bp.CLOSE_ALLOW['S4G']:
+            self.assertEqual(bp.close_tier_state('S4G', mv)[0], 'buy', mv)
+        self.assertEqual(bp.close_tier_state('S4G', 'up')[0], 'watch')
 
     def test_no_water_gate(self):
         # 旧水位门槛（≤0.85 且 ≥0.20）已下线：只要白名单命中，水位虚高/水差极小也判可买
@@ -179,10 +180,10 @@ class CloseHintTests(unittest.TestCase):
         self.assertFalse(hasattr(bp, 'CLOSE_MIN_GAP'))
 
     def test_close_tier_meta(self):
-        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 5844)
-        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 3382)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 53.48)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 46.00)
+        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 6938)
+        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 2288)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 52.82)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 46.71)
         self.assertEqual(bp.CLOSE_TIERS['buy']['pos'], '7/7')
 
 
@@ -255,8 +256,8 @@ class CloseReplayTests(unittest.TestCase):
                         except (TypeError, ValueError, KeyError):
                             continue
                         code = bp.cell_code(line, ph - 1, pa - 1)
-                        if code is None:
-                            continue
+                        if code is None or code == 'F0':
+                            continue      # F0 平手盘收盘档不开，不进收盘档统计
                         low_home = ph - 1 < pa - 1
                         cb = cp - 1 if low_home else ca - 1
                         co = ca - 1 if low_home else cp - 1
@@ -275,13 +276,13 @@ class CloseReplayTests(unittest.TestCase):
                         else:
                             n_watch += 1
                             watch[s][key] += 1
-        self.assertEqual(n_buy, 5844)
-        self.assertEqual(n_watch, 5650)
+        self.assertEqual(n_buy, 6938)
+        self.assertEqual(n_watch, 2288)
         bc = collections.Counter()
         for c in buy.values():
             bc.update(c)
         wr = winrate((bc['fw'], bc['hw'], bc['hl'], bc['fl']))
-        self.assertAlmostEqual(wr, 53.48, places=2)
+        self.assertAlmostEqual(wr, 52.82, places=2)
         per = []
         for s in SEASONS:
             c = buy[s]
@@ -290,11 +291,11 @@ class CloseReplayTests(unittest.TestCase):
             per.append(round(winrate((c['fw'], c['hw'], c['hl'], c['fl'])), 1))
         self.assertEqual(len(per), 7)
         self.assertTrue(all(v > 50 for v in per), per)
-        self.assertAlmostEqual(min(per), 50.4, places=1)
+        self.assertAlmostEqual(min(per), 51.5, places=1)
         wc = collections.Counter()
         for c in watch.values():
             wc.update(c)
-        self.assertAlmostEqual(winrate((wc['fw'], wc['hw'], wc['hl'], wc['fl'])), 48.90, places=2)
+        self.assertAlmostEqual(winrate((wc['fw'], wc['hw'], wc['hl'], wc['fl'])), 46.71, places=2)
 
 
 if __name__ == '__main__':
