@@ -20,11 +20,11 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertNotIn("ts_judge(", src)
 
     def test_pool_shape_v3(self):
-        # 11 格 + F0（平手盘·初盘水差≥0.20 买低水方，2026-12-20 起入池）
-        self.assertEqual(len(B.POOL_CELLS), 12)
+        # 10 格 + F0（平手盘；1.50 的 D6R 已于 12-20 整档剔除）
+        self.assertEqual(len(B.POOL_CELLS), 11)
         self.assertIn('F0', B.POOL_CODES)
         self.assertEqual(B.POOL_CELLS['F0']['n'], 2269)
-        self.assertEqual(B.POOL_STATS['n'], 9227)
+        self.assertEqual(B.POOL_STATS['n'], 9139)
         self.assertNotIn('S3G', B.POOL_CODES)
         self.assertNotIn('T1', B.LEAGUE_ALLOWED)
         self.assertEqual(len(B.LEAGUE_ALLOWED), 15)

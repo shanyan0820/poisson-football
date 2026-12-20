@@ -14,7 +14,7 @@
   S<档><角色>  浅盘 0.25/0.50/0.75/1.00 × R=受让方低水 / G=让球方低水，水差 ≥0.20
                例外：0.75 只做受让方低水（S3G 已剔除：607 注 52.34%、4/7 季、最低季 43.5）
   D5R  1.25 受方低水，水差 [0.10,0.20) ∪ [0.25,0.40)
-  D6R  1.50 主让、受方低水，水差 [0.25,0.40)
+  D6R 已剔除（1.50 主让，88 注 56.82% 但仅 4/7 季过 50、最低季 22.2）
   D7R  1.75 主让、受方低水，水差 [0.10,0.20) ∪ [0.25,0.40)
   D8R  2.00+ 受方低水，水差 [0.10,0.20) ∪ [0.25,0.40)
   F0   平手盘（AH=0），买低水方，初盘水差 ≥0.20
@@ -39,13 +39,12 @@ POOL_CELLS = {
     'S4R': {'name': '浅盘1.00 受方低水≥0.20', 'q': 4, 'role': 'recv', 'n': 645, 'wr': 54.98, 'pos': '5/7', 'low': 46.5},
     'S4G': {'name': '浅盘1.00 让方低水≥0.20', 'q': 4, 'role': 'giver', 'n': 418, 'wr': 54.15, 'pos': '5/7', 'low': 43.5},
     'D5R': {'name': '深盘1.25 受方低水0.10-0.20/0.25-0.40', 'q': 5, 'role': 'recv', 'n': 500, 'wr': 53.83, 'pos': '6/7', 'low': 50.0},
-    'D6R': {'name': '深盘1.50 主让 受方低水0.25-0.40', 'q': 6, 'role': 'recv', 'n': 88, 'wr': 56.82, 'pos': '4/7', 'low': 22.2},
     'D7R': {'name': '深盘1.75 主让 受方低水0.10-0.20/0.25-0.40', 'q': 7, 'role': 'recv', 'n': 121, 'wr': 57.82, 'pos': '5/7', 'low': 48.5},
     'D8R': {'name': '深盘2.00+ 受方低水0.10-0.20/0.25-0.40', 'q': 8, 'role': 'recv', 'n': 347, 'wr': 55.61, 'pos': '7/7', 'low': 51.9},
     'F0': {'name': '平手盘 低水方 水差≥0.20', 'q': 0, 'role': 'recv', 'n': 2269, 'wr': 55.45, 'pos': '7/7', 'low': 54.2},
 }
-POOL_STATS = {'n': 9227, 'wr': 54.48, 'pos': '7/7', 'low': 53.0,
-              'eff': 8041.5, 'net': 720.5}
+POOL_STATS = {'n': 9139, 'wr': 54.45, 'pos': '7/7', 'low': 52.7,
+              'eff': 7953.5, 'net': 708.5}
 POOL_CODES = tuple(POOL_CELLS)
 
 SHALLOW_SP = 0.20
@@ -84,7 +83,7 @@ def cell_code(line: float, home_water: float, away_water: float) -> str | None:
     if q == 5:
         return 'D5R' if _in_band(sp) else None
     if q == 6:
-        return 'D6R' if (home_gives and 0.25 - EPS <= sp < 0.40 - EPS) else None
+        return None              # 1.50 已整档剔除
     if q == 7:
         return 'D7R' if (home_gives and _in_band(sp)) else None
     return 'D8R' if _in_band(sp) else None
@@ -131,7 +130,6 @@ CLOSE_ALLOW = {
     'S4R': ('flat', 'down'),
     'S4G': ('flat', 'down'),
     'D5R': ('flat', 'up'),
-    'D6R': ('up', 'down'),
     'D7R': ('flat', 'up'),
     'D8R': ('flat', 'up', 'down'),
     'F0': (),        # 平手盘收盘档：四态回测无一过关（全部 50.86%、0/7 季），一律不下注
@@ -141,8 +139,8 @@ CLOSE_ALLOW_MOVES = ('flat', 'up', 'down', 'flip')
 
 # 七季 1516~2526 底池内 9,226 注，按收盘盘口 + 收盘水位结算（只看白名单，不套水位门槛）
 CLOSE_TIERS = {
-    'buy': {'name': '收盘可买', 'n': 6938, 'wr': 52.82, 'pos': '7/7', 'low': 51.5},
-    'watch': {'name': '观察不下注', 'n': 2288, 'wr': 46.71, 'pos': '0/7', 'low': 44.1},
+    'buy': {'name': '收盘可买', 'n': 6897, 'wr': 52.76, 'pos': '7/7', 'low': 51.2},
+    'watch': {'name': '观察不下注', 'n': 2241, 'wr': 46.71, 'pos': '0/7', 'low': 44.6},
 }
 CLOSE_BASIS = 'close'
 
