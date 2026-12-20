@@ -10,7 +10,7 @@ from prediction_pipeline import (
     freeze_integrated_selection, freeze_recommendation_selection, global_backtest,
     map_espn_team, outcome, parse_espn_events, ranking_snapshot, prediction_window,
     parse_main_fixtures, parse_espn_opening_1x2, parse_espn_opening_asian_handicap, parse_opening_1x2, predicted_outcome, public_record, rolling_backtest, score_prediction,
-    main_fixture_source_freshness, merge_fixture_sources, load_daily_fixtures, archived_window_fixtures,
+    main_fixture_source_freshness, merge_fixture_sources, load_daily_fixtures, archived_window_fixtures, load_archive_result_fixtures,
     dedupe_fixture_records, build_reference_scores, reference_score_mode, settle_margin, split_quarter_line, summarize_market_rows, update_handicap_snapshot, update_prediction_archive,
 )
 
@@ -181,8 +181,60 @@ class FixtureParserTests(unittest.TestCase):
         # ESPN 常带 FC/SC 等前缀，需忽略前缀后唯一命中，否则赛果匹配不到冻结推荐。
         self.assertEqual(map_espn_team("FC Twente", ["Twente", "Ajax"]), "Twente")
         self.assertEqual(map_espn_team("ADO Den Haag", ["Den Haag", "Excelsior"]), "Den Haag")
+        for espn_name, source_name in (("Manchester City", "Man City"), ("Hull City", "Hull"),
+                                       ("Bayer Leverkusen", "Leverkusen"),
+                                       ("Eintracht Frankfurt", "Ein Frankfurt"),
+                                       ("Karlsruher SC", "Karlsruhe"), ("Dynamo Dresden", "Dresden"),
+                                       ("Rayo Vallecano", "Vallecano"), ("Athletic Club", "Ath Bilbao")):
+            self.assertEqual(map_espn_team(espn_name, [source_name, "Other"]), source_name)
         with self.assertRaises(ValueError):
             map_espn_team("Unknown FC", names)
+
+    def test_completed_alias_event_supplies_real_score(self):
+        league = {**sample_league(2), "id": "E0"}
+        league["matches"][0].update({"home_source": "Man City", "away_source": "Hull"})
+        event = {
+            "id": "401879199", "date": "2026-12-19T15:00Z",
+            "status": {"type": {"state": "post", "completed": True}},
+            "competitions": [{"competitors": [
+                {"homeAway": "home", "score": "2", "team": {"displayName": "Manchester City"}},
+                {"homeAway": "away", "score": "1", "team": {"displayName": "Hull City"}},
+            ]}],
+        }
+        result = parse_espn_events([{"events": [event]}], league, ["Man City", "Hull"], date(2026, 12, 19))
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["home_source"], "Man City")
+        self.assertEqual(result[0]["away_source"], "Hull")
+        self.assertEqual(result[0]["actual"]["home_goals"], 2)
+        self.assertEqual(result[0]["actual"]["away_goals"], 1)
+
+    def test_archive_espn_score_is_refetched_and_corrected(self):
+        league = {**sample_league(2), "id": "SP1"}
+        record = {
+            "league_id": "SP1", "home": "Rayo Vallecano", "away": "Athletic Club",
+            "home_source": "Rayo Vallecano", "away_source": "Athletic Club",
+            "source_date": "2026-12-10", "kickoff_utc": "2026-12-09T19:00:00+00:00",
+            "kickoff_beijing": "2026-12-10T03:00:00+08:00", "predictions": {},
+            "actual": {"date": "2026-12-10", "home_goals": 0, "away_goals": 0,
+                       "outcome": "D", "source": "ESPN scoreboard"},
+            "status": "finished_untracked",
+        }
+        archive = {"version": 1, "matches": {"x": record}}
+        event = {
+            "id": "401882849", "date": "2026-12-09T19:00Z",
+            "status": {"type": {"state": "post", "completed": True, "name": "STATUS_FULL_TIME"}},
+            "competitions": [{"competitors": [
+                {"homeAway": "home", "score": "0", "team": {"displayName": "Rayo Vallecano"}},
+                {"homeAway": "away", "score": "5", "team": {"displayName": "Athletic Club"}},
+            ]}],
+        }
+        with patch("prediction_pipeline.fetch_json", return_value={"events": [event]}):
+            results = load_archive_result_fixtures({"leagues": [league]}, archive,
+                                                   datetime(2026, 12, 20, tzinfo=timezone.utc))
+        self.assertEqual(results[0]["actual"]["away_goals"], 5)
+        updated = update_prediction_archive(archive, [], {"leagues": [league]},
+                                            datetime(2026, 12, 20, tzinfo=timezone.utc), results)
+        self.assertEqual(updated["matches"]["x"]["actual"]["away_goals"], 5)
 
     def test_espn_event_mapping_and_beijing_filter(self):
         league = {**sample_league(), "id": "SWE", "name": "瑞典超"}

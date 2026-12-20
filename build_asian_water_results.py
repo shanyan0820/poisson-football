@@ -63,6 +63,11 @@ TEAM_ALIAS = {
     "鹿特丹精英": "Excelsior",
     "沙勒鲁瓦": "Charleroi",
     "威尔郡": "Zulte Waregem",
+    "拉路维尔": "RAAL La Louviere",
+    "拉卢维耶尔": "RAAL La Louviere",
+    "洛默尔": "Lommel SK",
+    "Rayo Vallecano": "Vallecano",
+    "Athletic Club": "Ath Bilbao",
 }
 
 SUFFIX_WORDS = ("流浪者", "俱乐部", "竞技", "体育")

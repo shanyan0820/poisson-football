@@ -86,6 +86,10 @@ MODEL_BY_ID = {m["id"]: m for m in MODEL_CONFIGS}
 # ESPN 展示名到 football-data 队名。只做明确别名，不用模糊匹配冒充同一支球队。
 ESPN_TEAM_ALIASES = {
     "Nottingham Forest": "Nott'm Forest", "Racing Santander": "Santander",
+    "Manchester City": "Man City", "Hull City": "Hull",
+    "Bayer Leverkusen": "Leverkusen", "Eintracht Frankfurt": "Ein Frankfurt",
+    "Karlsruher SC": "Karlsruhe", "Dynamo Dresden": "Dresden",
+    "Rayo Vallecano": "Vallecano", "Athletic Club": "Ath Bilbao",
     "Caykur Rizespor": "Rizespor", "1. FC Heidenheim 1846": "Heidenheim",
     "1. FC Nürnberg": "Nurnberg", "VfL Bochum": "Bochum", "SV Darmstadt 98": "Darmstadt",
     "FC Groningen": "Groningen", "Borussia Mönchengladbach": "M'gladbach",
@@ -1134,17 +1138,21 @@ def load_result_fixtures(dataset: dict, now: datetime, fixtures: list[dict]) -> 
 
 
 def load_archive_result_fixtures(dataset: dict, archive: dict, now: datetime,
-                                 lookback_days: int = 3) -> list[dict]:
+                                 lookback_days: int = 14) -> list[dict]:
     """补抓已离开预测窗口但仍未结算场次的 ESPN 赛果。
 
     预测周期只覆盖 12 小时，若比赛在窗口内没拿到终场比分，出窗后就永远错过；
-    这里按归档中近几天的未结算场次回捞，避免长期卡在“待结算”。
+    这里按归档中近 14 天的未结算场次回捞，覆盖别名修复及赛果源短期延迟。
     """
     leagues = {league["id"]: league for league in dataset["leagues"]}
     per_league_days: dict[str, set] = {}
+    archive_source_names: dict[str, set] = {}
     for record in (archive.get("matches") or {}).values():
         league_id = record.get("league_id")
-        if record.get("actual") or league_id not in ESPN_RESULT_LEAGUES:
+        actual = record.get("actual") or {}
+        if league_id not in ESPN_RESULT_LEAGUES:
+            continue
+        if actual and actual.get("source") != "ESPN scoreboard":
             continue
         kickoff = record.get("kickoff_utc")
         if not kickoff:
@@ -1156,13 +1164,16 @@ def load_archive_result_fixtures(dataset: dict, archive: dict, now: datetime,
         if moment > now or moment < now - timedelta(days=lookback_days):
             continue
         per_league_days.setdefault(league_id, set()).add(moment.date())
+        archive_source_names.setdefault(league_id, set()).update(
+            name for name in (record.get("home_source"), record.get("away_source")) if name)
     results = []
     for league_id, days in per_league_days.items():
         league = leagues.get(league_id)
         if not league:
             continue
         source_names = sorted({match[key] for match in league["matches"]
-                               for key in ["home_source", "away_source"]})
+                               for key in ["home_source", "away_source"]} |
+                              archive_source_names.get(league_id, set()))
         for day in sorted(days):
             start = datetime.combine(day, dt_time(0), UTC)
             end = start + timedelta(days=1)
@@ -1334,14 +1345,21 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
     elo_maps = build_elo_maps(dataset)
     consolidate_cross_source_duplicates(archive, fixtures)
     for saved in archive["matches"].values():
-        if not saved.get("actual"):
-            key = (saved.get("league_id"), saved.get("home_source"), saved.get("away_source"),
-                   saved.get("source_date"))
-            if key in espn_results:
-                saved["actual"] = dict(espn_results[key])
-                saved["status"] = "finished" if saved.get("predictions") else "finished_untracked"
-            elif key in espn_postponed:
-                saved["result_status"] = "postponed"
+        key = (saved.get("league_id"), saved.get("home_source"), saved.get("away_source"),
+               saved.get("source_date"))
+        incoming = espn_results.get(key)
+        if incoming is None:
+            alias_key = (saved.get("league_id"),
+                         ESPN_TEAM_ALIASES.get(saved.get("home_source"), saved.get("home_source")),
+                         ESPN_TEAM_ALIASES.get(saved.get("away_source"), saved.get("away_source")),
+                         saved.get("source_date"))
+            incoming = espn_results.get(alias_key)
+        previous = saved.get("actual") or {}
+        if incoming and (not previous or previous.get("source") == "ESPN scoreboard"):
+            saved["actual"] = dict(incoming)
+            saved["status"] = "finished" if saved.get("predictions") else "finished_untracked"
+        elif key in espn_postponed and not previous:
+            saved["result_status"] = "postponed"
         saved.pop("total_market", None)
         saved.pop("total_market_history", None)
         for prediction in saved.get("predictions", {}).values():

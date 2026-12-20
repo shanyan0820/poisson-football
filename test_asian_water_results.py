@@ -102,6 +102,20 @@ class AsianWaterResultsTests(unittest.TestCase):
         row = result["items"][0]
         self.assertIsNone(row["result"])
         self.assertEqual(row["status_note"], "postponed")
+    def test_chinese_alias_variant_settles_lommel(self):
+        pick = feed_item(league="B1", home="洛默尔", away="拉路维尔", date="2026-12-20",
+                         line=0.25, side="home")
+        arch = archive(3, 3)
+        arch["matches"]["x"].update({
+            "league_id": "B1", "home": "洛默尔", "away": "拉卢维耶尔",
+            "home_source": "Lommel SK", "away_source": "RAAL La Louviere",
+            "kickoff_beijing": "2026-12-20T03:45:00+08:00",
+            "actual": {"home_goals": 3, "away_goals": 3, "date": "2026-12-20"},
+        })
+        result = build_results({"items": [pick]}, arch, team_en={})
+        self.assertEqual(result["items"][0]["result"], "half_win")
+        self.assertEqual(result["summary"]["settled"], 1)
+
     def test_reverse_close_settles_opponent_not_open_side(self):
         pick = feed_item(final={
             "status": "ready", "settle": "close", "tier": "buy", "direction": "reverse",
