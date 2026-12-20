@@ -30,6 +30,19 @@ class NetGoalBucketTest(unittest.TestCase):
 
 
 class EvaluateNetGoalTest(unittest.TestCase):
+    """净胜球规则线上是关闭状态（NG_ENABLED=False）。
+
+    这些用例验证规则本身的判定逻辑，因此显式打开开关再跑；关闭时返回 skip
+    的线上契约由 DisabledByDefaultTest 单独覆盖。
+    """
+
+    def setUp(self):
+        self._enabled = lp.NG_ENABLED
+        lp.NG_ENABLED = True
+
+    def tearDown(self):
+        lp.NG_ENABLED = self._enabled
+
     def test_hit_let15_away(self):
         # 档 -6（让1.5）× 净胜球差>1 → 买客
         r = lp.evaluate_net_goal("T1", -1.5, ranking(gd_home=1.5, gd_away=0.1))
@@ -99,6 +112,18 @@ class EvaluateNetGoalTest(unittest.TestCase):
         self.assertEqual(r["status"], "candidate")
         self.assertIn("15轮", r["reason"])
         self.assertIn("ROI", r["reason"])
+
+
+class DisabledByDefaultTest(unittest.TestCase):
+    """线上默认关闭：任何输入都不出推荐，并给出下线说明。"""
+
+    def test_disabled_always_skips(self):
+        self.assertFalse(lp.NG_ENABLED)
+        r = lp.evaluate_net_goal("T1", -1.5, ranking(gd_home=1.5, gd_away=0.1))
+        self.assertEqual(r["status"], "skip")
+        self.assertFalse(r["matched"])
+        self.assertIsNone(r["side"])
+        self.assertIn("已下线", r["reason"])
 
 
 if __name__ == "__main__":

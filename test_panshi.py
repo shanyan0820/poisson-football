@@ -59,6 +59,30 @@ class PanshiRuleTests(unittest.TestCase):
 
 
 class PanshiMergeTests(unittest.TestCase):
+    """磐石合并线上是关闭状态（PANSHI_ENABLED=False）。
+
+    合并逻辑本身仍需回归，因此这里显式打开开关；关闭时不出信号的线上
+    契约由 test_panshi_disabled_by_default 覆盖。
+    """
+
+    def setUp(self):
+        import league_pattern
+        self.lp = league_pattern
+        self._panshi = league_pattern.PANSHI_ENABLED
+        self._base = league_pattern.BASE_RULES_ENABLED
+        league_pattern.PANSHI_ENABLED = True
+
+    def tearDown(self):
+        self.lp.PANSHI_ENABLED = self._panshi
+        self.lp.BASE_RULES_ENABLED = self._base
+
+    def test_panshi_disabled_by_default_returns_no_signal(self):
+        self.lp.PANSHI_ENABLED = False
+        pattern = evaluate_pattern("E1", -1.3, -1.0, elo_difference=200.0,
+                                   home_ev=.08, real_asian=True)
+        self.assertFalse(pattern.get("panshi_hit"))
+        self.assertNotEqual(pattern.get("level"), "S+")
+
     def test_panshi_upgrades_pattern_to_s_plus(self):
         pattern = evaluate_pattern("E1", -1.3, -1.0, elo_difference=200.0,
                                    home_ev=.08, real_asian=True)
