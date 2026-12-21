@@ -1050,8 +1050,11 @@ class FinalRecommendationTests(unittest.TestCase):
             rows = list(csv.DictReader(fh))
         target = next(r for r in rows if r.get('final') == '1')
         origin_home = target['pick_side'] == 'HOME'
+        open_line = float(target['pin_open_line'])
+        # 反向买入要保留，推荐方盘口必须被推深（主队推荐→主让加深 0.25；客队推荐→主让变浅 0.25）
+        live_line = open_line - 0.25 if origin_home else open_line + 0.25
         log_rows = [{'match_id': target['match_id'], 'lead_hours': '0.4', 'Div': target['Div'],
-                     'pin_live_line': target['pin_open_line'],
+                     'pin_live_line': f'{live_line:g}',
                      'pin_live_h': '1.03' if origin_home else '0.78',
                      'pin_live_a': '0.78' if origin_home else '1.03'}]
         with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8-sig') as fh:
@@ -1066,7 +1069,7 @@ class FinalRecommendationTests(unittest.TestCase):
         self.assertEqual(fin['origin_side'], 'home' if origin_home else 'away')
         self.assertAlmostEqual(fin['buy_water'], 0.78)
         self.assertAlmostEqual(fin['other_water'], 1.03)
-        self.assertEqual(data['close_version'], 'close-basis-v2-bidir25')
+        self.assertEqual(data['close_version'], 'close-basis-v3-bidir25-linefilter')
 
     def test_missed_final_marked_missing(self):
         import build_asian_water_feed as feed

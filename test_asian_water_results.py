@@ -119,7 +119,7 @@ class AsianWaterResultsTests(unittest.TestCase):
     def test_reverse_close_settles_opponent_not_open_side(self):
         pick = feed_item(final={
             "status": "ready", "settle": "close", "tier": "buy", "direction": "reverse",
-            "side": "away", "origin_side": "home", "line": -0.5,
+            "side": "away", "origin_side": "home", "line": -0.75,
             "buy_water": 0.78, "other_water": 1.03,
             "home_water": 1.03, "away_water": 0.78, "close_gap": 0.25,
         })
@@ -132,7 +132,7 @@ class AsianWaterResultsTests(unittest.TestCase):
         self.assertEqual(row["close_side"], "away")
         self.assertEqual(row["close_result"], "full_loss")
         self.assertAlmostEqual(row["close_water"], 0.78)
-        self.assertEqual(result["close_basis"]["version"], "close-basis-v2-bidir25")
+        self.assertEqual(result["close_basis"]["version"], "close-basis-v3-bidir25-linefilter")
         self.assertEqual(result["close_basis"]["by_direction"]["reverse"]["n"], 1)
 
     def test_same_close_keeps_open_side(self):

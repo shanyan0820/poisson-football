@@ -223,6 +223,7 @@ def recount_close_tier(item: dict, fin: dict) -> tuple[str | None, str | None, s
             open_line=None if item.get("line") is None else float(item["line"]),
             cell=code,
             open_buy=None if item.get("buy_water") is None else float(item["buy_water"]),
+            rec_side=item.get("side"),
         )
     except (TypeError, ValueError, KeyError):
         return fin.get("tier"), fin.get("why"), fin.get("close_state"), fin.get("direction")

@@ -1,16 +1,23 @@
-"""宽池初盘 v4 + 稳健双向收盘（close-basis-v2-bidir25）。
+"""宽池初盘 v4 + 稳健双向收盘 + 盘口过滤（close-basis-v3-bidir25-linefilter）。
 
 初盘：15 联赛、平手至 1.75 盘口，初盘水差 ≥0.20 即买低水方，按初盘盘口 + 初盘水位结算。
       整档剔除 0.75 与 1.25；2026-12-21 起再剔除 2.00 及以上全部深盘（原 D8 档，273 注）。
 
 收盘：设 g = 对方收盘水位 − 初盘推荐方收盘水位。
       g ≥ +0.20：买初盘推荐方；g ≤ −0.25：改买收盘低水的对方；其余观察。
-      反向只指水位高低反转，不要求盘口翻盘；盘口走向不参与判定。
+      反向只指水位高低反转，不要求盘口翻盘。
       同向与反向都按实际买入方向的收盘盘口 + 收盘水位结算（basis=close）。
-      七季 1920~2526 实测（剔除 2.00+ 后 10,301 注底池内）：
-        同向 2,684 注 56.14%、最低季 52.7；
-        反向 1,378 注 55.10%、最低季 52.0；
-        合计 4,062 注 55.79%、7/7 季过 50、最低季 52.8。
+      2026-12-21 起在“可买”之上再加盘口过滤（推荐方视角 dH = H收盘 − H初盘，
+      H 为推荐方让球数：让球为负、受让为正；买入方 dH_buy 反向时取 −dH）：
+        同向买入：dH < 0（推荐方盘口被推深）→ 放弃改观察；dH ≥ 0 → 保留；
+        反向买入：dH < 0（推荐方盘口被推深 = 买入方盘口变浅）→ 保留；
+                  dH ≥ 0（盘口不动或买入方盘口变深）→ 放弃改观察。
+      七季 1920~2526 实测（剔除 2.00+ 后 10,301 注底池内的收盘可回测池）：
+        过滤前 4,062 注 55.79%、最低季 52.8（同向 2,684 注 56.14；反向 1,378 注 55.10）；
+        剔除 487 注坏格（同向且推荐方被推深 244 注 51.23%；反向且盘口不动 243 注 51.75%）
+        后：同向 2,440 注 56.63%、7/7 季、最低 52.9；
+            反向 1,132 注 55.78%、6/7 季、最低 50.0；
+            合计 3,572 注 56.36%、ROI +1.65%、7/7 季过 50、最低季 54.4。
       留一季调参七次中六次选中反向阈值 0.25，一次选中 0.22，故采用稳健值 0.25。
 
 格子编码（只按盘口绝对值分档，供展示与分档统计，不参与判定方向）：
@@ -106,18 +113,19 @@ CLOSE_MOVE_MIN = 0.03       # 盘不动时水位变化 ≥0.03 才算升/降水
 # 不看盘口走向、不逐格，F0 平手盘同样适用。
 CLOSE_MIN_GAP = 0.20
 CLOSE_REVERSE_MIN_GAP = 0.25
-CLOSE_VERSION = 'close-basis-v2-bidir25'
+CLOSE_VERSION = 'close-basis-v3-bidir25-linefilter'
 MOVE_CN = {'flat': '不动', 'up': '升盘', 'down': '降盘', 'flip': '翻盘'}
 CLOSE_ALLOW_MOVES = ('flat', 'up', 'down', 'flip')
 
-# 七季 1920~2526 宽池（剔除 2.00+ 后 10,301 注），按实际收盘买入方向结算。
+# 七季 1920~2526 宽池（剔除 2.00+ 后 10,301 注），按实际收盘买入方向结算；
+# 已叠加盘口过滤（v3）：观察档 6,729 注含原 g 观察 6,239 注 + 被盘口过滤 490 注。
 CLOSE_TIERS = {
-    'buy': {'name': '收盘可买', 'n': 4062, 'wr': 55.79, 'pos': '7/7', 'low': 52.8},
-    'watch': {'name': '观察不下注', 'n': 6239, 'wr': 50.53, 'pos': '6/7', 'low': 49.5},
+    'buy': {'name': '收盘可买', 'n': 3572, 'wr': 56.36, 'pos': '7/7', 'low': 54.4},
+    'watch': {'name': '观察不下注', 'n': 6729, 'wr': 50.46, 'pos': '6/7', 'low': 49.2},
 }
 CLOSE_DIRECTIONS = {
-    'same': {'name': '同向买入', 'n': 2684, 'wr': 56.14, 'pos': '7/7', 'low': 52.7},
-    'reverse': {'name': '反向买入', 'n': 1378, 'wr': 55.10, 'pos': '7/7', 'low': 52.0},
+    'same': {'name': '同向买入', 'n': 2440, 'wr': 56.63, 'pos': '7/7', 'low': 52.9},
+    'reverse': {'name': '反向买入', 'n': 1132, 'wr': 55.78, 'pos': '6/7', 'low': 50.0},
 }
 CLOSE_BASIS = 'close'
 
@@ -178,13 +186,30 @@ def move_cn(move: str | None) -> str:
     return MOVE_CN.get(move or '', move or '')
 
 
+def rec_line_delta(open_line: float | None, close_line: float | None,
+                   rec_side: str | None) -> float | None:
+    """推荐方视角盘口变化 dH = H收盘 − H初盘。
+
+    H 为推荐方让球数：推荐主队 H=主队盘口，推荐客队 H=−主队盘口（让球为负、受让为正）。
+    dH<0 表示推荐方让得更多/受让更少（对推荐方不利，即“盘口被推深”）；
+    dH>0 表示盘口对推荐方变浅。缺盘口或缺推荐方向返回 None。
+    """
+    if open_line is None or close_line is None or rec_side not in ('home', 'away'):
+        return None
+    o, c = float(open_line), float(close_line)
+    if rec_side == 'away':
+        o, c = -o, -c
+    d = round(c - o, 4)
+    return 0.0 if abs(d) < EPS else d
+
+
 def close_tier_state(cell: str | None, move: str | None,
                      close_buy: float | None = None,
                      close_other: float | None = None) -> tuple[str, str]:
     """稳健双向收盘：g≥+0.20 买原方向，g≤−0.25 改买对方，其余观察。
 
     close_buy / close_other 始终是初盘推荐方与对方收盘水位（香港水位）。
-    格子与盘口走向不参与判定；缺水位一律观察。
+    本函数只做水差判定；盘口过滤在 close_hint 里按推荐方视角 dH 执行。缺水位一律观察。
     """
     if close_buy is None or close_other is None:
         return 'watch', '缺收盘水位，无法判定'
@@ -203,11 +228,16 @@ def close_hint(close_buy: float | None, close_other: float | None,
                role: str | None = None,
                cell: str | None = None,
                open_buy: float | None = None,
-               other_team: str | None = None) -> dict:
+               other_team: str | None = None,
+               rec_side: str | None = None) -> dict:
     """返回收盘档位、实际买入相对方向与提示文案。
 
     direction=same 表示买初盘推荐方，reverse 表示改买对方，None 表示观察。
     close_buy / close_other 仍按初盘推荐方/对方传入，不因反向而交换。
+    rec_side 为初盘推荐方（'home'/'away'）；给出后按推荐方视角 dH 做盘口过滤：
+      同向买入且 dH<0（推荐方盘口被推深）→ 观察；
+      反向买入且 dH≥0（盘口不动或买入方盘口变深）→ 观察。
+    缺 rec_side 或盘口时不做盘口过滤，仅按水差判定。
     """
     move = line_move(open_line, close_line) if (open_line is not None and close_line is not None) else None
     state = close_state(move, open_buy, close_buy) if move else None
@@ -217,9 +247,21 @@ def close_hint(close_buy: float | None, close_other: float | None,
     direction = None
     if tier == 'buy':
         direction = 'reverse' if signed_gap <= -CLOSE_REVERSE_MIN_GAP + WATER_EPS else 'same'
+    dH = rec_line_delta(open_line, close_line, rec_side) if direction else None
+    if tier == 'buy' and dH is not None:
+        if direction == 'same' and dH < -EPS:
+            tier, direction = 'watch', None
+            why = f'同向买入但推荐方盘口被推深（dH {dH:+.2f}），放弃'
+        elif direction == 'reverse' and dH >= -EPS:
+            tier, direction = 'watch', None
+            if abs(dH) <= EPS:
+                why = '反向买入但盘口未动（dH +0.00），放弃'
+            else:
+                why = f'反向买入但推荐方盘口变浅（dH {dH:+.2f}，买入方盘口未变浅），放弃'
     out = {'tier': tier, 'why': why, 'settle': CLOSE_BASIS,
            'close_line': close_line, 'close_buy': close_buy,
            'cell': cell, 'state': state, 'direction': direction,
+           'line_dH': dH,
            'signed_gap': round(signed_gap, 2) if signed_gap is not None else None,
            'close_gap': (round(close_gap(close_buy, close_other), 2)
                          if close_buy is not None and close_other is not None else None)}

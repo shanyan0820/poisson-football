@@ -34,7 +34,7 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertAlmostEqual(B.SHALLOW_SP, 0.20)
         self.assertAlmostEqual(B.CLOSE_MIN_GAP, 0.20)
         self.assertAlmostEqual(B.CLOSE_REVERSE_MIN_GAP, 0.25)
-        self.assertEqual(B.CLOSE_VERSION, 'close-basis-v2-bidir25')
+        self.assertEqual(B.CLOSE_VERSION, 'close-basis-v3-bidir25-linefilter')
         self.assertNotIn('T1', B.LEAGUE_ALLOWED)
         self.assertEqual(len(B.LEAGUE_ALLOWED), 15)
 

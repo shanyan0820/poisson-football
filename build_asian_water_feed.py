@@ -360,7 +360,7 @@ def decision_hint(info: dict, side: str, open_line: float, rule_code: str | None
     f_other = info['away_water'] if side == 'home' else info['home_water']
     hint = close_hint(f_buy, f_other, buy_team=buy_team, other_team=other_team,
                       close_line=info['line'], open_line=open_line,
-                      cell=rule_code, open_buy=open_buy)
+                      cell=rule_code, open_buy=open_buy, rec_side=side)
     direction = hint['direction']
     close_side = ('away' if side == 'home' else 'home') if direction == 'reverse' else side
     actual_buy = f_other if direction == 'reverse' else f_buy
@@ -376,6 +376,7 @@ def decision_hint(info: dict, side: str, open_line: float, rule_code: str | None
         'side': close_side, 'origin_side': side, 'direction': direction,
         'buy_water': round(actual_buy, 2), 'other_water': round(actual_other, 2),
         'signed_gap': hint['signed_gap'], 'close_gap': hint['close_gap'],
+        'line_dH': hint.get('line_dH'),
         'why': hint['why'], 'settle': 'decision',
     }
 
@@ -443,7 +444,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             f_other = info['away_water'] if side == 'home' else info['home_water']
             hint = close_hint(f_buy, f_other, buy_team=_cn(buy_team), other_team=_cn(other_team),
                               close_line=info['line'], open_line=line,
-                              cell=rule_code, open_buy=rec['buy_water'])
+                              cell=rule_code, open_buy=rec['buy_water'], rec_side=side)
             label = hint['label']
             close_side = ('away' if side == 'home' else 'home') if hint['direction'] == 'reverse' else side
             actual_buy = f_other if hint['direction'] == 'reverse' else f_buy
@@ -459,6 +460,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                  'home_water': round(info['home_water'], 2),
                                  'away_water': round(info['away_water'], 2),
                                  'close_gap': hint['close_gap'], 'signed_gap': hint['signed_gap'],
+                                 'line_dH': hint.get('line_dH'),
                                  'settle': 'close', 'close_version': CLOSE_VERSION,
                                  'lead_hours': info['lead_hours']})
         else:
@@ -480,7 +482,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             other_late = info['away_water'] if side == 'home' else info['home_water']
             hint = close_hint(buy_late, other_late, buy_team=_cn(buy_team), other_team=_cn(other_team),
                               close_line=info['line'], open_line=line,
-                              cell=rule_code, open_buy=rec['buy_water'])
+                              cell=rule_code, open_buy=rec['buy_water'], rec_side=side)
             label = hint['label']
             close_side = ('away' if side == 'home' else 'home') if hint['direction'] == 'reverse' else side
             actual_buy = other_late if hint['direction'] == 'reverse' else buy_late
@@ -502,6 +504,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                 'close_state': hint.get('state'),
                 'settle': 'close', 'close_version': CLOSE_VERSION,
                 'close_gap': hint['close_gap'], 'signed_gap': hint['signed_gap'],
+                'line_dH': hint.get('line_dH'),
                 'plain': (f"{_cn(buy_team)} 盘口 {line_txt}，水位 "
                           f"{rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}），"
                           f"对方 {other_late:.2f}（水差 {abs(buy_late-other_late):.2f}）→ {label}"),
