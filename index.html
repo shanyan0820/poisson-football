@@ -64,7 +64,7 @@
 <body>
 <header class="hero"><div class="hero-inner">
   <div class="brand"><h1>老杨足球实验室</h1><span class="live">Market Signal Model</span></div>
-  <p>今日推荐 · 初盘与决策价双口径</p>
+  <p>今日推荐 · 模型与决策价双口径</p>
   <div class="hero-meta"><span class="updated" id="updated">正在读取数据…</span><span class="updated" id="match-count"></span></div>
 </div></header>
 <main class="wrap">
@@ -75,11 +75,11 @@
   <section class="card">
     <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
     <div id="today-list"></div>
-    <p class="hint">每天 15:00 更新推荐；临场结论按实际收盘盘口更新</p>
+    <p class="hint">每天 15:00 更新模型推荐，临场观察赛前一小时左右更新</p>
   </section>
 
   <section class="card">
-    <div class="step">02 / 本赛季初盘赛后统计</div>
+    <div class="step">02 / 本年度模型赛后统计</div>
     <div class="metrics">
       <div class="metric"><b id="open-net">—</b><span>净胜场次</span></div>
       <div class="metric"><b id="open-rate">—</b><span>赢盘率（扣走盘）</span></div>
@@ -90,7 +90,7 @@
   </section>
 
   <section class="card">
-    <div class="step">03 / 本赛季临场赛后统计</div>
+    <div class="step">03 / 本赛季临场观察统计</div>
     <div class="metrics">
       <div class="metric"><b id="close-net">—</b><span>净胜场次</span></div>
       <div class="metric"><b id="close-rate">—</b><span>赢盘率（扣走盘）</span></div>
@@ -151,10 +151,10 @@ function todayHtml(x,phase){
   <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="m-tags">${ph}<span class="tag ${st.tone}">决策 ${esc(st.tag)}</span></span></div>
   <div class="m-teams">${esc(x.home)} <span style="color:#98a49f;font-size:12px">vs</span> ${esc(x.away)}</div>
   <div class="m-grid" style="--cols:2">
-    <div class="m-cell"><span>初盘盘口</span><b>${lineText(x.line)}</b></div>
-    <div class="m-cell"><span>决策盘口</span><b>${st.line}</b></div>
-    <div class="m-cell"><span>初盘推荐</span><b>${esc(team)}</b></div>
-    <div class="m-cell"><span>决策推荐</span><b>${esc(st.cell)}</b></div>
+    <div class="m-cell"><span>模型盘口</span><b>${lineText(x.line)}</b></div>
+    <div class="m-cell"><span>机构盘口</span><b>${st.line}</b></div>
+    <div class="m-cell"><span>模型推荐</span><b>${esc(team)}</b></div>
+    <div class="m-cell"><span>临场观察</span><b>${esc(st.cell)}</b></div>
   </div>
  </div>`;
 }

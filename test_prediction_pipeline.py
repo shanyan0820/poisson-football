@@ -816,17 +816,19 @@ class PageContractTests(unittest.TestCase):
 
     def test_homepage_has_four_sections(self):
         html = self.read("index.html")
-        for title in ("今日推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计"):
+        for title in ("今日推荐", "本年度模型赛后统计", "本赛季临场观察统计"):
             self.assertIn(title, html)
-        for label in ("初盘盘口", "决策盘口", "初盘推荐", "决策推荐", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "赢盘场次", "输盘场次"):
+        for label in ("模型盘口", "机构盘口", "模型推荐", "临场观察", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "赢盘场次", "输盘场次"):
             self.assertIn(label, html)
+        for old in ("初盘盘口", "决策盘口", "初盘推荐", "决策推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计"):
+            self.assertNotIn(old, html)
         self.assertNotIn("平博", html)
         self.assertIn("Market Signal Model", html)
         # 七季回测段已下线
         self.assertNotIn("七赛季 15 联赛统计", html)
         self.assertNotIn("近七季回测", html)
         self.assertNotIn("bt-eff", html)
-        self.assertIn("每天 15:00 更新推荐", html)
+        self.assertIn("每天 15:00 更新模型推荐，临场观察赛前一小时左右更新", html)
 
     def test_homepage_only_shows_recommended_matches(self):
         html = self.read("index.html")
