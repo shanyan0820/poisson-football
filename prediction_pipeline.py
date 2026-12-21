@@ -153,6 +153,20 @@ ESPN_TEAM_ALIASES = {
     "LA Galaxy": "Los Angeles Galaxy", "Houston Dynamo FC": "Houston Dynamo",
     "Seattle Sounders FC": "Seattle Sounders", "Minnesota United FC": "Minnesota United",
     "LAFC": "Los Angeles FC", "St. Louis CITY SC": "St. Louis City",
+    # 15 个主联赛的 ESPN 官方展示名与 football-data 缩写不一致的球队。
+    # 缺一条就会导致该队赛果永远无法结算，推荐24小时后从首页消失且不进战绩。
+    "Manchester United": "Man United", "West Bromwich Albion": "West Brom",
+    "Atlético Madrid": "Ath Madrid", "Atletico Madrid": "Ath Madrid",
+    "Espanyol": "Espanol", "Deportivo": "La Coruna",
+    "Real Sociedad II": "Sociedad B", "RC Celta Fortuna": "Celta B",
+    "Internazionale": "Inter", "FC Cologne": "FC Koln",
+    "Stade Rennais": "Rennes", "Saint-Étienne": "St Etienne", "Saint-Etienne": "St Etienne",
+    "Fortuna Sittard": "For Sittard", "Cercle Brugge KSV": "Cercle Brugge",
+    "Sint-Truidense": "St Truiden", "Heart of Midlothian": "Hearts",
+    "Amed SFK": "Amedspor", "Istanbul Basaksehir": "Buyuksehyr",
+    "Erzurum BB": "Erzurumspor", "Goztepe": "Goztep",
+    "Asteras Tripoli": "Asteras Tripolis", "Levadiakos": "Levadeiakos",
+    "Olympiacos": "Olympiakos",
 }
 ALIAS_NORMALIZED = {unicodedata.normalize("NFKC", k): v for k, v in ESPN_TEAM_ALIASES.items()}
 
@@ -163,13 +177,22 @@ def normalized_team(name: str) -> str:
 
 
 CLUB_WORDS = {"fc", "afc", "cf", "sc", "ac", "as", "cd", "sv", "vfl", "vfb", "tsg", "bsc", "club",
-              "calcio", "ss", "usk", "krc", "kv", "kaa", "royal", "sporting", "de", "real", "atletico"}
+              "calcio", "ss", "usk", "krc", "kv", "kaa", "royal", "sporting", "de", "real", "atletico",
+              "of"}
 
 
 def team_tokens(name: str) -> list[str]:
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     raw = [token for token in re.split(r"[^0-9a-z]+", ascii_name) if token]
     return [token for token in raw if token not in CLUB_WORDS] or raw
+
+
+def token_forms(name: str) -> set[frozenset]:
+    """原词形与去复数词形，兼容 Heart of Midlothian / Hearts 这类写法。"""
+    tokens = team_tokens(name)
+    forms = {frozenset(tokens)}
+    forms.add(frozenset(t[:-1] if len(t) > 4 and t.endswith("s") else t for t in tokens))
+    return forms
 
 
 def map_espn_team(name: str, source_names: list[str]) -> str:
@@ -182,12 +205,12 @@ def map_espn_team(name: str, source_names: list[str]) -> str:
     aliases = {normalized_team(k): v for k, v in ESPN_TEAM_ALIASES.items()}
     if key in aliases:
         return aliases[key]
-    # 宽松匹配：忽略 FC/SC/AC 等俱乐部前缀，按词集合包含关系唯一命中。
-    tokens = team_tokens(name)
+    # 宽松匹配：忽略 FC/SC/AC/of 等词与单复数差异，按词集合包含关系唯一命中。
+    forms = token_forms(name)
     matches = []
     for source in source_names:
-        source_tokens = team_tokens(source)
-        if tokens == source_tokens or set(tokens) <= set(source_tokens) or set(source_tokens) <= set(tokens):
+        source_forms = token_forms(source)
+        if any(a == b or a <= b or b <= a for a in forms for b in source_forms):
             matches.append(source)
     if len(matches) == 1:
         return matches[0]

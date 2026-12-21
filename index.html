@@ -165,7 +165,7 @@ function renderToday(feed,results){
   const items=(feed.items||[]).filter(x=>{
     const k=kick(x);
     if(k>now+30*3600*1000)return false;
-    if(now-k>24*3600*1000)return false;   /* 超过 24 小时仍未结算的陈旧场次不留在首页 */
+    if(now-k>7*24*3600*1000)return false;   /* 未结算场次保留7天，避免赛果同步延迟时从首页消失 */
     if(done.ids.has(String(x.match_id))||done.keys.has(x.date+'|'+x.home))return false;
     return true;
   });
@@ -222,7 +222,8 @@ async function init(){
   if(!fr.ok||!rr.ok)throw new Error('数据文件读取失败');
   const feed=await fr.json(),results=await rr.json();
   renderToday(feed,results);renderSeason(results);
-  $('updated').textContent='数据更新：'+new Date().toLocaleString('zh-CN',{hour12:false});
+  const stamp=feed.generated_at||results.generated_at;
+  $('updated').textContent=stamp?'数据更新：'+new Date(stamp).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'}):'数据已加载';
   $('content').classList.remove('hidden');
  }catch(e){$('error').textContent='数据读取失败：'+e.message;$('error').style.display='block';$('updated').textContent='数据读取失败'}
  finally{$('loading').classList.add('hidden')}

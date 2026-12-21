@@ -185,8 +185,28 @@ class FixtureParserTests(unittest.TestCase):
                                        ("Bayer Leverkusen", "Leverkusen"),
                                        ("Eintracht Frankfurt", "Ein Frankfurt"),
                                        ("Karlsruher SC", "Karlsruhe"), ("Dynamo Dresden", "Dresden"),
-                                       ("Rayo Vallecano", "Vallecano"), ("Athletic Club", "Ath Bilbao")):
+                                       ("Rayo Vallecano", "Vallecano"), ("Athletic Club", "Ath Bilbao"),
+                                       ("Manchester United", "Man United"),
+                                       ("West Bromwich Albion", "West Brom"),
+                                       ("Atlético Madrid", "Ath Madrid"), ("Espanyol", "Espanol"),
+                                       ("Deportivo", "La Coruna"),
+                                       ("Real Sociedad II", "Sociedad B"),
+                                       ("RC Celta Fortuna", "Celta B"),
+                                       ("Internazionale", "Inter"), ("FC Cologne", "FC Koln"),
+                                       ("Stade Rennais", "Rennes"),
+                                       ("Saint-Étienne", "St Etienne"),
+                                       ("Fortuna Sittard", "For Sittard"),
+                                       ("Cercle Brugge KSV", "Cercle Brugge"),
+                                       ("Sint-Truidense", "St Truiden"),
+                                       ("Heart of Midlothian", "Hearts"),
+                                       ("Amed SFK", "Amedspor"),
+                                       ("Istanbul Basaksehir", "Buyuksehyr"),
+                                       ("Erzurum BB", "Erzurumspor"), ("Goztepe", "Goztep"),
+                                       ("Asteras Tripoli", "Asteras Tripolis"),
+                                       ("Levadiakos", "Levadeiakos"),
+                                       ("Olympiacos", "Olympiakos")):
             self.assertEqual(map_espn_team(espn_name, [source_name, "Other"]), source_name)
+        self.assertEqual(map_espn_team("Heart of Midlothian", ["Hearts", "Hibernian"]), "Hearts")
         with self.assertRaises(ValueError):
             map_espn_team("Unknown FC", names)
 
@@ -797,6 +817,9 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("预期进球", html)
         self.assertNotIn("主胜概率", html)
         self.assertNotIn("参考比分", html)
+        # 未结算场次不能在24小时后静默消失，保留7天直至赛果同步完成
+        self.assertIn("7*24*3600*1000", html)
+        self.assertNotIn("now-k>24*3600*1000", html)
 
     def test_homepage_settlement_lists_scroll(self):
         html = self.read("index.html")
