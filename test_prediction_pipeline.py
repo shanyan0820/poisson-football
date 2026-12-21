@@ -745,6 +745,26 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(record["actual"]["away_goals"], 2)
         self.assertEqual(record["actual"]["source"], "ESPN scoreboard")
 
+    def test_unmapped_espn_event_settles_by_league_and_kickoff_time(self):
+        archive = update_prediction_archive({"version": 1, "matches": {}}, [self.fixture], self.dataset, self.now)
+        key = next(iter(archive["matches"]))
+        raw = base_fixture(self.league, "Alpha Raw", "Beta Raw",
+                           datetime(2026, 11, 21, 12, 5, tzinfo=timezone.utc), "ESPN scoreboard", "raw-1")
+        raw["mapping_error"] = "ESPN 球队无法与赛果源对应：Alpha Raw"
+        raw["actual"] = {"date": "2026-11-21", "home_goals": 1, "away_goals": 0,
+                         "outcome": "H", "source": "ESPN scoreboard"}
+        updated = update_prediction_archive(archive, [], self.dataset,
+                                            self.now + timedelta(days=2), result_fixtures=[raw])
+        self.assertEqual(updated["matches"][key]["actual"]["home_goals"], 1)
+        self.assertEqual(updated["matches"][key]["status"], "finished")
+        # 同一联赛同一开球时段出现两条冲突事件时宁可不结算，也不能错配。
+        archive2 = update_prediction_archive({"version": 1, "matches": {}}, [self.fixture], self.dataset, self.now)
+        conflicting = copy.deepcopy(raw)
+        conflicting["actual"] = {**raw["actual"], "home_goals": 4}
+        updated2 = update_prediction_archive(archive2, [], self.dataset,
+                                             self.now + timedelta(days=2), result_fixtures=[raw, conflicting])
+        self.assertIsNone(updated2["matches"][key].get("actual"))
+
     def test_result_matching_allows_timezone_date_difference(self):
         fixture = copy.deepcopy(self.fixture)
         match = self.league["matches"][0]
@@ -798,7 +818,7 @@ class PageContractTests(unittest.TestCase):
         html = self.read("index.html")
         for title in ("今日推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计"):
             self.assertIn(title, html)
-        for label in ("初盘盘口", "决策盘口", "初盘推荐", "决策推荐", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "已结算场次", "有效场次"):
+        for label in ("初盘盘口", "决策盘口", "初盘推荐", "决策推荐", "盘口", "比分", "推荐球队", "净胜场次", "赢盘率", "赢盘场次", "输盘场次"):
             self.assertIn(label, html)
         self.assertNotIn("平博", html)
         self.assertIn("Market Signal Model", html)
@@ -831,7 +851,10 @@ class PageContractTests(unittest.TestCase):
         html = self.read("index.html")
         self.assertIn("const f=x.final||{}", html)
         self.assertNotIn("const f=x.decision||{}", html)
-        self.assertIn("已结算场次", html)
+        self.assertIn("赢盘场次", html)
+        self.assertIn("输盘场次", html)
+        self.assertNotIn("已结算场次", html)
+        self.assertNotIn("有效场次", html)
         # 明细与今日推荐一律不展示赔率/水位
         self.assertNotIn("水位", html)
         self.assertNotIn("赔率", html)

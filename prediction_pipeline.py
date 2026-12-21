@@ -1161,11 +1161,11 @@ def load_result_fixtures(dataset: dict, now: datetime, fixtures: list[dict]) -> 
 
 
 def load_archive_result_fixtures(dataset: dict, archive: dict, now: datetime,
-                                 lookback_days: int = 14) -> list[dict]:
+                                 lookback_days: int = 90) -> list[dict]:
     """补抓已离开预测窗口但仍未结算场次的 ESPN 赛果。
 
-    预测周期只覆盖 12 小时，若比赛在窗口内没拿到终场比分，出窗后就永远错过；
-    这里按归档中近 14 天的未结算场次回捞，覆盖别名修复及赛果源短期延迟。
+    预测周期只覆盖 24 小时，若比赛在窗口内没拿到终场比分，出窗后仍按归档回捞；
+    90 天窗口覆盖整个赛季的补结算与别名修复，不再因 14 天过期而永久漏账。
     """
     leagues = {league["id"]: league for league in dataset["leagues"]}
     per_league_days: dict[str, set] = {}
@@ -1362,6 +1362,28 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
                     if fixture.get("actual")}
     espn_postponed = {result_identity(fixture) for fixture in (result_fixtures or [])
                       if fixture.get("postponed") and not fixture.get("actual")}
+    # 兜底：队名映射失败时，同一联赛且开球时间一致（±5分钟）的完场事件仍能结算。
+    # 仅当该时间点唯一时才采用，避免同一联赛同时开球的两场被错配。
+    by_time: dict[str, list[tuple[datetime, dict]]] = {}
+    for fixture in (result_fixtures or []):
+        if fixture.get("actual") and fixture.get("kickoff_utc"):
+            try:
+                moment = datetime.fromisoformat(fixture["kickoff_utc"]).astimezone(UTC)
+            except ValueError:
+                continue
+            by_time.setdefault(fixture.get("league_id"), []).append((moment, fixture["actual"]))
+
+    def same_slot(record: dict) -> dict | None:
+        if not record.get("kickoff_utc"):
+            return None
+        try:
+            moment = datetime.fromisoformat(record["kickoff_utc"]).astimezone(UTC)
+        except ValueError:
+            return None
+        hits = [actual for when, actual in by_time.get(record.get("league_id"), [])
+                if abs((when - moment).total_seconds()) <= 300]
+        return hits[0] if len(hits) == 1 else None
+
     archive.setdefault("version", 1)
     archive.setdefault("matches", {})
     leagues = {l["id"]: l for l in dataset["leagues"]}
@@ -1378,6 +1400,8 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
                          saved.get("source_date"))
             incoming = espn_results.get(alias_key)
         previous = saved.get("actual") or {}
+        if incoming is None and not previous:
+            incoming = same_slot(saved)
         if incoming and (not previous or previous.get("source") == "ESPN scoreboard"):
             saved["actual"] = dict(incoming)
             saved["status"] = "finished" if saved.get("predictions") else "finished_untracked"
@@ -1464,6 +1488,8 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
                                  allow_simulated=not record.get("require_real_handicap", False))
         result = find_result(fixture, league)
         espn_actual = espn_results.get(result_identity(fixture))
+        if espn_actual is None:
+            espn_actual = same_slot(record if record.get("kickoff_utc") else fixture)
         if result or espn_actual:
             if result:
                 actual = {"date": result["date"], "home_goals": result["home_goals"],

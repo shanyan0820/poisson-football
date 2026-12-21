@@ -83,8 +83,8 @@
     <div class="metrics">
       <div class="metric"><b id="open-net">—</b><span>净胜场次</span></div>
       <div class="metric"><b id="open-rate">—</b><span>赢盘率（扣走盘）</span></div>
-      <div class="metric"><b id="open-settled">—</b><span>已结算场次</span></div>
-      <div class="metric"><b id="open-eff">—</b><span>有效场次</span></div>
+      <div class="metric"><b id="open-wins">—</b><span>赢盘场次</span></div>
+      <div class="metric"><b id="open-losses">—</b><span>输盘场次</span></div>
     </div>
     <div class="scroll" id="open-list"></div>
   </section>
@@ -94,8 +94,8 @@
     <div class="metrics">
       <div class="metric"><b id="close-net">—</b><span>净胜场次</span></div>
       <div class="metric"><b id="close-rate">—</b><span>赢盘率（扣走盘）</span></div>
-      <div class="metric"><b id="close-settled">—</b><span>已结算场次</span></div>
-      <div class="metric"><b id="close-eff">—</b><span>有效场次</span></div>
+      <div class="metric"><b id="close-wins">—</b><span>赢盘场次</span></div>
+      <div class="metric"><b id="close-losses">—</b><span>输盘场次</span></div>
     </div>
     <div class="scroll" id="close-list"></div>
   </section>
@@ -121,7 +121,7 @@ function todayKey(offset=0){const d=new Date(Date.now()+offset*86400000);const p
 function winrate(rows,field){
  const w=c=>c==='full_win'?1:c==='half_win'?.5:0,l=c=>c==='full_loss'?1:c==='half_loss'?.5:0;
  let wins=0,losses=0;rows.forEach(r=>{wins+=w(r[field]);losses+=l(r[field])});
- const eff=wins+losses;return{eff,net:wins-losses,rate:eff?100*wins/eff:null};
+ const eff=wins+losses;return{eff,net:wins-losses,rate:eff?100*wins/eff:null,wins,losses};
 }
 function liveState(x){
   const f=x.final||{},initialTeam=x.side==='home'?x.home:x.away;
@@ -197,8 +197,8 @@ function renderSeason(results){
  const s=winrate(opens,'result');
  $('open-net').textContent=opens.length?(s.net>0?'+':'')+s.net.toFixed(1):'—';
  $('open-rate').textContent=s.rate==null?'—':s.rate.toFixed(2)+'%';
- $('open-settled').textContent=opens.length?opens.length:'—';
- $('open-eff').textContent=opens.length?fmtHalf(s.eff):'—';
+ $('open-wins').textContent=opens.length?fmtHalf(s.wins):'—';
+ $('open-losses').textContent=opens.length?fmtHalf(s.losses):'—';
  const sorted=[...opens].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('open-list').innerHTML=sorted.length?sorted.map(r=>detailHtml(r,'open')).join(''):'<div class="empty">暂无明细</div>';
 
@@ -208,8 +208,8 @@ function renderSeason(results){
  const c=winrate(buys,'close_result');
  $('close-net').textContent=buys.length?(c.net>0?'+':'')+c.net.toFixed(1):'—';
  $('close-rate').textContent=c.rate==null?'—':c.rate.toFixed(2)+'%';
- $('close-settled').textContent=buys.length?buys.length:'—';
- $('close-eff').textContent=buys.length?fmtHalf(c.eff):'—';
+ $('close-wins').textContent=buys.length?fmtHalf(c.wins):'—';
+ $('close-losses').textContent=buys.length?fmtHalf(c.losses):'—';
  const csorted=[...buys].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('close-list').innerHTML=csorted.length?csorted.map(r=>detailHtml(r,'close')).join(''):'<div class="empty">暂无明细</div>';
 }
