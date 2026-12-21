@@ -803,6 +803,11 @@ class PageContractTests(unittest.TestCase):
         self.assertIn('id="open-list"', html)
         self.assertIn('id="close-list"', html)
         self.assertIn("max-height:320px;overflow-y:auto", html)
+
+    def test_homepage_uses_final_close_state(self):
+        html = self.read("index.html")
+        self.assertIn("const f=x.final||{}", html)
+        self.assertNotIn("const f=x.decision||{}", html)
         self.assertIn("已结算场次", html)
         # 明细与今日推荐一律不展示赔率/水位
         self.assertNotIn("水位", html)

@@ -75,7 +75,7 @@
   <section class="card">
     <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
     <div id="today-list"></div>
-    <p class="hint">每天 15:00 更新推荐；决策价取开球前 45~90 分钟最晚一次盘口，无则标注「无决策价」</p>
+    <p class="hint">每天 15:00 更新推荐；临场结论按实际收盘盘口更新</p>
   </section>
 
   <section class="card">
@@ -124,10 +124,10 @@ function winrate(rows,field){
  const eff=wins+losses;return{eff,net:wins-losses,rate:eff?100*wins/eff:null};
 }
 function liveState(x){
-  const f=x.decision||{},initialTeam=x.side==='home'?x.home:x.away;
+  const f=x.final||{},initialTeam=x.side==='home'?x.home:x.away;
   const team=f.side==='home'?x.home:f.side==='away'?x.away:initialTeam;
-  if(f.status!=='ready')return{cell:f.status==='missing'?'无决策价':'待采',tag:f.status==='missing'?'无决策价':'待采',tone:'wait',line:'—'};
-  /* 决策价：开球前 45~90 分钟窗口内最晚一次快照，反向场按实际买入队名展示 */
+  if(f.status!=='ready')return{cell:'—',tag:f.status==='missing'?'未采到':'待采',tone:'wait',line:'—'};
+  /* 收盘结论按实际收盘采集结果展示；可买时显示实际买入队名与收盘盘口 */
   if(f.tier==='buy')return{cell:team,tag:'可买',tone:'buy',line:lineText(f.line)};
   return{cell:'不下注',tag:'观察',tone:'watch',line:lineText(f.line)};
 }
