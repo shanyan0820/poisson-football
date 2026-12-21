@@ -32,9 +32,9 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertTrue(B.line_excluded(2.0))
         self.assertFalse(B.line_excluded(1.75))
         self.assertAlmostEqual(B.SHALLOW_SP, 0.20)
-        self.assertAlmostEqual(B.CLOSE_MIN_GAP, 0.20)
+        self.assertAlmostEqual(B.CLOSE_SAME_MAX, 0.88)
         self.assertAlmostEqual(B.CLOSE_REVERSE_MIN_GAP, 0.25)
-        self.assertEqual(B.CLOSE_VERSION, 'close-basis-v3-bidir25-linefilter')
+        self.assertEqual(B.CLOSE_VERSION, 'close-basis-v4-abs88-bidir25-linefilter')
         self.assertNotIn('T1', B.LEAGUE_ALLOWED)
         self.assertEqual(len(B.LEAGUE_ALLOWED), 15)
 
