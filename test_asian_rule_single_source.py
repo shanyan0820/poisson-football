@@ -21,12 +21,16 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertNotIn("ts_judge(", src)
 
     def test_pool_shape_v4(self):
-        # 宽池：7 个盘口档（平手/0.25/0.50/1.00/1.50/1.75/2.00+），0.75 与 1.25 整档剔除
-        self.assertEqual(len(B.POOL_CELLS), 7)
+        # 宽池：6 个盘口档（平手/0.25/0.50/1.00/1.50/1.75），0.75 与 1.25 整档剔除；
+        # 2026-12-21 起 2.00 及以上深盘也剔除（原 D8 档）
+        self.assertEqual(len(B.POOL_CELLS), 6)
+        self.assertNotIn('D8', B.POOL_CODES)
         self.assertIn('F0', B.POOL_CODES)
         self.assertEqual(B.POOL_CELLS['F0']['n'], 2269)
-        self.assertEqual(B.POOL_STATS['n'], 10576)
+        self.assertEqual(B.POOL_STATS['n'], 10303)
         self.assertEqual(B.EXCLUDE_Q, (3, 5))
+        self.assertTrue(B.line_excluded(2.0))
+        self.assertFalse(B.line_excluded(1.75))
         self.assertAlmostEqual(B.SHALLOW_SP, 0.20)
         self.assertAlmostEqual(B.CLOSE_MIN_GAP, 0.20)
         self.assertAlmostEqual(B.CLOSE_REVERSE_MIN_GAP, 0.25)

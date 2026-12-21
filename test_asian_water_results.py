@@ -151,7 +151,7 @@ class AsianWaterResultsTests(unittest.TestCase):
 
 
 class ExcludedLineTests(unittest.TestCase):
-    """现行宽池剔除 0.75 / 1.25 整档：这类场次不得计入台账成绩。"""
+    """现行宽池剔除 0.75 / 1.25 整档及 2.00 及以上深盘：这类场次不得计入台账成绩。"""
 
     def _run(self, **changes):
         pick = feed_item(**changes)
@@ -161,6 +161,12 @@ class ExcludedLineTests(unittest.TestCase):
     def test_quarter_and_three_quarter_lines_are_dropped(self):
         for line in (0.75, -0.75, 1.25, -1.25):
             result = self._run(line=line, rule={"code": "S3R"})
+            self.assertEqual(result["summary"]["recommended"], 0, line)
+            self.assertEqual(result["items"], [], line)
+
+    def test_deep_lines_are_dropped(self):
+        for line in (2.0, -2.0, 2.25, -2.5, 3.25, -3.5):
+            result = self._run(line=line, rule={"code": "D8"})
             self.assertEqual(result["summary"]["recommended"], 0, line)
             self.assertEqual(result["items"], [], line)
 

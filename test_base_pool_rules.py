@@ -47,8 +47,9 @@ class CellCodeTests(unittest.TestCase):
         self.assertEqual(bp.cell_code(0.0, 0.78, 1.06), 'F0')
         self.assertEqual(bp.cell_code(-1.50, 0.95, 0.70), 'Q6')
         self.assertEqual(bp.cell_code(1.75, 0.85, 1.10), 'Q7')
-        self.assertEqual(bp.cell_code(-2.00, 0.95, 0.70), 'D8')
-        self.assertEqual(bp.cell_code(3.25, 0.80, 1.05), 'D8')
+        # 2.00 及以上深盘整档剔除（2026-12-21 起）
+        self.assertIsNone(bp.cell_code(-2.00, 0.95, 0.70))
+        self.assertIsNone(bp.cell_code(3.25, 0.80, 1.05))
 
     def test_spread_floor_020(self):
         self.assertIsNone(bp.cell_code(-0.50, 0.85, 0.70))   # 水差 0.15
@@ -69,11 +70,23 @@ class CellCodeTests(unittest.TestCase):
         self.assertEqual(bp.cell_code(1.00, 0.70, 0.95), 'Q4')
         self.assertEqual(bp.cell_code(1.50, 0.70, 0.95), 'Q6')
 
-    def test_deep_giver_now_allowed(self):
-        # 宽池不再剔除深盘让球方低水，也不再要求 1.75 必须主让
+    def test_deep_lines_excluded(self):
+        # 2.00 及以上整档剔除（不分主客、不分让受）；1.75 仍保留
+        for ln in (-2.00, 2.00, -2.25, 2.25, -2.50, 2.50, -3.00, 3.75):
+            self.assertIsNone(bp.cell_code(ln, 0.70, 0.95), ln)
+            self.assertIsNone(bp.cell_code(ln, 0.95, 0.70), ln)
+        self.assertTrue(bp.line_excluded(2.00))
+        self.assertTrue(bp.line_excluded(-2.25))
+        self.assertFalse(bp.line_excluded(1.75))
+        self.assertFalse(bp.line_excluded(0.50))
         self.assertEqual(bp.cell_code(-1.50, 0.70, 0.95), 'Q6')
         self.assertEqual(bp.cell_code(1.75, 0.85, 1.10), 'Q7')
-        self.assertEqual(bp.cell_code(2.00, 0.95, 0.70), 'D8')
+
+    def test_deep_giver_now_allowed(self):
+        # 宽池不剔除 1.75 及以内的深盘让球方低水，也不再要求 1.75 必须主让
+        self.assertEqual(bp.cell_code(-1.50, 0.70, 0.95), 'Q6')
+        self.assertEqual(bp.cell_code(1.75, 0.85, 1.10), 'Q7')
+        self.assertEqual(bp.judge('E0', -2.00, 1.70, 1.95)['status'], 'no_rule')
 
     def test_judge_league_and_side(self):
         v = bp.judge('T1', -0.50, 1.70, 1.95)
@@ -178,15 +191,15 @@ class CloseHintTests(unittest.TestCase):
         self.assertEqual(h2['label'], '观察 曼联（不下注）')
 
     def test_close_tier_meta(self):
-        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 4125)
-        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 6449)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 55.76)
-        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 50.35)
+        self.assertEqual(bp.CLOSE_TIERS['buy']['n'], 4062)
+        self.assertEqual(bp.CLOSE_TIERS['watch']['n'], 6239)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['wr'], 55.79)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['watch']['wr'], 50.53)
         self.assertEqual(bp.CLOSE_TIERS['buy']['pos'], '7/7')
-        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['low'], 53.6)
-        self.assertEqual(bp.CLOSE_DIRECTIONS['same']['n'], 2728)
-        self.assertEqual(bp.CLOSE_DIRECTIONS['reverse']['n'], 1397)
-        self.assertAlmostEqual(bp.CLOSE_DIRECTIONS['reverse']['wr'], 55.15)
+        self.assertAlmostEqual(bp.CLOSE_TIERS['buy']['low'], 52.8)
+        self.assertEqual(bp.CLOSE_DIRECTIONS['same']['n'], 2684)
+        self.assertEqual(bp.CLOSE_DIRECTIONS['reverse']['n'], 1378)
+        self.assertAlmostEqual(bp.CLOSE_DIRECTIONS['reverse']['wr'], 55.10)
         self.assertAlmostEqual(bp.CLOSE_MIN_GAP, 0.20)
         self.assertAlmostEqual(bp.CLOSE_REVERSE_MIN_GAP, 0.25)
         self.assertEqual(bp.CLOSE_VERSION, 'close-basis-v2-bidir25')
@@ -198,7 +211,7 @@ class CloseHintTests(unittest.TestCase):
 @unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
                      '本地无七季缓存，跳过全量回放（云主机上跑）')
 class FullReplayTests(unittest.TestCase):
-    """全量七季回放：宽池 10,576 注 54.52%（初盘口径）。"""
+    """全量七季回放：宽池（剔 0.75/1.25/2.00+）10,303 注 54.62%（初盘口径）。"""
 
     def test_replay(self):
         import collections
@@ -227,11 +240,12 @@ class FullReplayTests(unittest.TestCase):
                         n += 1
                         counts[{1.0: 'fw', 0.5: 'hw', 0.0: 'push', -0.5: 'hl', -1.0: 'fl'}[u]] += 1
                         counts[code] += 1
-        self.assertEqual(n, 10576)
+        self.assertEqual(n, 10303)
         wr = winrate((counts['fw'], counts['hw'], counts['hl'], counts['fl']))
-        self.assertAlmostEqual(wr, 54.52, places=2)
+        self.assertAlmostEqual(wr, 54.62, places=2)
         expected = {'F0': 2269, 'Q1': 4673, 'Q2': 1796, 'Q4': 1063,
-                    'Q6': 364, 'Q7': 138, 'D8': 273}
+                    'Q6': 364, 'Q7': 138}
+        self.assertNotIn('D8', counts)
         for code, cnt in expected.items():
             self.assertEqual(counts[code], cnt, code)
 
@@ -239,7 +253,7 @@ class FullReplayTests(unittest.TestCase):
 @unittest.skipUnless(os.path.isdir(CACHE) and os.path.exists(os.path.join(CACHE, 'mmz4281_1920_E0.csv')),
                      '本地无七季缓存，跳过收盘回放（云主机上跑）')
 class CloseReplayTests(unittest.TestCase):
-    """稳健双向收盘七季回放：合计 4,125 注 55.76%，同向与反向分别核对。"""
+    """稳健双向收盘七季回放（剔 2.00+）：合计 4,062 注 55.79%，同向与反向分别核对。"""
 
     def test_close_replay(self):
         import collections
@@ -287,15 +301,15 @@ class CloseReplayTests(unittest.TestCase):
                     for c in stats[kind].values() if sum(c.values())]
 
         same, reverse, watch = total('same'), total('reverse'), total('watch')
-        self.assertEqual(sum(same.values()), 2728)
-        self.assertEqual(sum(reverse.values()), 1397)
-        self.assertEqual(sum(watch.values()), 6449)
-        self.assertAlmostEqual(winrate((same['fw'], same['hw'], same['hl'], same['fl'])), 56.07, places=2)
-        self.assertAlmostEqual(winrate((reverse['fw'], reverse['hw'], reverse['hl'], reverse['fl'])), 55.15, places=2)
-        self.assertAlmostEqual(winrate((watch['fw'], watch['hw'], watch['hl'], watch['fl'])), 50.35, places=2)
+        self.assertEqual(sum(same.values()), 2684)
+        self.assertEqual(sum(reverse.values()), 1378)
+        self.assertEqual(sum(watch.values()), 6239)
+        self.assertAlmostEqual(winrate((same['fw'], same['hw'], same['hl'], same['fl'])), 56.14, places=2)
+        self.assertAlmostEqual(winrate((reverse['fw'], reverse['hw'], reverse['hl'], reverse['fl'])), 55.10, places=2)
+        self.assertAlmostEqual(winrate((watch['fw'], watch['hw'], watch['hl'], watch['fl'])), 50.53, places=2)
         buy = same + reverse
-        self.assertEqual(sum(buy.values()), 4125)
-        self.assertAlmostEqual(winrate((buy['fw'], buy['hw'], buy['hl'], buy['fl'])), 55.76, places=2)
+        self.assertEqual(sum(buy.values()), 4062)
+        self.assertAlmostEqual(winrate((buy['fw'], buy['hw'], buy['hl'], buy['fl'])), 55.79, places=2)
         buy_per = [round(x, 1) for x in per_season('same')]
         reverse_per = per_season('reverse')
         combined_per = []
@@ -305,10 +319,10 @@ class CloseReplayTests(unittest.TestCase):
                 combined_per.append(round(winrate((c['fw'], c['hw'], c['hl'], c['fl'])), 1))
         self.assertEqual(len(combined_per), 7)
         self.assertTrue(all(v > 50 for v in combined_per), combined_per)
-        self.assertAlmostEqual(min(combined_per), 53.6, places=1)
+        self.assertAlmostEqual(min(combined_per), 52.8, places=1)
         self.assertEqual(len(reverse_per), 7)
         self.assertTrue(all(v > 50 for v in reverse_per), reverse_per)
-        self.assertAlmostEqual(min(reverse_per), 51.7, places=1)
+        self.assertAlmostEqual(min(reverse_per), 52.0, places=1)
 
 
 if __name__ == '__main__':

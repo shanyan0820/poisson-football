@@ -424,7 +424,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         side = 'home' if r['pick_side'] == 'HOME' else 'away'
         rule_code = (r.get('rule_no') or '').strip() or None
         if rule_code not in POOL_CELLS:
-            rule_code = None
+            continue    # 现行宽池之外的档位（0.75 / 1.25 整档、2.00 及以上深盘）不进推荐
         rec.update({
             'side': side,
             'buy_water': hw if side == 'home' else aw,
