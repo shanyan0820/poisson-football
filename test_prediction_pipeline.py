@@ -1069,7 +1069,7 @@ class FinalRecommendationTests(unittest.TestCase):
         self.assertEqual(fin['origin_side'], 'home' if origin_home else 'away')
         self.assertAlmostEqual(fin['buy_water'], 0.78)
         self.assertAlmostEqual(fin['other_water'], 1.03)
-        self.assertEqual(data['close_version'], 'close-basis-v4-abs88-bidir25-linefilter')
+        self.assertEqual(data['close_version'], 'close-basis-v3-bidir25-linefilter')
 
     def test_missed_final_marked_missing(self):
         import build_asian_water_feed as feed

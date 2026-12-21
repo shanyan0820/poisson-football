@@ -132,7 +132,7 @@ class AsianWaterResultsTests(unittest.TestCase):
         self.assertEqual(row["close_side"], "away")
         self.assertEqual(row["close_result"], "full_loss")
         self.assertAlmostEqual(row["close_water"], 0.78)
-        self.assertEqual(result["close_basis"]["version"], "close-basis-v4-abs88-bidir25-linefilter")
+        self.assertEqual(result["close_basis"]["version"], "close-basis-v3-bidir25-linefilter")
         self.assertEqual(result["close_basis"]["by_direction"]["reverse"]["n"], 1)
 
     def test_same_close_keeps_open_side(self):
