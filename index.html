@@ -129,7 +129,7 @@ function liveState(x){
   if(f.status!=='ready')return{cell:'—',tag:f.status==='missing'?'未采到':'待采',tone:'wait',line:'—'};
   /* 收盘结论按实际收盘采集结果展示；可买时显示实际买入队名与收盘盘口 */
   if(f.tier==='buy')return{cell:team,tag:'可买',tone:'buy',line:lineText(f.line)};
-  return{cell:'不下注',tag:'观察',tone:'watch',line:lineText(f.line)};
+  return{cell:'无',tag:'观察',tone:'watch',line:lineText(f.line)};
 }
 function settledSet(results){
   const ids=new Set(),keys=new Set();
