@@ -68,6 +68,11 @@ TEAM_ALIAS = {
     "洛默尔": "Lommel SK",
     "Rayo Vallecano": "Vallecano",
     "Athletic Club": "Ath Bilbao",
+    "邓迪FC": "Dundee",
+    "邓迪": "Dundee",
+    "圣米伦": "St Mirren",
+    "SK贝弗伦": "Beveren",
+    "贝弗伦": "Beveren",
 }
 
 SUFFIX_WORDS = ("流浪者", "俱乐部", "竞技", "体育")
@@ -85,7 +90,9 @@ def variants(name, team_en: dict | None = None) -> set:
     for suffix in SUFFIX_WORDS:
         if len(raw) > len(suffix) and raw.endswith(suffix):
             out.add(raw[: -len(suffix)])
-    return {x for x in out if norm(x)}
+    # 纯中文译名经 norm() 会被清空，不能因此丢弃，否则中文↔中文无法精确比对；
+    # 跨源仍靠 norm()/loose_key() 的英文路径兜底。
+    return {str(x).strip() for x in out if str(x or "").strip()}
 
 
 def same_team(a: set, b: set) -> bool:
