@@ -1,18 +1,18 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4649,
- "cutoff": "2026-12-20",
- "data_through": "2026-12-23",
+ "matches": 4700,
+ "cutoff": "2026-12-26",
+ "data_through": "2026-12-28",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 197,
-  "unit_profit": -8.55,
-  "roi": -0.0434,
-  "win_eq": 0.4772,
+  "n": 199,
+  "unit_profit": -6.79,
+  "roi": -0.0341,
+  "win_eq": 0.4824,
   "counts": {
-   "full_win": 75,
+   "full_win": 77,
    "half_loss": 13,
    "full_loss": 78,
    "half_win": 19,
@@ -3177,6 +3177,38 @@
    "profit": 0.435,
    "sources": [
     "辅规律"
+   ],
+   "line_source": "ah"
+  },
+  {
+   "date": "2026-12-26",
+   "league_id": "B1",
+   "league_name": "比甲",
+   "home": "科特赖克",
+   "away": "色格拉布鲁日",
+   "score": "0-1",
+   "line": 0.0,
+   "side": "away",
+   "result": "full_win",
+   "profit": 0.96,
+   "sources": [
+    "主规律"
+   ],
+   "line_source": "ah"
+  },
+  {
+   "date": "2026-12-26",
+   "league_id": "E0",
+   "league_name": "英超",
+   "home": "纽卡斯尔联",
+   "away": "曼城",
+   "score": "1-2",
+   "line": 0.5,
+   "side": "away",
+   "result": "full_win",
+   "profit": 0.8,
+   "sources": [
+    "联赛规律Ⅱ"
    ],
    "line_source": "ah"
   }
