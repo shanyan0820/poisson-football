@@ -414,7 +414,16 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         settled = settle_close(base, actual)
         if settled:
             extra_close.append({**base, **settled})
-    close_rows = [x for x in items if x.get("close_result")] + extra_close
+    # 同一场次只进收盘台账一次：早期 feed 曾把线2 独立选中场次同时写进 items（side=None）
+    # 与 late_items，导致同一场冻结出两行（同向/反向各一条），收盘统计被重复计权。
+    # 这里按 key 去重，保留 items（初盘锚定）那条；extra_close 只补真正缺失的场次。
+    close_rows, _seen_close = [], set()
+    for _row in [x for x in items if x.get("close_result")] + extra_close:
+        _key = _row.get("key") or (_row.get("league"), _row.get("date"), _row.get("home"), _row.get("away"))
+        if _key in _seen_close:
+            continue
+        _seen_close.add(_key)
+        close_rows.append(_row)
     close_summary = summarize_close(close_rows)
     by_tier = {t: summarize_close([x for x in close_rows if x.get("close_tier") == t])
                for t in ("buy", "watch")}
