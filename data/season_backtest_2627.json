@@ -1,21 +1,21 @@
 {
  "season": "2026-27",
  "fallback_odds": 1.92,
- "matches": 4700,
- "cutoff": "2026-12-26",
- "data_through": "2026-12-28",
+ "matches": 4731,
+ "cutoff": "2026-12-30",
+ "data_through": "2026-12-30",
  "no_line": 0,
  "conflicts": 0,
  "pool": {
-  "n": 199,
-  "unit_profit": -6.79,
-  "roi": -0.0341,
-  "win_eq": 0.4824,
+  "n": 203,
+  "unit_profit": -4.08,
+  "roi": -0.0201,
+  "win_eq": 0.4926,
   "counts": {
-   "full_win": 77,
+   "full_win": 79,
    "half_loss": 13,
    "full_loss": 78,
-   "half_win": 19,
+   "half_win": 21,
    "push": 12
   }
  },
@@ -3209,6 +3209,70 @@
    "profit": 0.8,
    "sources": [
     "联赛规律Ⅱ"
+   ],
+   "line_source": "ah"
+  },
+  {
+   "date": "2026-12-30",
+   "league_id": "E0",
+   "league_name": "英超",
+   "home": "阿斯顿维拉",
+   "away": "利物浦",
+   "score": "2-5",
+   "line": 0.0,
+   "side": "away",
+   "result": "full_win",
+   "profit": 0.86,
+   "sources": [
+    "联赛规律Ⅱ"
+   ],
+   "line_source": "ah"
+  },
+  {
+   "date": "2026-12-30",
+   "league_id": "E0",
+   "league_name": "英超",
+   "home": "水晶宫",
+   "away": "伯恩茅斯",
+   "score": "0-2",
+   "line": 0.5,
+   "side": "away",
+   "result": "full_win",
+   "profit": 0.94,
+   "sources": [
+    "联赛规律Ⅱ"
+   ],
+   "line_source": "ah"
+  },
+  {
+   "date": "2026-12-30",
+   "league_id": "E0",
+   "league_name": "英超",
+   "home": "纽卡斯尔联",
+   "away": "诺丁汉森林",
+   "score": "2-2",
+   "line": -0.25,
+   "side": "away",
+   "result": "half_win",
+   "profit": 0.49,
+   "sources": [
+    "联赛规律Ⅱ"
+   ],
+   "line_source": "ah"
+  },
+  {
+   "date": "2026-12-30",
+   "league_id": "SC0",
+   "league_name": "苏超",
+   "home": "希伯尼安",
+   "away": "圣米伦",
+   "score": "1-0",
+   "line": -0.75,
+   "side": "home",
+   "result": "half_win",
+   "profit": 0.415,
+   "sources": [
+    "扩展确认"
    ],
    "line_source": "ah"
   }
