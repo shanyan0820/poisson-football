@@ -361,7 +361,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             pending_old.setdefault(old["key"], dict(old))
     feed_finals = {}
     close_only = {}
-    for raw in feed.get("items", []):
+    for raw in list(feed.get("items", [])) + list(feed.get("late_items", [])):
         item = freeze_item(raw, feed.get("generated_at") or "")
         feed_finals[item["key"]] = item.get("final")
         # 只做临场观察（线2）、没有初盘推荐方向的场次：不进初盘台账，只进收盘台账。

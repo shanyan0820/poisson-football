@@ -162,7 +162,7 @@ function renderToday(feed,results){
   const now=Date.now();
   const kick=x=>new Date(`${x.date}T${(x.time||'00:00')}:00+08:00`).getTime();
   const done=settledSet(results);
-  const items=(feed.items||[]).filter(x=>{
+  const items=[...((feed.items)||[]),...((feed.late_items)||[])].filter(x=>{
     const k=kick(x);
     if(k>now+30*3600*1000)return false;
     if(now-k>7*24*3600*1000)return false;   /* 未结算场次保留7天，避免赛果同步延迟时从首页消失 */

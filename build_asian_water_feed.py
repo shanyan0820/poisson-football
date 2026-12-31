@@ -399,7 +399,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
     rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
     late = late_signals(log_path) if log_path else {}
     decision = decision_signals(log_path) if log_path else {}
-    items, watch, open_lines = [], [], []
+    items, late_items, watch, open_lines = [], [], [], []
     for r in rows:
         if r.get('Div') not in LEAGUE_CN:
             continue    # 只做 15 个联赛；土超等白名单外联赛（含历史台账残留）一律不进 feed
@@ -507,10 +507,11 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         rec['decision'] = {'status': 'missing' if not fresh else 'ready',
                            'tier': rec['final'].get('tier'),
                            'settle': 'close', 'line': (info or {}).get('line')}
-        items.append(rec)
+        # items 只放线1（模型推荐）；线2 独立选中的场次单独一列，由首页合并展示
+        (items if is_line1 else late_items).append(rec)
 
     # 自检：线1 方向/水位/ELO、线2 三门槛与实际买入方向。
-    for it in items:
+    for it in items + late_items:
         if it.get('side'):
             if not it['buy_water'] < it['other_water']:
                 raise SystemExit(f"线1 方向自检失败：{it['home']} vs {it['away']}")
@@ -539,15 +540,17 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             raise SystemExit(f"观察场误带买入方向：{it['home']} vs {it['away']}")
 
     items.sort(key=lambda x: x['kickoff'])
+    late_items.sort(key=lambda x: x['kickoff'])
     return {
         'version': 'asian-water-v3-base-pool',
         'lo': 0.10, 'hi': None,
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
                   'open_lines': len(open_lines),
-                  'model': sum(1 for x in items if x.get('side')),
-                  'close_buy': sum(1 for x in items
-                                   if (x.get('final') or {}).get('tier') == 'buy')},
+                  'model': len(items),
+                  'close_buy': (sum(1 for x in items if (x.get('final') or {}).get('tier') == 'buy')
+                                + sum(1 for x in late_items
+                                      if (x.get('final') or {}).get('tier') == 'buy'))},
         'open_lines': open_lines,
         'aliases': _aliases(),
         'backtest': BACKTEST,
@@ -558,6 +561,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'close_version': CLOSE_VERSION,
         'final_rule': FINAL_RULE,
         'items': items,
+        'late_items': late_items,
         'watch': watch,
     }
 

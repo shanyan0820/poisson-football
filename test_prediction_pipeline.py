@@ -1095,34 +1095,45 @@ class FinalRecommendationTests(unittest.TestCase):
         self.assertIn(items[0]['final']['tier'], ('buy', 'watch'))
 
     def test_reverse_ready_uses_other_team_and_close_water(self):
+        """线2：初盘推荐主队，临场客队低水+客队 ELO 差 ≤+30 → 改买客队（direction=reverse）。"""
         import csv, tempfile
         from pathlib import Path
         import build_asian_water_feed as feed
-        lock = Path('locked_open.csv')
-        with lock.open(encoding='utf-8-sig') as fh:
-            rows = list(csv.DictReader(fh))
-        target = next(r for r in rows if r.get('final') == '1')
-        origin_home = target['pick_side'] == 'HOME'
-        open_line = float(target['pin_open_line'])
-        # 反向买入要保留，推荐方盘口必须被推深（主队推荐→主让加深 0.25；客队推荐→主让变浅 0.25）
-        live_line = open_line - 0.25 if origin_home else open_line + 0.25
-        log_rows = [{'match_id': target['match_id'], 'lead_hours': '0.4', 'Div': target['Div'],
-                     'pin_live_line': f'{live_line:g}',
-                     'pin_live_h': '1.03' if origin_home else '0.78',
-                     'pin_live_a': '0.78' if origin_home else '1.03'}]
-        with tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8-sig') as fh:
-            w = csv.DictWriter(fh, fieldnames=list(log_rows[0].keys()))
-            w.writeheader(); w.writerows(log_rows); name = fh.name
-        data = feed.build(lock, Path(name))
-        item = next(x for x in data['items'] if x.get('match_id') == target['match_id'])
+        lock_fields = ['snapshot_at', 'lead_hours', 'Div', 'league_cn', 'Date', 'Time', 'match_id',
+                       'HomeTeam', 'AwayTeam', 'pin_open_line', 'pin_open_h', 'pin_open_a',
+                       'pin_open_spread', 'pin_live_line', 'pin_live_h', 'pin_live_a',
+                       'pin_live_spread', 'n_books', 'modal_open_line', 'avg_open_h', 'avg_open_a',
+                       'avg_open_spread', 'modal_live_line', 'avg_live_h', 'avg_live_a',
+                       'avg_live_spread', 'pick_side', 'in_base', 'pass_line_rule', 'rest_pick',
+                       'pass_rest', 'rest_known', 'watch_only', 'final', 'rule_no', 'elo_diff']
+        lock_row = {'snapshot_at': '2026-12-20 12:00', 'lead_hours': '9.0', 'Div': 'E0',
+                    'league_cn': '英超', 'Date': '2026-12-20', 'Time': '23:00', 'match_id': '999',
+                    'HomeTeam': '曼城', 'AwayTeam': '伯恩利',
+                    'pin_open_line': '-1.5', 'pin_open_h': '0.80', 'pin_open_a': '1.05',
+                    'pin_open_spread': '0.25', 'pick_side': 'HOME', 'in_base': '1',
+                    'pass_line_rule': '1', 'watch_only': '0', 'final': '1', 'rule_no': 'Q6',
+                    'elo_diff': '-210.0'}
+        log_row = {'match_id': '999', 'lead_hours': '0.4', 'Div': 'E0',
+                   'pin_live_line': '-1.5', 'pin_live_h': '1.03', 'pin_live_a': '0.78'}
+        with tempfile.TemporaryDirectory() as d:
+            lp = Path(d) / 'lock.csv'
+            with lp.open('w', newline='', encoding='utf-8-sig') as fh:
+                w = csv.DictWriter(fh, fieldnames=lock_fields, extrasaction='ignore')
+                w.writeheader(); w.writerow(lock_row)
+            gp = Path(d) / 'log.csv'
+            with gp.open('w', newline='', encoding='utf-8-sig') as fh:
+                w = csv.DictWriter(fh, fieldnames=list(log_row.keys()))
+                w.writeheader(); w.writerow(log_row)
+            data = feed.build(lp, gp)
+        item = next(x for x in data['items'] if x.get('match_id') == '999')
         fin = item['final']
         self.assertEqual(fin['tier'], 'buy')
         self.assertEqual(fin['direction'], 'reverse')
-        self.assertEqual(fin['side'], 'away' if origin_home else 'home')
-        self.assertEqual(fin['origin_side'], 'home' if origin_home else 'away')
+        self.assertEqual(fin['side'], 'away')
+        self.assertEqual(fin['origin_side'], 'home')
         self.assertAlmostEqual(fin['buy_water'], 0.78)
         self.assertAlmostEqual(fin['other_water'], 1.03)
-        self.assertEqual(data['close_version'], 'close-basis-v3-bidir25-linefilter')
+        self.assertEqual(data['close_version'], 'close-basis-v4-away-gap20-elo30')
 
     def test_missed_final_marked_missing(self):
         import build_asian_water_feed as feed
