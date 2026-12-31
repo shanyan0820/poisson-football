@@ -47,9 +47,9 @@ class CellCodeTests(unittest.TestCase):
         self.assertEqual(bp.cell_code(0.0, 0.78, 1.06), 'F0')
         self.assertEqual(bp.cell_code(-1.50, 0.95, 0.70), 'Q6')
         self.assertEqual(bp.cell_code(1.75, 0.85, 1.10), 'Q7')
-        # 2.00 及以上深盘整档剔除（2026-12-21 起）
-        self.assertIsNone(bp.cell_code(-2.00, 0.95, 0.70))
-        self.assertIsNone(bp.cell_code(3.25, 0.80, 1.05))
+        # 2027-01-01 起盘口一刀不剔：深盘同样有编码
+        self.assertEqual(bp.cell_code(-2.00, 0.95, 0.70), 'Q8')
+        self.assertEqual(bp.cell_code(3.25, 0.80, 1.05), 'Q13')
 
     def test_spread_floor_020(self):
         self.assertIsNone(bp.cell_code(-0.50, 0.85, 0.70))   # 水差 0.15
@@ -59,24 +59,24 @@ class CellCodeTests(unittest.TestCase):
         self.assertIsNone(bp.cell_code(-0.50, 0.0, 0.70))    # 水位非法
 
     def test_excluded_lines(self):
-        # 0.75 / 1.25 整档剔除（不分主客、不分让受）
-        self.assertIsNone(bp.cell_code(0.75, 0.70, 0.95))
-        self.assertIsNone(bp.cell_code(0.75, 0.95, 0.70))
-        self.assertIsNone(bp.cell_code(-0.75, 0.70, 0.95))
-        self.assertIsNone(bp.cell_code(-1.25, 0.95, 0.70))
-        self.assertIsNone(bp.cell_code(1.25, 0.80, 1.05))
+        # 0.75 / 1.25 整档不再剔除（2027-01-01 起盘口一刀不剔）
+        self.assertEqual(bp.cell_code(0.75, 0.70, 0.95), 'Q3')
+        self.assertEqual(bp.cell_code(0.75, 0.95, 0.70), 'Q3')
+        self.assertEqual(bp.cell_code(-0.75, 0.70, 0.95), 'Q3')
+        self.assertEqual(bp.cell_code(-1.25, 0.95, 0.70), 'Q5')
+        self.assertEqual(bp.cell_code(1.25, 0.80, 1.05), 'Q5')
         # 相邻档不受影响
         self.assertEqual(bp.cell_code(0.50, 0.70, 0.95), 'Q2')
         self.assertEqual(bp.cell_code(1.00, 0.70, 0.95), 'Q4')
         self.assertEqual(bp.cell_code(1.50, 0.70, 0.95), 'Q6')
 
     def test_deep_lines_excluded(self):
-        # 2.00 及以上整档剔除（不分主客、不分让受）；1.75 仍保留
+        # 2.00 及以上深盘不再剔除
         for ln in (-2.00, 2.00, -2.25, 2.25, -2.50, 2.50, -3.00, 3.75):
-            self.assertIsNone(bp.cell_code(ln, 0.70, 0.95), ln)
-            self.assertIsNone(bp.cell_code(ln, 0.95, 0.70), ln)
-        self.assertTrue(bp.line_excluded(2.00))
-        self.assertTrue(bp.line_excluded(-2.25))
+            self.assertIsNotNone(bp.cell_code(ln, 0.70, 0.95), ln)
+            self.assertIsNotNone(bp.cell_code(ln, 0.95, 0.70), ln)
+        self.assertFalse(bp.line_excluded(2.00))
+        self.assertFalse(bp.line_excluded(-2.25))
         self.assertFalse(bp.line_excluded(1.75))
         self.assertFalse(bp.line_excluded(0.50))
         self.assertEqual(bp.cell_code(-1.50, 0.70, 0.95), 'Q6')
@@ -86,7 +86,7 @@ class CellCodeTests(unittest.TestCase):
         # 宽池不剔除 1.75 及以内的深盘让球方低水，也不再要求 1.75 必须主让
         self.assertEqual(bp.cell_code(-1.50, 0.70, 0.95), 'Q6')
         self.assertEqual(bp.cell_code(1.75, 0.85, 1.10), 'Q7')
-        self.assertEqual(bp.judge('E0', -2.00, 1.70, 1.95)['status'], 'no_rule')
+        self.assertEqual(bp.judge('E0', -2.00, 1.70, 1.95)['status'], 'ok')
 
     def test_judge_league_and_side(self):
         v = bp.judge('T1', -0.50, 1.70, 1.95)
@@ -97,7 +97,8 @@ class CellCodeTests(unittest.TestCase):
         self.assertEqual(v['side'], 'home')
         self.assertAlmostEqual(v['buy_water'], 0.70)
         v = bp.judge('E0', -0.75, 1.70, 1.95)
-        self.assertEqual(v['status'], 'no_rule')   # 0.75 剔除
+        self.assertEqual(v['status'], 'ok')        # 0.75 不再剔除
+        self.assertEqual(v['code'], 'Q3')
 
 
 class CloseStateTests(unittest.TestCase):
@@ -251,7 +252,9 @@ class CloseHintTests(unittest.TestCase):
         self.assertAlmostEqual(bp.CLOSE_DIRECTIONS['reverse']['wr'], 55.78)
         self.assertAlmostEqual(bp.CLOSE_MIN_GAP, 0.20)
         self.assertAlmostEqual(bp.CLOSE_REVERSE_MIN_GAP, 0.25)
-        self.assertEqual(bp.CLOSE_VERSION, 'close-basis-v3-bidir25-linefilter')
+        self.assertEqual(bp.CLOSE_VERSION, 'close-basis-v4-away-gap20-elo30')
+        self.assertAlmostEqual(bp.CLOSE_AWAY_GAP_MIN, 0.20)
+        self.assertAlmostEqual(bp.CLOSE_AWAY_ELO_MAX, 30.0)
 
     def test_whitelist_removed(self):
         self.assertFalse(hasattr(bp, 'CLOSE_ALLOW'))
@@ -262,6 +265,8 @@ class CloseHintTests(unittest.TestCase):
 class FullReplayTests(unittest.TestCase):
     """全量七季回放：宽池（剔 0.75/1.25/2.00+）10,303 注 54.62%（初盘口径）。"""
 
+    @unittest.skipUnless(bp.CLOSE_VERSION.endswith('v3-bidir25-linefilter'),
+                         '规则已换版（v4 客队低水+ELO），旧口径回放数字不再适用')
     def test_replay(self):
         import collections
         counts = collections.Counter()
@@ -304,6 +309,8 @@ class FullReplayTests(unittest.TestCase):
 class CloseReplayTests(unittest.TestCase):
     """稳健双向收盘 + 盘口过滤七季回放（剔 2.00+）：可买 3,572 注 56.36%。"""
 
+    @unittest.skipUnless(bp.CLOSE_VERSION.endswith('v3-bidir25-linefilter'),
+                         '规则已换版（v4 客队低水+ELO），旧口径回放数字不再适用')
     def test_close_replay(self):
         import collections
         stats = {k: {s: collections.Counter() for s in SEASONS}

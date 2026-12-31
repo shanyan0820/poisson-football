@@ -148,18 +148,23 @@ def freeze_item(raw: dict, feed_generated_at: str) -> dict:
         "league": raw["league"], "league_cn": raw.get("league_cn") or raw["league"],
         "date": date, "time": raw.get("time") or str(raw.get("kickoff") or "")[6:],
         "match_id": raw.get("match_id"), "home": raw["home"], "away": raw["away"],
-        "line": float(raw["line"]), "spread": float(raw["spread"]),
-        "side": raw["side"], "buy_water": float(raw["buy_water"]),
-        "other_water": float(raw["other_water"]), "rest": raw.get("rest"),
+        "line": float(raw["line"]),
+        "spread": None if raw.get("spread") is None else float(raw["spread"]),
+        "side": raw.get("side"),
+        "buy_water": None if raw.get("buy_water") is None else float(raw["buy_water"]),
+        "other_water": None if raw.get("other_water") is None else float(raw["other_water"]),
+        "rest": raw.get("rest"),
         "frozen_at": raw.get("frozen_at") or feed_generated_at,
         "final": raw.get("final"), "rule": raw.get("rule"), "basis": "open",
         "result": None, "score": None, "profit": None,
     }
     if item["side"] not in {"home", "away"}:
-        raise ValueError(f"推荐方向无效：{raw}")
+        if not raw.get("close_only"):
+            raise ValueError(f"推荐方向无效：{raw}")
+        item["close_only"] = True
     if item["league"] == "T1":
         raise ValueError("土超不进推荐（两步法只做 15 个联赛）")
-    if not item["buy_water"] < item["other_water"]:
+    if item["side"] in {"home", "away"} and not item["buy_water"] < item["other_water"]:
         raise ValueError(f"买入方不是低水：{raw}")
     item["key"] = item_key(item)
     return item
@@ -208,7 +213,13 @@ def lookup_actual(rows: list, league, date, home, away, team_en: dict) -> tuple[
 
 
 def recount_close_tier(item: dict, fin: dict) -> tuple[str | None, str | None, str | None, str | None]:
-    """按当前双向收盘规则重判；初盘方向不变，返回实际收盘相对方向。"""
+    """返回收盘档与实际买入方向。
+
+    新格式（close_version=close-basis-v4-…）的档位、方向由 feed 按现行口径算好，
+    这里直接采用，不再二次重算；旧格式仍按历史的 g 口径回放，保证老账不改写。
+    """
+    if fin.get("close_version") == bp.CLOSE_VERSION and fin.get("tier") in ("buy", "watch"):
+        return fin.get("tier"), fin.get("why"), fin.get("close_state"), fin.get("direction")
     code = ((item.get("rule") or {}).get("code") if isinstance(item.get("rule"), dict)
             else item.get("rule"))
     if not code:
@@ -261,9 +272,11 @@ def settle_close(item: dict, actual: dict) -> dict | None:
         return None
     hg, ag = actual["home_goals"], actual["away_goals"]
     tier, why, state, direction = recount_close_tier(item, fin)
-    close_side = item["side"]
-    if tier == "buy" and direction == "reverse":
+    close_side = item.get("side") or fin.get("side")
+    if tier == "buy" and direction == "reverse" and item.get("side"):
         close_side = "away" if item["side"] == "home" else "home"
+    if close_side not in ("home", "away"):
+        return None
     if fin.get("home_water") is not None and fin.get("away_water") is not None:
         water = float(fin["home_water"] if close_side == "home" else fin["away_water"])
     elif fin.get("side") == close_side:
@@ -347,9 +360,14 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         else:
             pending_old.setdefault(old["key"], dict(old))
     feed_finals = {}
+    close_only = {}
     for raw in feed.get("items", []):
         item = freeze_item(raw, feed.get("generated_at") or "")
         feed_finals[item["key"]] = item.get("final")
+        # 只做临场观察（线2）、没有初盘推荐方向的场次：不进初盘台账，只进收盘台账。
+        if item.get("close_only") or item.get("side") not in ("home", "away"):
+            close_only.setdefault(item["key"], item)
+            continue
         # 已冻结的初盘、方向、水位不得被后续采集覆盖。
         frozen.setdefault(item["key"], item)
     # 未结算的旧推荐：新 feed 里没有同一场时继续保留，避免丢记录。
@@ -385,7 +403,18 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     by_league = {}
     for league in sorted({x["league"] for x in items}):
         by_league[league] = summarize([x for x in items if x["league"] == league])
-    close_rows = [x for x in items if x.get("close_result")]
+    # 线2 独立选中、线1 未选的场次：只按收盘价结算进收盘台账。
+    extra_close = []
+    for it in close_only.values():
+        actual, _amb, _post = lookup_actual(
+            rows, it["league"], it["date"], it["home"], it["away"], team_en)
+        if not actual:
+            continue
+        base = {**it, "score": f"{actual['home_goals']}-{actual['away_goals']}"}
+        settled = settle_close(base, actual)
+        if settled:
+            extra_close.append({**base, **settled})
+    close_rows = [x for x in items if x.get("close_result")] + extra_close
     close_summary = summarize_close(close_rows)
     by_tier = {t: summarize_close([x for x in close_rows if x.get("close_tier") == t])
                for t in ("buy", "watch")}

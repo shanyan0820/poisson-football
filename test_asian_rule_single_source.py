@@ -21,20 +21,22 @@ class RuleSingleSourceTest(unittest.TestCase):
         self.assertNotIn("ts_judge(", src)
 
     def test_pool_shape_v4(self):
-        # 宽池：6 个盘口档（平手/0.25/0.50/1.00/1.50/1.75），0.75 与 1.25 整档剔除；
-        # 2026-12-21 起 2.00 及以上深盘也剔除（原 D8 档）
-        self.assertEqual(len(B.POOL_CELLS), 6)
-        self.assertNotIn('D8', B.POOL_CODES)
+        # 2027-01-01 起盘口一刀不剔：任意盘口都有编码，剔除表为空
         self.assertIn('F0', B.POOL_CODES)
+        self.assertIn('Q3', B.POOL_CODES)      # 0.75
+        self.assertIn('Q5', B.POOL_CODES)      # 1.25
+        self.assertIn('Q8', B.POOL_CODES)      # 2.00
         self.assertEqual(B.POOL_CELLS['F0']['n'], 2269)
-        self.assertEqual(B.POOL_STATS['n'], 10303)
-        self.assertEqual(B.EXCLUDE_Q, (3, 5))
-        self.assertTrue(B.line_excluded(2.0))
-        self.assertFalse(B.line_excluded(1.75))
+        self.assertEqual(B.POOL_STATS['n'], 12251)
+        self.assertEqual(B.EXCLUDE_Q, ())
+        self.assertFalse(B.line_excluded(2.0))
+        self.assertFalse(B.line_excluded(0.75))
         self.assertAlmostEqual(B.SHALLOW_SP, 0.20)
         self.assertAlmostEqual(B.CLOSE_MIN_GAP, 0.20)
         self.assertAlmostEqual(B.CLOSE_REVERSE_MIN_GAP, 0.25)
-        self.assertEqual(B.CLOSE_VERSION, 'close-basis-v3-bidir25-linefilter')
+        self.assertAlmostEqual(B.CLOSE_AWAY_GAP_MIN, 0.20)
+        self.assertAlmostEqual(B.CLOSE_AWAY_ELO_MAX, 30.0)
+        self.assertEqual(B.CLOSE_VERSION, 'close-basis-v4-away-gap20-elo30')
         self.assertNotIn('T1', B.LEAGUE_ALLOWED)
         self.assertEqual(len(B.LEAGUE_ALLOWED), 15)
 

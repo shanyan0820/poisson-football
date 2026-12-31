@@ -43,24 +43,36 @@ POOL_CELLS = {
     'Q6': {'name': '1.50 低水方 水差≥0.20', 'q': 6, 'role': 'recv', 'n': 364, 'wr': 55.77, 'pos': '6/7', 'low': 50.0},
     'Q7': {'name': '1.75 低水方 水差≥0.20', 'q': 7, 'role': 'recv', 'n': 138, 'wr': 53.72, 'pos': '5/7', 'low': 38.6},
 }
-POOL_STATS = {'n': 10303, 'wr': 54.62, 'pos': '7/7', 'low': 52.8,
-              'eff': 9356, 'net': 798.5}
+POOL_STATS = {'n': 12251, 'wr': 54.32, 'pos': '—', 'low': None,
+              'eff': None, 'net': None}
+# 2027-01-01 起「盘口一刀不剔」，底池为 15 联赛任意盘口、初盘水差≥0.20 买低水方（七季 12,251 注 54.32%）。
+# 原按盘口档的七季统计保留在下表，仅供展示，不参与判定。
+for _q in (3, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16):
+    POOL_CELLS.setdefault(f'Q{_q}', {'name': f'{_q * 0.25:.2f} 低水方 水差≥0.20', 'q': _q,
+                                     'role': 'recv', 'n': 0, 'wr': None, 'pos': '—', 'low': None})
 POOL_CODES = tuple(POOL_CELLS)
 
+# 线1（初盘线）七季 1920~2526：底池 + 买入方 ELO 比对手低 30 分以上，主客不限。
+LINE1_ELO_MAX = -30.0
+LINE1_STATS = {'n': 4032, 'eff': 3419.0, 'wr': 55.72, 'pos': '5/7', 'low': 52.5,
+               'net': 391.0, 'water': 0.817, 'break': 55.04, 'roi': 1.04}
+
 SHALLOW_SP = 0.20           # 初盘水差下限（全盘口统一）
-EXCLUDE_Q = (3, 5)          # 0.75 / 1.25 整档剔除
-MAX_Q = 7                   # 2.00 及以上（q≥8）整档剔除
+EXCLUDE_Q = ()              # 2027-01-01 起盘口一刀不剔（原 0.75/1.25/2.00+ 剔除已撤销）
+MAX_Q = 99                  # 上限放开：任意盘口都可以进池
 
 
 def line_excluded(line: float) -> bool:
-    """盘口是否落入剔除档：0.75 / 1.25 整档，以及 2.00 及以上全部深盘。"""
+    """盘口是否落入剔除档。现行口径不剔任何盘口，恒为 False（保留函数供旧调用点使用）。"""
+    if not EXCLUDE_Q and MAX_Q >= 99:
+        return False
     a = abs(float(line))
     q = int(round(a / 0.25))
     return q in EXCLUDE_Q or q > MAX_Q
 
 
 def cell_code(line: float, home_water: float, away_water: float) -> str | None:
-    """宽池判定：初盘水差 ≥0.20 且盘口不在 0.75/1.25/2.00+ 剔除档 -> 返回盘口档编码。
+    """宽池判定：初盘水差 ≥0.20 -> 返回盘口档编码（任意盘口，不剔档）。
     只看盘口绝对值与两边水位差，不区分让球方向；不入池返回 None。
     home_water / away_water 为香港水位（0.xx）。"""
     if line is None:
@@ -74,7 +86,7 @@ def cell_code(line: float, home_water: float, away_water: float) -> str | None:
         return None
     a = abs(float(line))
     q = int(round(a / 0.25))
-    if q in EXCLUDE_Q or q > MAX_Q:
+    if line_excluded(float(line)):
         return None
     if a < EPS:
         return 'F0'
@@ -113,7 +125,13 @@ CLOSE_MOVE_MIN = 0.03       # 盘不动时水位变化 ≥0.03 才算升/降水
 # 不看盘口走向、不逐格，F0 平手盘同样适用。
 CLOSE_MIN_GAP = 0.20
 CLOSE_REVERSE_MIN_GAP = 0.25
-CLOSE_VERSION = 'close-basis-v3-bidir25-linefilter'
+CLOSE_VERSION = 'close-basis-v4-away-gap20-elo30'
+
+# 线2（收盘临场线）2027-01-01 上线：底池换成采集到的即时盘口——
+#   收盘两边水位差 ≥0.20 且低水方必须是客队，且客队 ELO − 主队 ELO ≤ +30 → 买客队（收盘价结算）。
+#   七季 4,278 注 55.68%、z+0.81、ROI+1.02%、5/7 季、最低季 54.5%。
+CLOSE_AWAY_GAP_MIN = 0.20
+CLOSE_AWAY_ELO_MAX = 30.0
 MOVE_CN = {'flat': '不动', 'up': '升盘', 'down': '降盘', 'flip': '翻盘'}
 CLOSE_ALLOW_MOVES = ('flat', 'up', 'down', 'flip')
 
@@ -273,3 +291,38 @@ def close_hint(close_buy: float | None, close_other: float | None,
     else:
         out['label'] = f'观察 {buy_team}（不下注）' if buy_team else '观察不下注'
     return out
+
+
+# ------------------------------------------------------------------ 线2：收盘临场线（客队低水）
+
+def close_away_verdict(home_water: float | None, away_water: float | None,
+                       away_elo_diff: float | None) -> dict:
+    """线2 判定：收盘（即时）两边水位差 ≥0.20 且低水方是客队，且客队 ELO − 主队 ELO ≤ +30。
+
+    home_water / away_water 为同一时点采集到的买卖两边香港水位；
+    away_elo_diff = 客队 ELO − 主队 ELO（缺失则一律观察，不猜）。
+    返回 {'tier': 'buy'|'watch', 'side': 'away'|None, 'why', 'gap', 'label'}。
+    """
+    if home_water is None or away_water is None:
+        return {'tier': 'watch', 'side': None, 'gap': None, 'label': '观察',
+                'why': '缺即时水位，无法判定'}
+    hw, aw = float(home_water), float(away_water)
+    if hw <= 0 or aw <= 0:
+        return {'tier': 'watch', 'side': None, 'gap': None, 'label': '观察',
+                'why': '即时水位非法，无法判定'}
+    gap = round(abs(hw - aw), 2)
+    if not aw < hw - WATER_EPS:
+        return {'tier': 'watch', 'side': None, 'gap': gap, 'label': '观察',
+                'why': f'收盘低水方是主队（主{hw:.2f}/客{aw:.2f}），不买'}
+    if gap < CLOSE_AWAY_GAP_MIN - WATER_EPS:
+        return {'tier': 'watch', 'side': None, 'gap': gap, 'label': '观察',
+                'why': f'收盘水差 {gap:.2f}，未达 {CLOSE_AWAY_GAP_MIN:.2f}'}
+    if away_elo_diff is None:
+        return {'tier': 'watch', 'side': None, 'gap': gap, 'label': '观察',
+                'why': '缺 ELO 评分，无法判定'}
+    if float(away_elo_diff) > CLOSE_AWAY_ELO_MAX + 1e-9:
+        return {'tier': 'watch', 'side': None, 'gap': gap, 'label': '观察',
+                'why': f'客队 ELO 差 {float(away_elo_diff):+.0f} > +{CLOSE_AWAY_ELO_MAX:.0f}'}
+    return {'tier': 'buy', 'side': 'away', 'gap': gap, 'label': '可买',
+            'why': (f'收盘客队低水 {aw:.2f} 对 {hw:.2f}（水差 {gap:.2f}），'
+                    f'客队 ELO 差 {float(away_elo_diff):+.0f}')}

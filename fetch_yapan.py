@@ -49,7 +49,8 @@ from asian_water_rules import (
     STRUCTURE_QUOTA as AW_STRUCTURE_QUOTA, is_structure as aw_is_structure,
 )
 # 两步法第一步：15 联赛 + 命中 23 条之一 -> 推荐（结算按初盘）
-from base_pool_rules import judge as pool_judge
+from base_pool_rules import judge as pool_judge, LINE1_ELO_MAX
+import elo_engine
 
 ROOT = Path(__file__).resolve().parent
 LOG = ROOT / "yapan_log.csv"
@@ -110,7 +111,7 @@ LOG_FIELDS = [
 
 LOCK_FIELDS = LOG_FIELDS + ['pick_side', 'in_base', 'pass_line_rule',
                             'rest_pick', 'pass_rest', 'rest_known', 'watch_only', 'final',
-                            'rule_no']
+                            'rule_no', 'elo_diff']
 
 
 # ---------------------------------------------------------------- 抓取
@@ -398,20 +399,25 @@ def main() -> int:
                     help='只采开球前 N 小时内的场次（0=不限），配合整点运行可实现每场开赛前必采一次')
     ap.add_argument('--only-final', action='store_true',
                     help='只采台账里已推荐（final=1）的场次，用于开赛前 1 小时最终采集')
+    ap.add_argument('--lock-scope', action='store_true',
+                    help='只采台账里已锁定（任意 final）的场次：线2 临场观察需要每场即时价')
     ap.add_argument('--refresh-rest', action='store_true',
                     help='先下载当季赛程 CSV（休息天数底稿），建议每天跑一次')
     a = ap.parse_args()
 
     want = set(a.leagues.split(',')) if a.leagues else set(LEAGUE_CN)
     only_ids = set()
-    if a.only_final:
+    if a.only_final or a.lock_scope:
         import csv as _csv
         lockf = Path('locked_open.csv')
         if lockf.exists():
             for r in _csv.DictReader(lockf.open(encoding='utf-8-sig')):
-                if r.get('final') == '1' and r.get('watch_only') != '1' and r.get('match_id'):
+                if a.lock_scope:
+                    if r.get('watch_only') != '1' and r.get('match_id'):
+                        only_ids.add(r['match_id'])
+                elif r.get('final') == '1' and r.get('watch_only') != '1' and r.get('match_id'):
                     only_ids.add(r['match_id'])
-        print(f"  仅采集已推荐场次 {len(only_ids)} 场")
+        print(f"  仅采集锁定场次 {len(only_ids)} 场")
 
     if a.refresh_rest:
         print(f"刷新当季赛程底稿 {CUR_SEASON} …")
@@ -565,6 +571,13 @@ def main() -> int:
                 return None
             return (d1 - d0).days
 
+        # 线1 需要买入方 ELO：先把当季比分推演到最新，再逐场取评分
+        try:
+            elo_engine.refresh()
+            print("  ELO 评分已刷新")
+        except Exception as e:                      # noqa: BLE001
+            print(f"  ⚠ ELO 刷新失败（{e}），本轮所有场次按缺评分处理，不会进推荐")
+
         rows = []
         for mid, r in best.items():
             # 口径：平博单家初盘（与 football-data PAHH/PAHA 同源同分布）
@@ -588,6 +601,11 @@ def main() -> int:
             inb = 1 if verdict['status'] == 'ok' else 0
             pick = ('HOME' if verdict.get('side') == 'home'
                     else 'AWAY' if verdict.get('side') == 'away' else '')
+            # 线1 门槛：买入方 ELO 必须比对手低 30 分以上（主客不限）；缺评分不入池
+            elo_d = (elo_engine.buy_diff(r['Div'], r['HomeTeam'], r['AwayTeam'],
+                                         verdict.get('side'))
+                     if verdict['status'] == 'ok' else None)
+            elo_ok = 1 if (elo_d is not None and elo_d <= LINE1_ELO_MAX + 1e-9) else 0
             ok_line = inb
 
             # 休息天数只记录、不参与判定（底池统计口径不含休息日）
@@ -600,12 +618,14 @@ def main() -> int:
             watch = 1 if r['Div'] in WATCH_ONLY else 0
             if watch:
                 pick = ''     # 观察不推：方向不再对外输出
-            final = int(inb == 1 and ok_line == 1 and ok_rest == 1 and pick != '' and watch == 0)
+            final = int(inb == 1 and ok_line == 1 and ok_rest == 1 and elo_ok == 1
+                        and pick != '' and watch == 0)
             rows.append({**r,
                          'in_base': inb, 'pick_side': pick, 'pass_line_rule': ok_line,
                          'rest_pick': '' if rd is None else rd,
                          'pass_rest': ok_rest, 'rest_known': rest_known,
-                         'watch_only': watch, 'final': final, 'rule_no': rule_no})
+                         'watch_only': watch, 'final': final, 'rule_no': rule_no,
+                         'elo_diff': '' if elo_d is None else elo_d})
         rows.sort(key=lambda x: (x['Date'], x['Time']))
 
         # 自检：买的那一边水位必须严格更低（抓方向反了的错误）

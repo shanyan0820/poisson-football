@@ -122,6 +122,7 @@ class AsianWaterResultsTests(unittest.TestCase):
             "side": "away", "origin_side": "home", "line": -0.75,
             "buy_water": 0.78, "other_water": 1.03,
             "home_water": 1.03, "away_water": 0.78, "close_gap": 0.25,
+            "close_version": "close-basis-v4-away-gap20-elo30", "away_elo_diff": -50.0,
         })
         result = build_results({"items": [pick]}, archive(2, 0), team_en=TEAMS)
         row = result["items"][0]
@@ -132,7 +133,7 @@ class AsianWaterResultsTests(unittest.TestCase):
         self.assertEqual(row["close_side"], "away")
         self.assertEqual(row["close_result"], "full_loss")
         self.assertAlmostEqual(row["close_water"], 0.78)
-        self.assertEqual(result["close_basis"]["version"], "close-basis-v3-bidir25-linefilter")
+        self.assertEqual(result["close_basis"]["version"], "close-basis-v4-away-gap20-elo30")
         self.assertEqual(result["close_basis"]["by_direction"]["reverse"]["n"], 1)
 
     def test_same_close_keeps_open_side(self):
@@ -151,24 +152,24 @@ class AsianWaterResultsTests(unittest.TestCase):
 
 
 class ExcludedLineTests(unittest.TestCase):
-    """现行宽池剔除 0.75 / 1.25 整档及 2.00 及以上深盘：这类场次不得计入台账成绩。"""
+    """2027-01-01 起盘口一刀不剔：0.75 / 1.25 / 2.00 及以上都要计进台账成绩。"""
 
     def _run(self, **changes):
         pick = feed_item(**changes)
         feed = {"generated_at": "2026-12-06T12:00:00+08:00", "items": [pick]}
         return build_results(feed, archive(2, 0), team_en=TEAMS)
 
-    def test_quarter_and_three_quarter_lines_are_dropped(self):
+    def test_quarter_and_three_quarter_lines_are_kept(self):
         for line in (0.75, -0.75, 1.25, -1.25):
-            result = self._run(line=line, rule={"code": "S3R"})
-            self.assertEqual(result["summary"]["recommended"], 0, line)
-            self.assertEqual(result["items"], [], line)
+            result = self._run(line=line, rule={"code": "Q3"})
+            self.assertEqual(result["summary"]["recommended"], 1, line)
+            self.assertEqual(len(result["items"]), 1, line)
 
-    def test_deep_lines_are_dropped(self):
+    def test_deep_lines_are_kept(self):
         for line in (2.0, -2.0, 2.25, -2.5, 3.25, -3.5):
-            result = self._run(line=line, rule={"code": "D8"})
-            self.assertEqual(result["summary"]["recommended"], 0, line)
-            self.assertEqual(result["items"], [], line)
+            result = self._run(line=line, rule={"code": "Q8"})
+            self.assertEqual(result["summary"]["recommended"], 1, line)
+            self.assertEqual(len(result["items"]), 1, line)
 
     def test_regular_line_is_kept(self):
         result = self._run(line=-0.5, rule={"code": "Q2"})

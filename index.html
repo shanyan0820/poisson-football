@@ -145,7 +145,7 @@ function phaseOf(kickMs){
   return {tag:'已结束·待结算',tone:'wait'};
 }
 function todayHtml(x,phase){
-  const team=x.side==='home'?x.home:x.away,st=liveState(x);
+  const team=x.side==='home'?x.home:x.side==='away'?x.away:'—',st=liveState(x);
   const ph=phase?`<span class="tag ${phase.tone}">${esc(phase.tag)}</span>`:'';
   return `<div class="match">
   <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="m-tags">${ph}<span class="tag ${st.tone}">决策 ${esc(st.tag)}</span></span></div>

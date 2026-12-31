@@ -29,7 +29,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 # 两步法：第一步 23 条出推荐与结算，第二步只出临场提示（维持/放弃/反手）
-from base_pool_rules import close_hint, POOL_CELLS, POOL_STATS, POOL_CODES, LEAGUE_ALLOWED, CLOSE_VERSION
+from base_pool_rules import (close_away_verdict, close_hint, POOL_CELLS, POOL_STATS,
+                            POOL_CODES, LEAGUE_ALLOWED, CLOSE_VERSION,
+                            LINE1_STATS, LINE1_ELO_MAX)
+import elo_engine
 
 LEAGUE_CN = {
     'E0': '英超', 'E1': '英冠', 'SP1': '西甲', 'SP2': '西乙',
@@ -39,9 +42,13 @@ LEAGUE_CN = {
 }
 
 # 底池 v3 · 12 个格子 · 15 联赛 · 7 季 · 平博初盘 · 扣走盘
-BACKTEST = {'n': POOL_STATS['n'], 'rate': POOL_STATS['wr'], 'seasons': POOL_STATS['pos'],
-            'low': POOL_STATS['low'], 'eff': POOL_STATS['eff'], 'net': POOL_STATS['net'],
-            'band': '底池 v4 · 初盘结算'}
+BACKTEST = {'n': LINE1_STATS['n'], 'rate': LINE1_STATS['wr'], 'seasons': LINE1_STATS['pos'],
+            'low': LINE1_STATS['low'], 'eff': LINE1_STATS['eff'], 'net': LINE1_STATS['net'],
+            'water': LINE1_STATS['water'], 'break': LINE1_STATS['break'],
+            'band': '线1 · 初盘锁定价结算'}
+LINE2_STATS = {'n': 4278, 'eff': 3645.0, 'wr': 55.68, 'pos': '5/7', 'low': 54.5,
+               'net': 414.0, 'water': 0.818, 'break': 55.01,
+               'band': '线2 · 收盘即时价结算'}
 
 
 def _en2zh() -> dict:
@@ -420,49 +427,71 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         if r.get('watch_only') == '1':
             watch.append({**rec})
             continue
-        if r.get('final') != '1':
-            continue
-        side = 'home' if r['pick_side'] == 'HOME' else 'away'
+        # ---------------- 双线：线1（模型推荐，初盘价） × 线2（临场观察，即时价）
+        is_line1 = str(r.get('final') or '') == '1'
+        side1 = ('home' if r.get('pick_side') == 'HOME'
+                 else 'away' if r.get('pick_side') == 'AWAY' else None)
         rule_code = (r.get('rule_no') or '').strip() or None
         if rule_code not in POOL_CELLS:
-            continue    # 现行宽池之外的档位（0.75 / 1.25 整档、2.00 及以上深盘）不进推荐
-        rec.update({
-            'side': side,
-            'buy_water': hw if side == 'home' else aw,
-            'other_water': aw if side == 'home' else hw,
-            'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
-            # 命中的是宽池哪个盘口档（含 7 季初盘统计），供卡片展示依据
-            'rule': ({'code': rule_code} if rule_code else None),
-        })
-        buy_team = rec['home'] if side == 'home' else rec['away']
-        other_team = rec['away'] if side == 'home' else rec['home']
-        role = POOL_CELLS[rule_code]['role'] if rule_code else None
+            rule_code = None
         info = late.get(r.get('match_id') or '')
+        fresh = bool(info) and info['lead_hours'] <= late_lead_limit(
+            f"{rec['date']} {rec['time']}") + 1e-9
+        ed_away = elo_engine.away_diff(r['Div'], rec['home'], rec['away'])
+        v2 = (close_away_verdict(info['home_water'], info['away_water'], ed_away)
+              if fresh else None)
+        line2_buy = bool(v2 and v2['tier'] == 'buy')
+        if not is_line1 and not line2_buy:
+            continue    # 既不是模型推荐、临场观察也没选中 → 不进推荐列表
+        if is_line1:
+            rec.update({
+                'side': side1,
+                'buy_water': hw if side1 == 'home' else aw,
+                'other_water': aw if side1 == 'home' else hw,
+                'rest': int(r['rest_pick']) if r.get('rest_pick') else None,
+                # 命中的是底池哪个盘口档（仅展示依据，不参与判定）
+                'rule': ({'code': rule_code} if rule_code else None),
+                'elo_diff': float(r['elo_diff']) if r.get('elo_diff') else None,
+            })
+        else:
+            rec.update({'side': None, 'buy_water': None, 'other_water': None,
+                        'rest': None, 'rule': None, 'close_only': True,
+                        'elo_diff': float(r['elo_diff']) if r.get('elo_diff') else None})
+        rec['elo_away_diff'] = ed_away
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
-        if info and info['lead_hours'] <= late_lead_limit(f"{rec['date']} {rec['time']}") + 1e-9:
-            f_buy = info['home_water'] if side == 'home' else info['away_water']
-            f_other = info['away_water'] if side == 'home' else info['home_water']
-            hint = close_hint(f_buy, f_other, buy_team=_cn(buy_team), other_team=_cn(other_team),
-                              close_line=info['line'], open_line=line,
-                              cell=rule_code, open_buy=rec['buy_water'], rec_side=side)
-            label = hint['label']
-            close_side = ('away' if side == 'home' else 'home') if hint['direction'] == 'reverse' else side
-            actual_buy = f_other if hint['direction'] == 'reverse' else f_buy
-            actual_other = f_buy if hint['direction'] == 'reverse' else f_other
-            rec['final'].update({'status': 'ready', 'tier': hint['tier'],
-                                 'cell': hint.get('cell'),
-                                 'close_state': hint.get('state'),
-                                 'verdict': label, 'label': label, 'why': hint['why'],
-                                 'side': close_side, 'origin_side': side,
-                                 'direction': hint['direction'], 'line': info['line'],
-                                 'buy_water': round(actual_buy, 2),
-                                 'other_water': round(actual_other, 2),
-                                 'home_water': round(info['home_water'], 2),
-                                 'away_water': round(info['away_water'], 2),
-                                 'close_gap': hint['close_gap'], 'signed_gap': hint['signed_gap'],
-                                 'line_dH': hint.get('line_dH'),
-                                 'settle': 'close', 'close_version': CLOSE_VERSION,
-                                 'lead_hours': info['lead_hours']})
+        if fresh:
+            aw_ = round(info['away_water'], 2)
+            hw_ = round(info['home_water'], 2)
+            direction = None
+            if v2['tier'] == 'buy':
+                direction = 'same' if side1 in (None, 'away') else 'reverse'
+                fb, fo, close_side = aw_, hw_, 'away'
+                label = '可买 ' + _cn(rec['away'])
+            else:
+                close_side = side1
+                fb, fo = (hw_, aw_) if side1 == 'home' else (aw_, hw_) if side1 == 'away' else (None, None)
+                label = '观察'
+            rec['final'].update({
+                'status': 'ready', 'tier': v2['tier'], 'verdict': label, 'label': label,
+                'why': v2['why'], 'side': close_side, 'origin_side': side1,
+                'direction': direction, 'line': info['line'],
+                'buy_water': fb, 'other_water': fo,
+                'home_water': hw_, 'away_water': aw_,
+                'close_gap': v2['gap'], 'signed_gap': round(hw_ - aw_, 2),
+                'away_elo_diff': None if ed_away is None else round(float(ed_away), 1),
+                'settle': 'close', 'close_version': CLOSE_VERSION,
+                'lead_hours': info['lead_hours'],
+            })
+            rec['late'] = {
+                'lead_hours': info['lead_hours'], 'line': info['line'],
+                'spread': info['spread'],
+                'buy_water': aw_, 'other_water': hw_,
+                'home_water': hw_, 'away_water': aw_,
+                'side': close_side, 'origin_side': side1, 'direction': direction,
+                'tier': v2['tier'], 'verdict': label, 'label': label, 'why': v2['why'],
+                'settle': 'close', 'close_version': CLOSE_VERSION,
+                'close_gap': v2['gap'],
+            }
         else:
             passed = False
             try:
@@ -475,80 +504,37 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                      'verdict': '缺最终推荐（无临场采集，沿用初盘）'})
             else:
                 rec['final'].update({'status': 'pending', 'verdict': '待定（暂按初盘）'})
-        # 只有真正的临场采集才作为「临场提示」展示：新规下为开球前 60 分钟内（2026-12-19 21:30 起），
-        # 更早的历史快照沿用 30 分钟口径；超出窗口的快照只用于冻结初盘，不得冒充收盘。
-        if info and info['lead_hours'] <= late_lead_limit(f"{rec['date']} {rec['time']}") + 1e-9:
-            buy_late = info['home_water'] if side == 'home' else info['away_water']
-            other_late = info['away_water'] if side == 'home' else info['home_water']
-            hint = close_hint(buy_late, other_late, buy_team=_cn(buy_team), other_team=_cn(other_team),
-                              close_line=info['line'], open_line=line,
-                              cell=rule_code, open_buy=rec['buy_water'], rec_side=side)
-            label = hint['label']
-            close_side = ('away' if side == 'home' else 'home') if hint['direction'] == 'reverse' else side
-            actual_buy = other_late if hint['direction'] == 'reverse' else buy_late
-            actual_other = buy_late if hint['direction'] == 'reverse' else other_late
-            move = ('升盘' if abs(info['line']) > abs(line) + 1e-9
-                    else '降盘' if abs(info['line']) < abs(line) - 1e-9 else '不变')
-            water_move = ('升' if buy_late > rec['buy_water'] + 1e-9
-                          else '降' if buy_late < rec['buy_water'] - 1e-9 else '不变')
-            line_txt = f"{('客让' if line>0 else '主让')} {abs(line):.2f}→{('客让' if info['line']>0 else '主让')} {abs(info['line']):.2f}"
-            rec['late'] = {
-                'lead_hours': info['lead_hours'], 'line': info['line'],
-                'spread': info['spread'], 'buy_water': round(actual_buy, 2),
-                'other_water': round(actual_other, 2),
-                'home_water': round(info['home_water'], 2),
-                'away_water': round(info['away_water'], 2),
-                'side': close_side, 'origin_side': side, 'direction': hint['direction'],
-                'move': move, 'water_move': water_move,
-                'tier': hint['tier'], 'verdict': label, 'label': label, 'why': hint['why'],
-                'close_state': hint.get('state'),
-                'settle': 'close', 'close_version': CLOSE_VERSION,
-                'close_gap': hint['close_gap'], 'signed_gap': hint['signed_gap'],
-                'line_dH': hint.get('line_dH'),
-                'plain': (f"{_cn(buy_team)} 盘口 {line_txt}，水位 "
-                          f"{rec['buy_water']:.2f}→{buy_late:.2f}（{water_move}），"
-                          f"对方 {other_late:.2f}（水差 {abs(buy_late-other_late):.2f}）→ {label}"),
-            }
-        # 决策价：开球前 45~90 分钟窗口内最晚一次快照，供实际下单使用。
-        dec_info = decision.get(r.get('match_id') or '')
-        if dec_info:
-            rec['decision'] = decision_hint(dec_info, side, line, rule_code,
-                                            _cn(buy_team), _cn(other_team), rec['buy_water'])
-        else:
-            passed_dec = False
-            try:
-                passed_dec = (datetime.fromisoformat(f"{rec['date']}T{rec['time']}")
-                              <= datetime.now() - timedelta(minutes=45))
-            except (ValueError, TypeError):
-                passed_dec = False
-            rec['decision'] = {
-                'status': 'missing' if passed_dec else 'pending',
-                'window': DECISION_WINDOW_CN,
-                'verdict': ('无决策价（窗口内未采到）' if passed_dec
-                            else '待采（开球前45~90分钟）'),
-                'settle': 'decision',
-            }
+        rec['decision'] = {'status': 'missing' if not fresh else 'ready',
+                           'tier': rec['final'].get('tier'),
+                           'settle': 'close', 'line': (info or {}).get('line')}
         items.append(rec)
 
-    # 自检：初盘买的一边水位必须严格更低；收盘可买按实际买入方向再次校验。
+    # 自检：线1 方向/水位/ELO、线2 三门槛与实际买入方向。
     for it in items:
-        if not it['buy_water'] < it['other_water']:
-            raise SystemExit(f"方向自检失败：{it['home']} vs {it['away']}")
+        if it.get('side'):
+            if not it['buy_water'] < it['other_water']:
+                raise SystemExit(f"线1 方向自检失败：{it['home']} vs {it['away']}")
+            if it.get('elo_diff') is None or float(it['elo_diff']) > LINE1_ELO_MAX + 1e-9:
+                raise SystemExit(f"线1 ELO 门槛自检失败：{it['home']} vs {it['away']}")
         fin = it.get('final') or {}
         if fin.get('status') != 'ready':
             continue
-        if fin.get('origin_side') != it['side'] or fin.get('close_version') != CLOSE_VERSION:
-            raise SystemExit(f"收盘版本/初盘方向自检失败：{it['home']} vs {it['away']}")
+        if fin.get('close_version') != CLOSE_VERSION:
+            raise SystemExit(f"收盘版本自检失败：{it['home']} vs {it['away']}")
         if fin.get('home_water') is None or fin.get('away_water') is None:
             raise SystemExit(f"收盘双方水位缺失：{it['home']} vs {it['away']}")
-        expected = it['side']
-        if fin.get('direction') == 'reverse':
-            expected = 'away' if it['side'] == 'home' else 'home'
-        if fin.get('side') != expected:
-            raise SystemExit(f"收盘实际方向自检失败：{it['home']} vs {it['away']}")
         if fin.get('tier') == 'buy':
-            if fin.get('direction') not in ('same', 'reverse') or not fin['buy_water'] < fin['other_water']:
-                raise SystemExit(f"收盘低水方向自检失败：{it['home']} vs {it['away']}")
+            if fin.get('side') != 'away':
+                raise SystemExit(f"线2 只买客队，方向自检失败：{it['home']} vs {it['away']}")
+            if fin.get('direction') not in ('same', 'reverse'):
+                raise SystemExit(f"线2 实际方向自检失败：{it['home']} vs {it['away']}")
+            if abs(float(fin['home_water']) - float(fin['away_water'])) < 0.20 - 5e-3:
+                raise SystemExit(f"线2 水差自检失败：{it['home']} vs {it['away']}")
+            if not float(fin['away_water']) < float(fin['home_water']):
+                raise SystemExit(f"线2 客队必须是低水：{it['home']} vs {it['away']}")
+            ed = fin.get('away_elo_diff')
+            if ed is None or float(ed) > 30.0 + 1e-9:
+                raise SystemExit(f"线2 ELO 门槛自检失败：{it['home']} vs {it['away']}")
         elif fin.get('direction') is not None:
             raise SystemExit(f"观察场误带买入方向：{it['home']} vs {it['away']}")
 
@@ -558,12 +544,17 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'lo': 0.10, 'hi': None,
         'generated_at': datetime.now().astimezone().isoformat(timespec='seconds'),
         'stats': {'total': len(rows), 'recommended': len(items), 'watch_only': len(watch),
-                  'open_lines': len(open_lines)},
+                  'open_lines': len(open_lines),
+                  'model': sum(1 for x in items if x.get('side')),
+                  'close_buy': sum(1 for x in items
+                                   if (x.get('final') or {}).get('tier') == 'buy')},
         'open_lines': open_lines,
         'aliases': _aliases(),
         'backtest': BACKTEST,
         'pool': POOL_STATS,
-        'rule_set': 'base-pool-v4（宽池水差＋稳健双向收盘）',
+        'rules': {'line1': {'elo_max': LINE1_ELO_MAX, **LINE1_STATS},
+                  'line2': {'away_gap_min': 0.20, 'away_elo_max': 30.0, **LINE2_STATS}},
+        'rule_set': 'base-pool-v4（宽池水差＋客队低水ELO双线）',
         'close_version': CLOSE_VERSION,
         'final_rule': FINAL_RULE,
         'items': items,
