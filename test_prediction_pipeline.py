@@ -809,23 +809,24 @@ class ReferenceScoreTests(unittest.TestCase):
 
 
 class PageContractTests(unittest.TestCase):
-    """首页 = 今日推荐 + 本赛季初盘统计 + 本赛季临场统计 + 七季回测，四段一页；不展示任何规则内容。"""
+    """首页 = 今日推荐 + 本年度模型赛后统计，两段一页；不展示任何规则内容。"""
 
     def read(self, name):
         return Path(__file__).with_name(name).read_text(encoding="utf-8")
 
     def test_homepage_has_four_sections(self):
         html = self.read("index.html")
-        for title in ("今日推荐", "本年度模型赛后统计", "本赛季临场观察统计"):
+        for title in ("今日推荐", "本年度模型赛后统计"):
             self.assertIn(title, html)
         for label in ("模型盘口", "机构盘口", "模型推荐", "信心指数",
-                      "临场观察", "盘口", "比分", "推荐球队",
+                      "盘口", "比分", "推荐球队",
                       "净胜场次", "赢盘率", "赢盘场次", "输盘场次"):
             self.assertIn(label, html)
         # 四格标签不再带括号说明，也不再对外出现公司名
         for old in ("（平博初盘）", "（平博收盘）", "（推荐球队）", "平博"):
             self.assertNotIn(old, html)
-        for old in ("初盘盘口", "决策盘口", "初盘推荐", "决策推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计"):
+        for old in ("初盘盘口", "决策盘口", "初盘推荐", "决策推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计",
+                    "本赛季临场观察统计", "临场观察"):
             self.assertNotIn(old, html)
         self.assertIn("Market Signal Model", html)
         # 七季回测段已下线
@@ -851,7 +852,8 @@ class PageContractTests(unittest.TestCase):
     def test_homepage_settlement_lists_scroll(self):
         html = self.read("index.html")
         self.assertIn('id="open-list"', html)
-        self.assertIn('id="close-list"', html)
+        # 临场观察统计区已下线，只保留模型赛后统计
+        self.assertNotIn('id="close-list"', html)
         self.assertIn("max-height:320px;overflow-y:auto", html)
 
     def test_homepage_uses_final_close_state(self):

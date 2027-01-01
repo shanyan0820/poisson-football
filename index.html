@@ -89,17 +89,6 @@
     <div class="scroll" id="open-list"></div>
   </section>
 
-  <section class="card">
-    <div class="step">03 / 本赛季临场观察统计</div>
-    <div class="metrics">
-      <div class="metric"><b id="close-net">—</b><span>净胜场次</span></div>
-      <div class="metric"><b id="close-rate">—</b><span>赢盘率（扣走盘）</span></div>
-      <div class="metric"><b id="close-wins">—</b><span>赢盘场次</span></div>
-      <div class="metric"><b id="close-losses">—</b><span>输盘场次</span></div>
-    </div>
-    <div class="scroll" id="close-list"></div>
-  </section>
-
   <p class="footer">老杨足球实验室 · 数据复盘与概率研究，不构成投注建议</p>
 </div>
 </main>
@@ -208,17 +197,6 @@ function renderSeason(results){
  $('open-losses').textContent=opens.length?fmtHalf(s.losses):'—';
  const sorted=[...opens].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
  $('open-list').innerHTML=sorted.length?sorted.map(r=>detailHtml(r,'open')).join(''):'<div class="empty">暂无明细</div>';
-
- const cb=results.close_basis||{};
- const buys=(cb.items||[]).filter(r=>r.close_tier==='buy'&&r.date>=SEASON_START&&r.close_result);
- const watches=(cb.items||[]).filter(r=>r.close_tier==='watch'&&r.date>=SEASON_START&&r.close_result);
- const c=winrate(buys,'close_result');
- $('close-net').textContent=buys.length?(c.net>0?'+':'')+c.net.toFixed(1):'—';
- $('close-rate').textContent=c.rate==null?'—':c.rate.toFixed(2)+'%';
- $('close-wins').textContent=buys.length?fmtHalf(c.wins):'—';
- $('close-losses').textContent=buys.length?fmtHalf(c.losses):'—';
- const csorted=[...buys].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
- $('close-list').innerHTML=csorted.length?csorted.map(r=>detailHtml(r,'close')).join(''):'<div class="empty">暂无明细</div>';
 }
 async function init(){
  try{
