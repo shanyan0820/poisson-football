@@ -384,7 +384,17 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         # 已冻结的初盘、方向、水位不得被后续采集覆盖。
         frozen.setdefault(item["key"], item)
     # 未结算的旧推荐：新 feed 里没有同一场时继续保留，避免丢记录。
+    # 同一 match_id 在 feed 里有更权威的日期（旧采集日志可能把日期写错），以 feed 为准修正，
+    # 否则赛果按错日期去查会一直查不到，永远停在待结算。
+    mid_date = {}
+    for raw in (list(feed.get("items", [])) + list(feed.get("late_items", []))
+                + list(feed.get("open_lines", [])) + list(feed.get("watch", []))):
+        if raw.get("match_id") and raw.get("date"):
+            mid_date[str(raw["match_id"])] = (raw["date"], raw.get("time"))
     for key, item in pending_old.items():
+        fix = mid_date.get(str(item.get("match_id") or ""))
+        if fix and (item.get("date"), item.get("time")) != fix:
+            item = {**item, "date": fix[0], "time": fix[1] or item.get("time")}
         frozen.setdefault(key, item)
 
     rows = result_index(archive, team_en)
