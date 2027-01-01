@@ -506,6 +506,15 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             watch.append({**rec, 'stars': stars})
             continue
         side = 'home' if hw < aw - WATER_EPS else 'away'
+        # 低水方如果是让球方（热门），这条分支六季只有 54% 上下、逐季摆动大，不推，只进观察。
+        # 让球方按盘口符号定：负盘主队让球、正盘客队让球；平手盘没有让球方，不受影响。
+        giver = 'home' if line < -WATER_EPS else ('away' if line > WATER_EPS else None)
+        if giver == side:
+            watch.append({**rec, 'stars': stars, 'side': side,
+                          'buy_water': hw if side == 'home' else aw,
+                          'other_water': aw if side == 'home' else hw,
+                          'elo_diff': elo_buy})
+            continue
         rule_code = (r.get('rule_no') or '').strip() or None
         if rule_code not in POOL_CELLS:
             rule_code = None
@@ -567,7 +576,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                   'line1_legacy': {'elo_max': LINE1_ELO_MAX, **LINE1_STATS}},
         'rule_set': 'base-pool-v5（宽池水差＋四档信心＋15点档结算）',
         'confidence_rule': {
-            'basis': '底池（初盘水差≥0.20 买低水方、盘口不剔）内四档嵌套：ELO 负尾 ≤−20 → 水差≥0.25 → ≥0.30 → ≥0.35；2 星起全部推荐',
+            'basis': '底池（初盘水差≥0.20 买低水方、盘口不剔）内四档嵌套：ELO 负尾 ≤−20、低水方须为受让方或平手盘 → 水差≥0.25 → ≥0.30 → ≥0.35；2 星起全部推荐',
             'tiers': {k: {'stars': v['stars'], 'n': v['n'], 'wr': v['wr'],
                           'wr_close': v.get('wr_close'), 'label': v['label']}
                       for k, v in TIER_STATS.items()},
