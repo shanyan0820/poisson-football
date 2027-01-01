@@ -32,7 +32,8 @@ from pathlib import Path
 from base_pool_rules import (close_away_verdict, close_hint, POOL_CELLS, POOL_STATS,
                             POOL_CODES, LEAGUE_ALLOWED, CLOSE_VERSION,
                             LINE1_STATS, LINE1_ELO_MAX,
-                            confidence_index, confidence_close)
+                            confidence_index, confidence_close,
+                            CONFIDENCE_TIERS, CLOSE_CONFIDENCE_TIERS)
 import elo_engine
 
 LEAGUE_CN = {
@@ -562,6 +563,13 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'rules': {'line1': {'elo_max': LINE1_ELO_MAX, **LINE1_STATS},
                   'line2': {'away_gap_min': 0.20, 'away_elo_max': 30.0, **LINE2_STATS}},
         'rule_set': 'base-pool-v4（宽池水差＋客队低水ELO双线）',
+        'confidence_rule': {
+            'basis': '6 季（1920/2122/2223/2324/2425/2526，剔 2021）；线1 用初盘结构+水差，线2 用收盘水差',
+            'tiers': {k: {f: v[f] for f in ('label', 'stars', 'n', 'wr', 'pos', 'rule')}
+                      for k, v in CONFIDENCE_TIERS.items()},
+            'close_tiers': {k: {f: v[f] for f in ('label', 'stars', 'n', 'wr', 'rule')}
+                            for k, v in CLOSE_CONFIDENCE_TIERS.items()},
+        },
         'close_version': CLOSE_VERSION,
         'final_rule': FINAL_RULE,
         'items': items,
