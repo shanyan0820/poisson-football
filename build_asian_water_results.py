@@ -268,15 +268,25 @@ def excluded_by_line(item: dict) -> bool:
 
 
 def settle_close(item: dict, actual: dict) -> dict | None:
-    """按收盘实际买入方向结算；反向场改买对方，初盘结算完全不变。"""
+    """按结算价结算：新记录用 15 点档采集价（inst15），历史记录仍按收盘价（close）。
+
+    inst15 口径下方向恒为初盘买入方，不做反向；close 口径保留旧的收盘档位回放。
+    """
     fin = item.get("final") or {}
-    if fin.get("settle") != "close" or fin.get("line") is None or fin.get("buy_water") is None:
+    settle = fin.get("settle")
+    if settle not in ("close", "inst15") or fin.get("line") is None or fin.get("buy_water") is None:
         return None
     hg, ag = actual["home_goals"], actual["away_goals"]
-    tier, why, state, direction = recount_close_tier(item, fin)
-    close_side = item.get("side") or fin.get("side")
-    if tier == "buy" and direction == "reverse" and item.get("side"):
-        close_side = "away" if item["side"] == "home" else "home"
+    if settle == "inst15":
+        tier, why, state, direction = "buy", "15 点档结算（方向＝初盘买入方）", None, "same"
+        close_side = item.get("side") or fin.get("side")
+        version = bp.INST_VERSION
+    else:
+        tier, why, state, direction = recount_close_tier(item, fin)
+        close_side = item.get("side") or fin.get("side")
+        if tier == "buy" and direction == "reverse" and item.get("side"):
+            close_side = "away" if item["side"] == "home" else "home"
+        version = bp.CLOSE_VERSION
     if close_side not in ("home", "away"):
         return None
     if fin.get("home_water") is not None and fin.get("away_water") is not None:
@@ -289,7 +299,7 @@ def settle_close(item: dict, actual: dict) -> dict | None:
     unit = home_unit if close_side == "home" else -home_unit
     return {
         "close_tier": tier, "close_why": why, "close_state": state,
-        "close_version": bp.CLOSE_VERSION,
+        "close_version": version,
         "close_side": close_side, "close_direction": direction or "watch",
         "close_line": float(fin["line"]),
         "close_water": water, "close_gap": fin.get("close_gap"),
@@ -386,7 +396,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         # 收盘观测同一份数据源：feed 里的收盘盘口/水位始终以最新 feed 为准（规则改过后由 feed 重判档位），
         # 初盘方向、盘口、买入水位仍冻结在台账，不会被改写。
         alt = feed_finals.get(old["key"])
-        if (alt and alt.get("settle") == "close"
+        if (alt and alt.get("settle") in ("close", "inst15") and old.get("close_result") is None
                 and alt.get("line") is not None and alt.get("buy_water") is not None):
             old = {**old, "final": alt}
         actual, ambiguous, postponed = lookup_actual(
@@ -436,7 +446,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     close_items = [{k: x.get(k) for k in ("league", "league_cn", "date", "time", "home", "away",
                                           "side", "close_side", "close_direction", "close_tier", "close_state",
                                           "close_line", "close_water", "close_gap", "close_lead", "score",
-                                          "close_result")}
+                                          "close_result", "close_version", "stars")}
                    for x in sorted(close_rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
@@ -449,6 +459,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         "by_league": by_league, "items": items,
         "close_basis": {
             "version": bp.CLOSE_VERSION,
+            "inst_version": bp.INST_VERSION,
             "settle_basis": "同向买原方向、反向改买对方；均按实际买入方向的收盘盘口 + 收盘水位结算",
             "summary": close_summary, "by_tier": by_tier,
             "by_direction": {d: summarize_close([x for x in close_rows if x.get("close_direction") == d])

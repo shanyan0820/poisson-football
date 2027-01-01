@@ -387,3 +387,57 @@ def close_away_verdict(home_water: float | None, away_water: float | None,
     return {'tier': 'buy', 'side': 'away', 'gap': gap, 'label': '可买',
             'why': (f'收盘客队低水 {aw:.2f} 对 {hw:.2f}（水差 {gap:.2f}），'
                     f'客队 ELO 差 {float(away_elo_diff):+.0f}')}
+
+# ---------------- 信心档位 v2（2027-01-01 起取代线1/线2 双线） ----------------
+# 四档自下而上嵌套，一个场次取它能达到的最高档；2 星起全部进推荐列表。
+TIER_ELO_DUAL = 30.0        # 双尾阈值：|买入方 ELO − 对手 ELO| >= 30，两端都留
+TIER_ELO_LOW = -30.0        # 低尾：买入方比对手低 30 分以上
+TIER_GAP_HIGH = 0.30        # 高水差档：初盘水差 >= 0.30
+
+# 历史标签（6 季 1920/2122/2223/2324/2425/2526，剔 2021），仅供审计，页面不展示
+TIER_STATS = {
+    5: {'stars': 5, 'n': 479, 'wr': 58.87, 'label': '半整盘 × ELO≤−30 × 初盘水差≥0.30'},
+    4: {'stars': 4, 'n': 1713, 'wr': 54.37, 'label': '半整盘 × ELO≤−30'},
+    3: {'stars': 3, 'n': 2435, 'wr': 53.18, 'label': '半整盘 × ELO 双尾'},
+    2: {'stars': 2, 'n': 5190, 'wr': 52.57, 'label': 'ELO 双尾'},
+}
+
+# 15 点档结算版本号：新记录一律用每日 15 点档采集价结算，旧记录仍挂 close-basis
+INST_VERSION = 'inst15-basis-v1'
+
+
+def board_half(line: float | None) -> bool:
+    """半/整球盘（0、0.5、1、1.5、2…）；四分一盘（0.25/0.75/1.25/1.75）返回 False。"""
+    if line is None:
+        return False
+    return int(round(abs(float(line)) * 4)) % 2 == 0
+
+
+def tier_of(line: float | None, gap_abs: float | None, elo_buy: float | None) -> int:
+    """返回信心星级 2~5；不入池或达不到 2 星返回 0。
+
+    gap_abs 为初盘两边水位差绝对值；elo_buy 为买入方 ELO − 对手 ELO（负数=买入方较弱）。
+    """
+    if line is None or gap_abs is None or elo_buy is None:
+        return 0
+    if float(gap_abs) < SHALLOW_SP - WATER_EPS:
+        return 0
+    elo = float(elo_buy)
+    if abs(elo) < TIER_ELO_DUAL - 1e-9:
+        return 0
+    if not board_half(line):
+        return 2   # 四分一盘只在双尾层入选
+    stars = 3
+    if elo <= TIER_ELO_LOW + 1e-9:
+        stars = 4
+        if float(gap_abs) >= TIER_GAP_HIGH - 1e-9:
+            stars = 5
+    return stars
+
+
+def tier_meta(stars: int) -> dict:
+    """给 feed / 页面用的档位元信息（只带星级与历史标签，页面只显示星级）。"""
+    info = TIER_STATS.get(int(stars)) or {}
+    return {'stars': int(stars), 'tier': 'T%d' % int(stars),
+            'n': info.get('n'), 'wr': info.get('wr'), 'label': info.get('label')}
+

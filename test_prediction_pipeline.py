@@ -1100,11 +1100,12 @@ class FinalRecommendationTests(unittest.TestCase):
         items = [x for x in data['items'] if x.get('match_id') == target['match_id']]
         self.assertTrue(items)
         self.assertEqual(items[0]['final']['status'], 'ready')
-        self.assertTrue(items[0]['final']['verdict'].startswith(('收盘可买', '观察')))
-        self.assertIn(items[0]['final']['tier'], ('buy', 'watch'))
+        self.assertTrue(items[0]['final']['verdict'].startswith(('可买', '观察')))
+        self.assertEqual(items[0]['final']['tier'], 'buy')
+        self.assertIn(items[0]['final']['settle'], ('close', 'inst15'))
 
-    def test_reverse_ready_uses_other_team_and_close_water(self):
-        """线2：初盘推荐主队，临场客队低水+客队 ELO 差 ≤+30 → 改买客队（direction=reverse）。"""
+    def test_settle_plan_keeps_open_side_and_falls_back_to_latest(self):
+        """结算方向恒为初盘买入方；没有 15 点档快照时退用最近一次采集价（settle=close）。"""
         import csv, tempfile
         from pathlib import Path
         import build_asian_water_feed as feed
@@ -1137,12 +1138,59 @@ class FinalRecommendationTests(unittest.TestCase):
         item = next(x for x in data['items'] if x.get('match_id') == '999')
         fin = item['final']
         self.assertEqual(fin['tier'], 'buy')
-        self.assertEqual(fin['direction'], 'reverse')
-        self.assertEqual(fin['side'], 'away')
+        self.assertEqual(fin['side'], 'home')
         self.assertEqual(fin['origin_side'], 'home')
-        self.assertAlmostEqual(fin['buy_water'], 0.78)
-        self.assertAlmostEqual(fin['other_water'], 1.03)
+        self.assertEqual(fin['direction'], 'same')
+        self.assertEqual(fin['settle'], 'close')
+        self.assertAlmostEqual(fin['buy_water'], 1.03)
+        self.assertAlmostEqual(fin['other_water'], 0.78)
         self.assertEqual(data['close_version'], 'close-basis-v4-away-gap20-elo30')
+
+    def test_inst15_prefers_afternoon_snapshot(self):
+        """有 14–17 点的快照时，机构盘口与结算价统一取那一档（settle=inst15）。"""
+        import csv, tempfile
+        from pathlib import Path
+        import build_asian_water_feed as feed
+        lock_fields = ['snapshot_at', 'lead_hours', 'Div', 'league_cn', 'Date', 'Time', 'match_id',
+                       'HomeTeam', 'AwayTeam', 'pin_open_line', 'pin_open_h', 'pin_open_a',
+                       'pin_open_spread', 'pin_live_line', 'pin_live_h', 'pin_live_a',
+                       'pin_live_spread', 'n_books', 'modal_open_line', 'avg_open_h', 'avg_open_a',
+                       'avg_open_spread', 'modal_live_line', 'avg_live_h', 'avg_live_a',
+                       'avg_live_spread', 'pick_side', 'in_base', 'pass_line_rule', 'rest_pick',
+                       'pass_rest', 'rest_known', 'watch_only', 'final', 'rule_no', 'elo_diff']
+        lock_row = {'snapshot_at': '2026-12-20 12:00', 'lead_hours': '33.0', 'Div': 'E0',
+                    'league_cn': '英超', 'Date': '2026-12-21', 'Time': '23:00', 'match_id': '777',
+                    'HomeTeam': '阿森纳', 'AwayTeam': '埃弗顿',
+                    'pin_open_line': '-1.0', 'pin_open_h': '1.05', 'pin_open_a': '0.80',
+                    'pin_open_spread': '0.25', 'pick_side': 'AWAY', 'in_base': '1',
+                    'pass_line_rule': '1', 'watch_only': '0', 'final': '1', 'rule_no': 'Q6',
+                    'elo_diff': '-45.0'}
+        log_fields = ['match_id', 'snapshot_at', 'lead_hours', 'Div',
+                      'pin_live_line', 'pin_live_h', 'pin_live_a']
+        log_rows = [
+            {'match_id': '777', 'snapshot_at': '2026-12-21 15:06', 'lead_hours': '7.9',
+             'Div': 'E0', 'pin_live_line': '-1.0', 'pin_live_h': '0.98', 'pin_live_a': '0.86'},
+            {'match_id': '777', 'snapshot_at': '2026-12-21 22:40', 'lead_hours': '0.3',
+             'Div': 'E0', 'pin_live_line': '-0.75', 'pin_live_h': '0.78', 'pin_live_a': '1.08'},
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            lp = Path(d) / 'lock.csv'
+            with lp.open('w', newline='', encoding='utf-8-sig') as fh:
+                w = csv.DictWriter(fh, fieldnames=lock_fields, extrasaction='ignore')
+                w.writeheader(); w.writerow(lock_row)
+            gp = Path(d) / 'log.csv'
+            with gp.open('w', newline='', encoding='utf-8-sig') as fh:
+                w = csv.DictWriter(fh, fieldnames=log_fields)
+                w.writeheader(); w.writerows(log_rows)
+            data = feed.build(lp, gp)
+        item = next(x for x in data['items'] if x.get('match_id') == '777')
+        fin = item['final']
+        self.assertEqual(fin['settle'], 'inst15')
+        self.assertEqual(fin['close_version'], 'inst15-basis-v1')
+        self.assertAlmostEqual(fin['line'], -1.0)
+        self.assertAlmostEqual(fin['buy_water'], 0.86)   # 客队是初盘低水方
+        self.assertAlmostEqual(fin['other_water'], 0.98)
+        self.assertEqual(item['inst']['at'], '12-21 15:06')
 
     def test_missed_final_marked_missing(self):
         import build_asian_water_feed as feed
