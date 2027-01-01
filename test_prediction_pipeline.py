@@ -879,11 +879,11 @@ class PageContractTests(unittest.TestCase):
         html = self.read("index.html")
         self.assertIn("data/asian_water.json", html)
         self.assertIn("data/asian_water_results.json", html)
-        self.assertIn("close_basis", html)
         self.assertIn("close_side", html)
         self.assertIn("f.side", html)
-        # 02 区按收盘价结算，只计买进并已结算的场次
-        self.assertIn("close_tier==='buy'", html)
+        # 02 区赛后统计按每天 15 点档盘口结算，只计买进并已结算的场次
+        self.assertIn("inst15_basis", html)
+        self.assertIn("按每天下午3点的盘口结算", html)
         self.assertIn("close_result", html)
 
     def test_settlement_page_uses_asian_water_results(self):

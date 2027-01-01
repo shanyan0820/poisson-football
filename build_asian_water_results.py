@@ -443,11 +443,18 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     close_summary = summarize_close(close_rows)
     by_tier = {t: summarize_close([x for x in close_rows if x.get("close_tier") == t])
                for t in ("buy", "watch")}
-    close_items = [{k: x.get(k) for k in ("league", "league_cn", "date", "time", "home", "away",
-                                          "side", "close_side", "close_direction", "close_tier", "close_state",
-                                          "close_line", "close_water", "close_gap", "close_lead", "score",
-                                          "close_result", "close_version", "stars")}
+    cols = ("league", "league_cn", "date", "time", "home", "away",
+            "side", "close_side", "close_direction", "close_tier", "close_state",
+            "close_line", "close_water", "close_gap", "close_lead", "score",
+            "close_result", "close_version", "stars")
+    close_items = [{k: x.get(k) for k in cols}
                    for x in sorted(close_rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
+    # 赛后统计按「每天 15 点档盘口」结算：只取 inst15 口径、买进且已结算的场次
+    inst_rows = [x for x in close_rows
+                 if x.get("close_version") == bp.INST_VERSION and x.get("close_tier") == "buy"]
+    inst_summary = summarize_close(inst_rows)
+    inst_items = [{k: x.get(k) for k in cols}
+                  for x in sorted(inst_rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     return {
         "version": VERSION, "generated_at": stamp,
@@ -465,6 +472,12 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             "by_direction": {d: summarize_close([x for x in close_rows if x.get("close_direction") == d])
                              for d in ("same", "reverse")},
             "items": close_items,
+        },
+        "inst15_basis": {
+            "version": bp.INST_VERSION,
+            "settle_basis": "按每天 15 点档采集的盘口与水位结算，方向恒为初盘买入方",
+            "summary": inst_summary,
+            "items": inst_items,
         },
     }
 
