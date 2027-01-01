@@ -948,7 +948,10 @@ def parse_main_fixtures(csv_text: str, leagues: dict, window_start: datetime | d
         home, away = row["HomeTeam"].strip(), row["AwayTeam"].strip()
         if not home or not away or home == away:
             continue
-        fixture = base_fixture(leagues[league_id], home, away, kickoff, "football-data fixtures.csv")
+        league = leagues.get(league_id)
+        if not league:
+            continue      # 该赛事本赛季尚无已结束比赛，未进数据集
+        fixture = base_fixture(league, home, away, kickoff, "football-data fixtures.csv")
         fixture["asian_handicap"] = parse_asian_handicap(row)
         fixture["opening_1x2"] = parse_opening_1x2(row)
         fixtures.append(fixture)
@@ -1088,10 +1091,14 @@ def load_daily_fixtures(dataset: dict, now: datetime) -> tuple[list[dict], list[
     end_utc = window_end.astimezone(UTC)
     days = sorted({start_utc.date(), end_utc.date()})
     espn_errors = {}
+    espn_skipped = set()
     supplement_main = espn_supplement_enabled(now, freshness["stale"])
     espn_slugs = {**MAIN_ESPN_LEAGUES, **ESPN_LEAGUES} if supplement_main else dict(ESPN_LEAGUES)
     for league_id, slug in espn_slugs.items():
-        league = leagues[league_id]
+        league = leagues.get(league_id)
+        if not league or not league.get("matches"):
+            espn_skipped.add(league_id)   # 自然年赛季在年初尚未开打，跳过补源
+            continue
         try:
             payloads = [fetch_json(espn_scoreboard_url(slug, day)) for day in days]
             source_names = sorted({m[k] for m in league["matches"] for k in ["home_source", "away_source"]})
@@ -1125,7 +1132,10 @@ def load_daily_fixtures(dataset: dict, now: datetime) -> tuple[list[dict], list[
                 item["status"] = "degraded"
         coverage.append(item)
     for league_id in sorted(ESPN_LEAGUES):
-        if league_id in espn_errors:
+        if league_id in espn_skipped:
+            coverage.append({"league_id": league_id, "status": "unavailable",
+                             "reason": "该赛事本赛季尚无已结束比赛，本轮不参与"})
+        elif league_id in espn_errors:
             coverage.append({"league_id": league_id, "status": "error", "reason": espn_errors[league_id]})
         else:
             coverage.append({"league_id": league_id, "status": "supported", "source": "ESPN scoreboard"})
@@ -1149,7 +1159,9 @@ def load_result_fixtures(dataset: dict, now: datetime, fixtures: list[dict]) -> 
                          if not fixture.get("actual") and fixture["league_id"] in ESPN_RESULT_LEAGUES})
     results = []
     for league_id in league_ids:
-        league = leagues[league_id]
+        league = leagues.get(league_id)
+        if not league or not league.get("matches"):
+            continue
         try:
             payloads = [fetch_json(espn_scoreboard_url(ESPN_RESULT_LEAGUES[league_id], day)) for day in days]
             source_names = sorted({match[key] for match in league["matches"] for key in ["home_source", "away_source"]})
@@ -1426,7 +1438,9 @@ def update_prediction_archive(archive: dict, fixtures: list[dict], dataset: dict
                 continue
             by_key[key] = saved
     for fixture in by_key.values():
-        league = leagues[fixture["league_id"]]
+        league = leagues.get(fixture["league_id"])
+        if not league:
+            continue
         fixture = {**fixture, "ranking": ranking_snapshot(fixture, league)}
         key = fixture_key(fixture)
         record = archive["matches"].get(key)
