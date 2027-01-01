@@ -31,7 +31,8 @@ from pathlib import Path
 # 两步法：第一步 23 条出推荐与结算，第二步只出临场提示（维持/放弃/反手）
 from base_pool_rules import (close_away_verdict, close_hint, POOL_CELLS, POOL_STATS,
                             POOL_CODES, LEAGUE_ALLOWED, CLOSE_VERSION,
-                            LINE1_STATS, LINE1_ELO_MAX)
+                            LINE1_STATS, LINE1_ELO_MAX,
+                            confidence_index, confidence_close)
 import elo_engine
 
 LEAGUE_CN = {
@@ -458,6 +459,9 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                         'rest': None, 'rule': None, 'close_only': True,
                         'elo_diff': float(r['elo_diff']) if r.get('elo_diff') else None})
         rec['elo_away_diff'] = ed_away
+        # 信心指数：线1 用初盘（盘口结构 + 初盘水差）；线2 无初盘推荐，只用收盘水差。
+        rec['confidence'] = (confidence_index(line, sp) if is_line1
+                             else confidence_close(v2['gap'] if v2 else None))
         rec['final'] = {'due': _final_due(rec['date'], rec['time'])}
         if fresh:
             aw_ = round(info['away_water'], 2)

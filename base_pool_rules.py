@@ -295,6 +295,67 @@ def close_hint(close_buy: float | None, close_other: float | None,
 
 # ------------------------------------------------------------------ 线2：收盘临场线（客队低水）
 
+# ---------------------------------------------------------------- 信心指数（信心档位）
+# 口径：6 季 1920/2122/2223/2324/2425/2526（剔 2021 疫情季），线1 域 = 底池（初盘水差≥0.20 买低水方）
+#       且买入方 ELO 比对手低 30 分以上；按「盘口结构 × 初盘水差」分四档，初盘锁定即可判定。
+# 结构：半整球盘（平手/半球/一球/球半/两球…）；四分一盘（平半/半一/一球半/球半两…）。
+# 两个维度是本批候选过滤里唯二有独立证据的（结构 7/7 季一致、水差平滑剂量反应），
+# ELO 的细档（≤−40 / −40~−30）在 6 季里不单调、样本薄，故不再往下切。
+CONFIDENCE_TIERS = {
+    'A': {'label': '高', 'stars': 4, 'n': 479, 'wr': 63.66, 'low': 61.4, 'pos': '6/6',
+          'rule': '半整球盘 × 初盘水差≥0.30'},
+    'B': {'label': '中高', 'stars': 3, 'n': 1449, 'wr': 56.71, 'low': 49.5, 'pos': '5/6',
+          'rule': '半整球盘 × 水差0.20~0.29；或 四分一盘 × 水差≥0.35'},
+    'C': {'label': '中', 'stars': 2, 'n': 253, 'wr': 54.23, 'low': 44.8, 'pos': '3/6',
+          'rule': '四分一盘 × 水差0.30~0.34'},
+    'D': {'label': '低', 'stars': 1, 'n': 1144, 'wr': 52.97, 'low': 46.4, 'pos': '2/6',
+          'rule': '四分一盘 × 水差0.20~0.29'},
+}
+
+# 线2（无初盘推荐、收盘即时选中的场次）只有收盘水差一个可用维度，证据弱于线1：
+#   收盘客队低水 水差≥0.30 1,220 注 56.78%；水差 0.20~0.29 2,330 注 55.47%（6 季）。
+CLOSE_CONFIDENCE_TIERS = {
+    'B': {'label': '中高', 'stars': 3, 'n': 1220, 'wr': 56.78, 'pos': '—',
+          'rule': '收盘客队低水 × 水差≥0.30'},
+    'C': {'label': '中', 'stars': 2, 'n': 2330, 'wr': 55.47, 'pos': '—',
+          'rule': '收盘客队低水 × 水差0.20~0.29'},
+}
+CONF_STRUCTURE_CN = {'H': '半整球盘', 'Q': '四分一盘'}
+
+
+def board_structure(line: float | None) -> str | None:
+    """盘口结构：H = 半整球盘（0/0.5/1.0/1.5/2.0…）；Q = 四分一盘（0.25/0.75/1.25/1.75…）。"""
+    if line is None:
+        return None
+    q = round(abs(float(line)) * 4)
+    return 'Q' if q % 2 == 1 else 'H'
+
+
+def confidence_index(line: float | None, gap: float | None) -> dict | None:
+    """线1 信心指数：只用初盘信息（盘口结构 + 初盘水差），返回档位与 6 季历史表现。"""
+    if line is None or gap is None:
+        return None
+    st = board_structure(line)
+    g = abs(float(gap))
+    if st == 'H':
+        tier = 'A' if g >= 0.30 - WATER_EPS else 'B'
+    else:
+        tier = 'B' if g >= 0.35 - WATER_EPS else ('C' if g >= 0.30 - WATER_EPS else 'D')
+    out = dict(CONFIDENCE_TIERS[tier])
+    out.update({'tier': tier, 'basis': 'open', 'structure': CONF_STRUCTURE_CN[st]})
+    return out
+
+
+def confidence_close(gap: float | None) -> dict | None:
+    """线2 信心指数：只用收盘水差，返回档位与 6 季历史表现。"""
+    if gap is None:
+        return None
+    tier = 'B' if abs(float(gap)) >= 0.30 - WATER_EPS else 'C'
+    out = dict(CLOSE_CONFIDENCE_TIERS[tier])
+    out.update({'tier': tier, 'basis': 'close'})
+    return out
+
+
 def close_away_verdict(home_water: float | None, away_water: float | None,
                        away_elo_diff: float | None) -> dict:
     """线2 判定：收盘（即时）两边水位差 ≥0.20 且低水方是客队，且客队 ELO − 主队 ELO ≤ +30。

@@ -75,7 +75,7 @@
   <section class="card">
     <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
     <div id="today-list"></div>
-    <p class="hint">每天 15:00 更新模型推荐，临场观察赛前一小时左右更新</p>
+    <p class="hint">每天 15:00 更新模型推荐与信心指数，机构盘口（平博收盘）开球前一小时左右更新</p>
   </section>
 
   <section class="card">
@@ -124,12 +124,16 @@ function winrate(rows,field){
  const eff=wins+losses;return{eff,net:wins-losses,rate:eff?100*wins/eff:null,wins,losses};
 }
 function liveState(x){
-  const f=x.final||{},initialTeam=x.side==='home'?x.home:x.away;
-  const team=f.side==='home'?x.home:f.side==='away'?x.away:initialTeam;
-  if(f.status!=='ready')return{cell:'—',tag:f.status==='missing'?'未采到':'待采',tone:'wait',line:'—'};
-  /* 收盘结论按实际收盘采集结果展示；可买时显示实际买入队名与收盘盘口 */
-  if(f.tier==='buy')return{cell:team,tag:'可买',tone:'buy',line:lineText(f.line)};
-  return{cell:'无',tag:'观察',tone:'watch',line:lineText(f.line)};
+  const f=x.final||{},initialTeam=x.side==='home'?x.home:x.side==='away'?x.away:'—';
+  const c=x.confidence||null;
+  const conf=c?`${c.tier}｜${Math.round(c.wr)}`:'—';
+  if(f.status!=='ready')return{team:initialTeam,tag:f.status==='missing'?'缺收盘':'待采',tone:'wait',close:'—',conf};
+  /* 模型推荐 = 最终要买的球队：收盘同向为初盘推荐方，反向已改成对方 */
+  const sel=f.side==='home'?x.home:f.side==='away'?x.away:initialTeam;
+  const team=f.direction==='reverse'?sel+'（反向）':sel;
+  const close=lineText(f.line);
+  if(f.tier==='buy')return{team,tag:'可买',tone:'buy',close,conf};
+  return{team,tag:'观察',tone:'watch',close,conf};
 }
 function settledSet(results){
   const ids=new Set(),keys=new Set();
@@ -145,16 +149,16 @@ function phaseOf(kickMs){
   return {tag:'已结束·待结算',tone:'wait'};
 }
 function todayHtml(x,phase){
-  const team=x.side==='home'?x.home:x.side==='away'?x.away:'—',st=liveState(x);
+  const st=liveState(x);
   const ph=phase?`<span class="tag ${phase.tone}">${esc(phase.tag)}</span>`:'';
   return `<div class="match">
   <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="m-tags">${ph}<span class="tag ${st.tone}">决策 ${esc(st.tag)}</span></span></div>
   <div class="m-teams">${esc(x.home)} <span style="color:#98a49f;font-size:12px">vs</span> ${esc(x.away)}</div>
   <div class="m-grid" style="--cols:2">
-    <div class="m-cell"><span>模型盘口</span><b>${lineText(x.line)}</b></div>
-    <div class="m-cell"><span>机构盘口</span><b>${st.line}</b></div>
-    <div class="m-cell"><span>模型推荐</span><b>${esc(team)}</b></div>
-    <div class="m-cell"><span>临场观察</span><b>${esc(st.cell)}</b></div>
+    <div class="m-cell"><span>模型盘口（平博初盘）</span><b>${lineText(x.line)}</b></div>
+    <div class="m-cell"><span>机构盘口（平博收盘）</span><b>${st.close}</b></div>
+    <div class="m-cell"><span>模型推荐（推荐球队）</span><b>${esc(st.team)}</b></div>
+    <div class="m-cell"><span>信心指数</span><b>${esc(st.conf)}</b></div>
   </div>
  </div>`;
 }
