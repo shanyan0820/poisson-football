@@ -403,6 +403,16 @@ def parse_extra_matches(csv_text: str, league_id: str, season: str, country: str
     return matches
 
 
+def latest_extra_season(csv_text: str, before: str) -> str | None:
+    """取该扩展文件里早于目标赛季、且已有已结束比赛的最近一个赛季（自然年赛季年初未开打时兜底）。"""
+    seasons = set()
+    for row in csv.DictReader(io.StringIO(csv_text)):
+        season = (row.get("Season") or "").strip()
+        if season and row.get("HG") and row.get("AG") and season < before:
+            seasons.add(season)
+    return max(seasons) if seasons else None
+
+
 def standings(matches: list[dict]) -> list[dict]:
     table: dict[str, dict] = {}
 
@@ -440,17 +450,25 @@ def build_dataset(now: datetime | None = None) -> dict:
         if config.get("format") == "extra":
             url = extra_csv_url(config["id"])
             league_season = extra_season(config, now)
-            loader = lambda: parse_extra_matches(fetch_csv(url), config["id"],
-                                                 league_season, config["country"])
+            text = fetch_csv(url)
+            try:
+                raw_matches = parse_extra_matches(text, config["id"], league_season, config["country"])
+            except NoFinishedMatches:
+                fallback = latest_extra_season(text, league_season)
+                if not fallback:
+                    print(f"FETCH_SKIP {config['name']} season={league_season} 无可用赛季数据，本轮跳过")
+                    continue
+                print(f"FETCH_FALLBACK {config['name']} season={league_season} 尚未开打，暂用 {fallback} 赛季数据")
+                league_season = fallback
+                raw_matches = parse_extra_matches(text, config["id"], league_season, config["country"])
         else:
             url = csv_url(config["id"], season)
             league_season = season
-            loader = lambda: parse_matches(fetch_csv(url), config["id"])
-        try:
-            raw_matches = loader()
-        except NoFinishedMatches as exc:
-            print(f"FETCH_SKIP {config['name']} season={league_season} {exc}，本轮跳过")
-            continue
+            try:
+                raw_matches = parse_matches(fetch_csv(url), config["id"])
+            except NoFinishedMatches as exc:
+                print(f"FETCH_SKIP {config['name']} season={league_season} {exc}，本轮跳过")
+                continue
         matches = localize_matches(raw_matches)
         leagues.append({**config, "season": league_season, "source_url": url, "matches": matches, "teams": standings(matches)})
         untranslated = sorted({source for m in matches for source in (m["home_source"], m["away_source"]) if source not in TEAM_ZH})
