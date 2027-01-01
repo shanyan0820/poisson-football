@@ -327,6 +327,40 @@ def late_signals(log_path: Path) -> dict:
     return out
 
 
+def daily_signals(log_path: Path) -> dict:
+    """页面「机构盘口」口径：开球前最近一次 15 点档（每日采集）的平博即时盘口。
+
+    15 点档 = 快照时刻落在 14:00~17:00 的采集批次（实测为 15:03~15:25 等）；
+    该场没有 15 点档快照时，退回「距开球 ≥2 小时的最晚一条快照」，仍属非临场价；
+    两者都没有就返回空，页面显示 "—"。结算口径不受影响，仍用开球前收盘。
+    """
+    best: dict[str, dict] = {}
+    alt: dict[str, dict] = {}
+    with log_path.open(encoding='utf-8-sig', newline='') as fh:
+        for r in csv.DictReader(fh):
+            mid = r.get('match_id') or ''
+            try:
+                at = datetime.fromisoformat(r['snapshot_at'])
+                line = float(r['pin_live_line'])
+                hw = float(r['pin_live_h'])
+                aw = float(r['pin_live_a'])
+                lead = float(r['lead_hours'])
+            except (KeyError, TypeError, ValueError):
+                continue
+            row = {'line': line, 'home_water': hw, 'away_water': aw,
+                   'at': at.strftime('%m-%d %H:%M'), 'lead_hours': lead}
+            hh = at.hour + at.minute / 60.0
+            if 14.0 <= hh <= 17.0 and (mid not in best or at > best[mid]['_at']):
+                best[mid] = dict(row, _at=at)
+            if lead >= 2.0 and (mid not in alt or at > alt[mid]['_at']):
+                alt[mid] = dict(row, _at=at)
+    out: dict[str, dict] = {}
+    for mid in set(best) | set(alt):
+        src = best.get(mid) or alt.get(mid)
+        out[mid] = {k: v for k, v in src.items() if k != '_at'}
+    return out
+
+
 def decision_signals(log_path: Path) -> dict:
     """每场取「开球前 45~90 分钟」窗口内最晚一次观测，作为可执行的决策价。
 
@@ -401,6 +435,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
     rows = list(csv.DictReader(lock.open(encoding='utf-8-sig')))
     late = late_signals(log_path) if log_path else {}
     decision = decision_signals(log_path) if log_path else {}
+    daily = daily_signals(log_path) if log_path else {}
     items, late_items, watch, open_lines = [], [], [], []
     for r in rows:
         if r.get('Div') not in LEAGUE_CN:
@@ -460,6 +495,9 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                         'rest': None, 'rule': None, 'close_only': True,
                         'elo_diff': float(r['elo_diff']) if r.get('elo_diff') else None})
         rec['elo_away_diff'] = ed_away
+        # 机构盘口：统一取 15 点档（每日采集）的平博即时盘口，页面每天下午 3 点后即为最新值
+        if rec['match_id'] in daily:
+            rec['inst'] = daily[rec['match_id']]
         # 信心指数：线1 用初盘（盘口结构 + 初盘水差）；线2 无初盘推荐，只用收盘水差。
         rec['confidence'] = (confidence_index(line, sp) if is_line1
                              else confidence_close(v2['gap'] if v2 else None))
@@ -571,6 +609,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                             for k, v in CLOSE_CONFIDENCE_TIERS.items()},
         },
         'close_version': CLOSE_VERSION,
+        'inst_rule': {'basis': '页面机构盘口统一取开球前最近一次 15 点档（每日采集）的平博即时盘口，'
+                               '开球前不再刷新；结算口径不变，仍按开球前收盘结算'},
         'final_rule': FINAL_RULE,
         'items': items,
         'late_items': late_items,

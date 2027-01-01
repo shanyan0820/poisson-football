@@ -818,10 +818,13 @@ class PageContractTests(unittest.TestCase):
         html = self.read("index.html")
         for title in ("今日推荐", "本年度模型赛后统计", "本赛季临场观察统计"):
             self.assertIn(title, html)
-        for label in ("模型盘口（平博初盘）", "机构盘口（平博收盘）", "模型推荐（推荐球队）", "信心指数",
-                      "模型盘口", "机构盘口", "模型推荐", "临场观察", "盘口", "比分", "推荐球队",
+        for label in ("模型盘口", "机构盘口", "模型推荐", "信心指数",
+                      "临场观察", "盘口", "比分", "推荐球队",
                       "净胜场次", "赢盘率", "赢盘场次", "输盘场次"):
             self.assertIn(label, html)
+        # 四格标签不再带括号说明，也不再对外出现公司名
+        for old in ("（平博初盘）", "（平博收盘）", "（推荐球队）", "平博"):
+            self.assertNotIn(old, html)
         for old in ("初盘盘口", "决策盘口", "初盘推荐", "决策推荐", "本赛季初盘赛后统计", "本赛季临场赛后统计"):
             self.assertNotIn(old, html)
         self.assertIn("Market Signal Model", html)
@@ -829,7 +832,8 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("七赛季 15 联赛统计", html)
         self.assertNotIn("近七季回测", html)
         self.assertNotIn("bt-eff", html)
-        self.assertIn("每天 15:00 更新模型推荐与信心指数，机构盘口（平博收盘）开球前一小时左右更新", html)
+        self.assertIn("每天下午3点更新数据", html)
+        self.assertIn("'★'.repeat", html)
 
     def test_homepage_only_shows_recommended_matches(self):
         html = self.read("index.html")

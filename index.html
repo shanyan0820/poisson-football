@@ -75,7 +75,7 @@
   <section class="card">
     <div class="step">01 / 今日推荐</div><h2 class="section-title" id="today-title">今日推荐</h2>
     <div id="today-list"></div>
-    <p class="hint">每天 15:00 更新模型推荐与信心指数，机构盘口（平博收盘）开球前一小时左右更新</p>
+    <p class="hint">每天下午3点更新数据</p>
   </section>
 
   <section class="card">
@@ -126,14 +126,17 @@ function winrate(rows,field){
 function liveState(x){
   const f=x.final||{},initialTeam=x.side==='home'?x.home:x.side==='away'?x.away:'—';
   const c=x.confidence||null;
-  const conf=c?`${c.tier}｜${Math.round(c.wr)}`:'—';
-  if(f.status!=='ready')return{team:initialTeam,tag:f.status==='missing'?'缺收盘':'待采',tone:'wait',close:'—',conf};
+  /* 信心指数只看星级：A 四星 / B 三星 / C 二星 / D 一星 */
+  const conf=c?'★'.repeat(Math.max(1,Math.min(4,Number(c.stars)||0))):'—';
+  /* 机构盘口 = 每天下午 3 点那次采集到的即时盘口，开球前不再刷新 */
+  const ins=x.inst||null;
+  const inst=ins?lineText(ins.line):'—';
+  if(f.status!=='ready')return{team:initialTeam,tag:f.status==='missing'?'缺收盘':'待采',tone:'wait',inst,conf};
   /* 模型推荐 = 最终要买的球队：收盘同向为初盘低水方，反向已改成对方 */
   const sel=f.side==='home'?x.home:f.side==='away'?x.away:initialTeam;
   const team=f.direction==='reverse'?sel+'（反向）':sel;
-  const close=lineText(f.line);
-  if(f.tier==='buy')return{team,tag:'可买',tone:'buy',close,conf};
-  return{team,tag:'观察',tone:'watch',close,conf};
+  if(f.tier==='buy')return{team,tag:'可买',tone:'buy',inst,conf};
+  return{team,tag:'观察',tone:'watch',inst,conf};
 }
 function settledSet(results){
   const ids=new Set(),keys=new Set();
@@ -155,9 +158,9 @@ function todayHtml(x,phase){
   <div class="m-top"><span>${esc(x.date.slice(5))} ${esc(x.time)} · ${esc(x.league_cn||x.league)}</span><span class="m-tags">${ph}<span class="tag ${st.tone}">决策 ${esc(st.tag)}</span></span></div>
   <div class="m-teams">${esc(x.home)} <span style="color:#98a49f;font-size:12px">vs</span> ${esc(x.away)}</div>
   <div class="m-grid" style="--cols:2">
-    <div class="m-cell"><span>模型盘口（平博初盘）</span><b>${lineText(x.line)}</b></div>
-    <div class="m-cell"><span>机构盘口（平博收盘）</span><b>${st.close}</b></div>
-    <div class="m-cell"><span>模型推荐（推荐球队）</span><b>${esc(st.team)}</b></div>
+    <div class="m-cell"><span>模型盘口</span><b>${lineText(x.line)}</b></div>
+    <div class="m-cell"><span>机构盘口</span><b>${st.inst}</b></div>
+    <div class="m-cell"><span>模型推荐</span><b>${esc(st.team)}</b></div>
     <div class="m-cell"><span>信心指数</span><b>${esc(st.conf)}</b></div>
   </div>
  </div>`;
