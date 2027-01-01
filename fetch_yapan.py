@@ -499,6 +499,7 @@ def main() -> int:
                       'modal_live_line', 'avg_live_h', 'avg_live_a', 'avg_live_spread'):
                 row[k] = y.get(k, '')
             new_rows.append(row)
+            seen.add(g['match_id'])   # 同一轮内跨日期去重：日期目录可能把邻近场次重复列出
             time.sleep(a.sleep)
 
     if new_rows:
@@ -513,15 +514,24 @@ def main() -> int:
     # ---- 派生锁定表：初盘是定值，取最早一次观测（lead 最大）作为锁定版本
     if LOG.exists():
         allrows = load_log()
-        best: dict[str, dict] = {}
+        # 同一场次可能被"按日期目录"抓到不同日期下（脏行），先用多数票定真实日期，
+        # 再在该日期内取最早一次观测（lead 最大）作为初盘锁定版本
+        by_mid: dict[str, list[dict]] = {}
         for r in allrows:
-            mid = r['match_id']
             try:
-                lead = float(r['lead_hours'])
-            except ValueError:
+                float(r['lead_hours'])
+            except (ValueError, TypeError):
                 continue
-            if mid not in best or lead > best[mid]['_lead']:
-                best[mid] = {**r, '_lead': lead}
+            by_mid.setdefault(r['match_id'], []).append(r)
+        best: dict[str, dict] = {}
+        for mid, rs in by_mid.items():
+            vote: dict[str, int] = {}
+            for r in rs:
+                vote[r['Date']] = vote.get(r['Date'], 0) + 1
+            real_date = sorted(vote.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+            same = [r for r in rs if r['Date'] == real_date]
+            pick = max(same, key=lambda r: float(r['lead_hours']))
+            best[mid] = {**pick, '_lead': float(pick['lead_hours'])}
 
         # 休息天数：两个来源合并取"更近的那一场"
         #   a) 当季赛程 CSV（data/research/cache-current）——冷启动主力，覆盖全联赛全轮次
