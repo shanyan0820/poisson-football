@@ -882,7 +882,9 @@ class PageContractTests(unittest.TestCase):
         self.assertIn("close_basis", html)
         self.assertIn("close_side", html)
         self.assertIn("f.side", html)
-        self.assertIn("base-pool-v4", html)
+        # 02 区按收盘价结算，只计买进并已结算的场次
+        self.assertIn("close_tier==='buy'", html)
+        self.assertIn("close_result", html)
 
     def test_settlement_page_uses_asian_water_results(self):
         predictions = Path(__file__).with_name("predictions.html").read_text(encoding="utf-8")

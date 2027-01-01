@@ -8,6 +8,7 @@ GitHub Actions每小时运行：读取最新赛果，更新已结算明细和待
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import unicodedata
@@ -156,6 +157,7 @@ def freeze_item(raw: dict, feed_generated_at: str) -> dict:
         "rest": raw.get("rest"),
         "frozen_at": raw.get("frozen_at") or feed_generated_at,
         "final": raw.get("final"), "rule": raw.get("rule"), "basis": "open",
+        "elo_diff": raw.get("elo_diff"),
         "result": None, "score": None, "profit": None,
     }
     if item["side"] not in {"home", "away"}:
@@ -350,7 +352,8 @@ def summarize(items: list[dict]) -> dict:
 
 
 def build_results(feed: dict, archive: dict, existing: dict | None = None,
-                  team_en: dict | None = None, now: datetime | None = None) -> dict:
+                  team_en: dict | None = None, now: datetime | None = None,
+                  line1_ids: set | None = None) -> dict:
     team_en = team_en or {}
     frozen, pending_old = {}, {}
     for old in (existing or {}).get("items", []):
@@ -398,6 +401,9 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             item.setdefault("profit", None)
             item["status_note"] = "postponed" if postponed else "ambiguous" if ambiguous else None
         item["rule_version"] = "base-pool-v4" if item.get("rule") else "v1-legacy"
+        # line1 = 模型推荐线（底池命中且过 ELO 门槛）；首页「本年度模型赛后统计」只统计这一类。
+        if line1_ids is not None:
+            item["line1"] = str(item.get("match_id") or "") in line1_ids
         items.append(item)
     items.sort(key=lambda x: (x["date"], x["time"], x["league"], x["home"]), reverse=True)
     by_league = {}
@@ -458,13 +464,21 @@ def main() -> None:
     ap.add_argument("--archive", default="data/prediction_archive.json")
     ap.add_argument("--existing", default="data/asian_water_results.json")
     ap.add_argument("--teams", default="球队中英对照.json")
+    ap.add_argument("--lock", default="locked_open.csv")
     ap.add_argument("--out", default="data/asian_water_results.json")
     args = ap.parse_args()
     feed = read_json(Path(args.feed), {})
     archive = read_json(Path(args.archive), {"matches": {}})
     existing = read_json(Path(args.existing), {})
     teams = read_json(Path(args.teams), {})
-    result = build_results(feed, archive, existing, teams)
+    line1_ids = set()
+    lock_path = Path(args.lock)
+    if lock_path.exists():
+        with lock_path.open(encoding="utf-8-sig", newline="") as fh:
+            for row in csv.DictReader(fh):
+                if str(row.get("final") or "") == "1" and row.get("match_id"):
+                    line1_ids.add(str(row["match_id"]))
+    result = build_results(feed, archive, existing, teams, line1_ids=line1_ids or None)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

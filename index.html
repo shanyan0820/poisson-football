@@ -87,6 +87,7 @@
       <div class="metric"><b id="open-losses">—</b><span>输盘场次</span></div>
     </div>
     <div class="scroll" id="open-list"></div>
+    <p class="hint" id="season-note"></p>
   </section>
 
   <p class="footer">老杨足球实验室 · 数据复盘与概率研究，不构成投注建议</p>
@@ -189,15 +190,22 @@ function detailHtml(r,basis){
  </div>`;
 }
 function renderSeason(results){
- const opens=(results.items||[]).filter(r=>r.rule_version==='base-pool-v4'&&r.date>=SEASON_START&&r.result);
- const s=winrate(opens,'result');
- $('open-net').textContent=opens.length?(s.net>0?'+':'')+s.net.toFixed(1):'—';
+ /* 02 区：最新规则下按收盘价结算的成绩，只计入真正买进并已结算的场次 */
+ const cb=results.close_basis||{};
+ const buys=(cb.items||[]).filter(r=>r.close_tier==='buy'&&r.date>=SEASON_START&&r.close_result);
+ const watches=(cb.items||[]).filter(r=>r.close_tier==='watch'&&r.date>=SEASON_START&&r.close_result);
+ const s=winrate(buys,'close_result');
+ $('open-net').textContent=buys.length?(s.net>0?'+':'')+s.net.toFixed(1):'—';
  $('open-rate').textContent=s.rate==null?'—':s.rate.toFixed(2)+'%';
- $('open-wins').textContent=opens.length?fmtHalf(s.wins):'—';
- $('open-losses').textContent=opens.length?fmtHalf(s.losses):'—';
- const sorted=[...opens].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
- $('open-list').innerHTML=sorted.length?sorted.map(r=>detailHtml(r,'open')).join(''):'<div class="empty">暂无明细</div>';
+ $('open-wins').textContent=buys.length?fmtHalf(s.wins):'—';
+ $('open-losses').textContent=buys.length?fmtHalf(s.losses):'—';
+ const sorted=[...buys].sort((a,b)=>`${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+ $('open-list').innerHTML=sorted.length?sorted.map(r=>detailHtml(r,'close')).join(''):'<div class="empty">暂无明细</div>';
+ $('season-note').textContent=buys.length
+  ?`按收盘价结算，已买进并结算 ${buys.length} 场；另有 ${watches.length} 场观察未买进，不计成绩`
+  :'按收盘价结算，本赛季暂无已结算的买进场次';
 }
+
 async function init(){
  try{
   const [fr,rr]=await Promise.all([
