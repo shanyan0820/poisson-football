@@ -128,7 +128,7 @@ function liveState(x){
   const c=x.confidence||null;
   const conf=c?`${c.tier}｜${Math.round(c.wr)}`:'—';
   if(f.status!=='ready')return{team:initialTeam,tag:f.status==='missing'?'缺收盘':'待采',tone:'wait',close:'—',conf};
-  /* 模型推荐 = 最终要买的球队：收盘同向为初盘推荐方，反向已改成对方 */
+  /* 模型推荐 = 最终要买的球队：收盘同向为初盘低水方，反向已改成对方 */
   const sel=f.side==='home'?x.home:f.side==='away'?x.away:initialTeam;
   const team=f.direction==='reverse'?sel+'（反向）':sel;
   const close=lineText(f.line);
