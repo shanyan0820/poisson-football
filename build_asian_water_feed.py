@@ -32,7 +32,7 @@ from pathlib import Path
 from base_pool_rules import (close_away_verdict, close_hint, POOL_CELLS, POOL_STATS,
                             POOL_CODES, LEAGUE_ALLOWED, CLOSE_VERSION, INST_VERSION,
                             LINE1_STATS, LINE1_ELO_MAX, WATER_EPS,
-                            TIER_ELO_DUAL, TIER_STATS, tier_of, tier_meta,
+                            TIER_ELO_LOW, TIER_STATS, tier_of, tier_meta,
                             confidence_index, confidence_close,
                             CONFIDENCE_TIERS, CLOSE_CONFIDENCE_TIERS)
 import elo_engine
@@ -533,8 +533,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             raise SystemExit(f"信心档位自检失败：{it['home']} vs {it['away']}")
         if not it['buy_water'] < it['other_water']:
             raise SystemExit(f"初盘方向自检失败：{it['home']} vs {it['away']}")
-        if abs(float(it.get('elo_diff') or 0)) < TIER_ELO_DUAL - 1e-9:
-            raise SystemExit(f"ELO 双尾自检失败：{it['home']} vs {it['away']}")
+        if float(it.get('elo_diff') or 0) > TIER_ELO_LOW + 1e-9:
+            raise SystemExit(f"ELO 负尾自检失败：{it['home']} vs {it['away']}")
         if it['league'] == 'T1':
             raise SystemExit(f"土超不该进 feed：{it['home']} vs {it['away']}")
         fin = it.get('final') or {}
@@ -563,12 +563,13 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         'aliases': _aliases(),
         'backtest': BACKTEST,
         'pool': POOL_STATS,
-        'rules': {'elo_dual_min': TIER_ELO_DUAL, 'tiers': {k: v['label'] for k, v in TIER_STATS.items()},
+        'rules': {'elo_low_max': TIER_ELO_LOW, 'tiers': {k: v['label'] for k, v in TIER_STATS.items()},
                   'line1_legacy': {'elo_max': LINE1_ELO_MAX, **LINE1_STATS}},
         'rule_set': 'base-pool-v5（宽池水差＋四档信心＋15点档结算）',
         'confidence_rule': {
-            'basis': '底池（初盘水差≥0.20 买低水方、盘口不剔）内四档嵌套：ELO 双尾 |差|≥30 → +半整盘 → +ELO≤−30 → +初盘水差≥0.30；2 星起全部推荐',
-            'tiers': {k: {'stars': v['stars'], 'n': v['n'], 'wr': v['wr'], 'label': v['label']}
+            'basis': '底池（初盘水差≥0.20 买低水方、盘口不剔）内四档嵌套：ELO 负尾 ≤−30 → 水差≥0.25 → ≥0.30 → ≥0.35；2 星起全部推荐',
+            'tiers': {k: {'stars': v['stars'], 'n': v['n'], 'wr': v['wr'],
+                          'wr_close': v.get('wr_close'), 'label': v['label']}
                       for k, v in TIER_STATS.items()},
         },
         'close_version': CLOSE_VERSION,

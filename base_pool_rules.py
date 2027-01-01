@@ -388,18 +388,29 @@ def close_away_verdict(home_water: float | None, away_water: float | None,
             'why': (f'收盘客队低水 {aw:.2f} 对 {hw:.2f}（水差 {gap:.2f}），'
                     f'客队 ELO 差 {float(away_elo_diff):+.0f}')}
 
-# ---------------- 信心档位 v2（2027-01-01 起取代线1/线2 双线） ----------------
-# 四档自下而上嵌套，一个场次取它能达到的最高档；2 星起全部进推荐列表。
-TIER_ELO_DUAL = 30.0        # 双尾阈值：|买入方 ELO − 对手 ELO| >= 30，两端都留
-TIER_ELO_LOW = -30.0        # 低尾：买入方比对手低 30 分以上
-TIER_GAP_HIGH = 0.30        # 高水差档：初盘水差 >= 0.30
+# ---------------- 信心档位 v3（2027-01-01 六季复算重定，取代 v2 双尾版） ----------------
+# 六季（1920/2122/2223/2324/2425/2526，剔 2021）复算发现：
+#   1) 「ELO 双尾」的正尾（买入方 ELO 反而更高）是负贡献，52.72% 初盘 / 49.09% 收盘，直接剔除；
+#   2) 「半整盘」没有增量，54.14% 还低于不加时的 55.92%；
+#   3) 真正的驱动是初盘水差，0.20→0.25→0.30→0.35 逐级抬升赢盘率。
+# 因此四档只按「ELO 负尾 + 水差台阶」分层，逐级嵌套，2 星起全部进推荐列表。
+TIER_ELO_LOW = -30.0        # 买入方 ELO 必须比对手低 30 分以上（负尾）
+TIER_GAP_2 = 0.20           # 2 星：初盘水差 ≥ 0.20
+TIER_GAP_3 = 0.25           # 3 星：≥ 0.25
+TIER_GAP_4 = 0.30           # 4 星：≥ 0.30
+TIER_GAP_5 = 0.35           # 5 星：≥ 0.35
+TIER_ELO_DUAL = 30.0        # 仅留作兼容旧引用，v3 规则不再使用双尾
 
-# 历史标签（6 季 1920/2122/2223/2324/2425/2526，剔 2021），仅供审计，页面不展示
+# 六季复算实测（初盘价结算 / 收盘价结算），仅供审计，页面不展示
 TIER_STATS = {
-    5: {'stars': 5, 'n': 479, 'wr': 58.87, 'label': '半整盘 × ELO≤−30 × 初盘水差≥0.30'},
-    4: {'stars': 4, 'n': 1713, 'wr': 54.37, 'label': '半整盘 × ELO≤−30'},
-    3: {'stars': 3, 'n': 2435, 'wr': 53.18, 'label': '半整盘 × ELO 双尾'},
-    2: {'stars': 2, 'n': 5190, 'wr': 52.57, 'label': 'ELO 双尾'},
+    5: {'stars': 5, 'n': 412, 'wr': 63.32, 'wr_close': 57.76, 'min_season': 57.1,
+        'label': 'ELO≤−30 × 初盘水差≥0.35'},
+    4: {'stars': 4, 'n': 938, 'wr': 59.84, 'wr_close': 55.09, 'min_season': 55.2,
+        'label': 'ELO≤−30 × 初盘水差≥0.30'},
+    3: {'stars': 3, 'n': 1860, 'wr': 56.60, 'wr_close': 52.48, 'min_season': 53.6,
+        'label': 'ELO≤−30 × 初盘水差≥0.25'},
+    2: {'stars': 2, 'n': 3282, 'wr': 55.92, 'wr_close': 52.54, 'min_season': 53.3,
+        'label': 'ELO≤−30 × 初盘水差≥0.20'},
 }
 
 # 15 点档结算版本号：新记录一律用每日 15 点档采集价结算，旧记录仍挂 close-basis
@@ -417,22 +428,22 @@ def tier_of(line: float | None, gap_abs: float | None, elo_buy: float | None) ->
     """返回信心星级 2~5；不入池或达不到 2 星返回 0。
 
     gap_abs 为初盘两边水位差绝对值；elo_buy 为买入方 ELO − 对手 ELO（负数=买入方较弱）。
+    v3 只要求负尾（elo_buy ≤ −30），再按水差台阶升星；盘口不再参与分档。
     """
     if line is None or gap_abs is None or elo_buy is None:
         return 0
-    if float(gap_abs) < SHALLOW_SP - WATER_EPS:
+    gap = float(gap_abs)
+    if gap < TIER_GAP_2 - WATER_EPS:
         return 0
-    elo = float(elo_buy)
-    if abs(elo) < TIER_ELO_DUAL - 1e-9:
+    if float(elo_buy) > TIER_ELO_LOW + 1e-9:
         return 0
-    if not board_half(line):
-        return 2   # 四分一盘只在双尾层入选
-    stars = 3
-    if elo <= TIER_ELO_LOW + 1e-9:
-        stars = 4
-        if float(gap_abs) >= TIER_GAP_HIGH - 1e-9:
-            stars = 5
-    return stars
+    if gap >= TIER_GAP_5 - 1e-9:
+        return 5
+    if gap >= TIER_GAP_4 - 1e-9:
+        return 4
+    if gap >= TIER_GAP_3 - 1e-9:
+        return 3
+    return 2
 
 
 def tier_meta(stars: int) -> dict:
