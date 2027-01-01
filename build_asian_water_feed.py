@@ -567,7 +567,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                   'line1_legacy': {'elo_max': LINE1_ELO_MAX, **LINE1_STATS}},
         'rule_set': 'base-pool-v5（宽池水差＋四档信心＋15点档结算）',
         'confidence_rule': {
-            'basis': '底池（初盘水差≥0.20 买低水方、盘口不剔）内四档嵌套：ELO 负尾 ≤−30 → 水差≥0.25 → ≥0.30 → ≥0.35；2 星起全部推荐',
+            'basis': '底池（初盘水差≥0.20 买低水方、盘口不剔）内四档嵌套：ELO 负尾 ≤−20 → 水差≥0.25 → ≥0.30 → ≥0.35；2 星起全部推荐',
             'tiers': {k: {'stars': v['stars'], 'n': v['n'], 'wr': v['wr'],
                           'wr_close': v.get('wr_close'), 'label': v['label']}
                       for k, v in TIER_STATS.items()},

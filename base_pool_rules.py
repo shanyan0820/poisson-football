@@ -394,7 +394,7 @@ def close_away_verdict(home_water: float | None, away_water: float | None,
 #   2) 「半整盘」没有增量，54.14% 还低于不加时的 55.92%；
 #   3) 真正的驱动是初盘水差，0.20→0.25→0.30→0.35 逐级抬升赢盘率。
 # 因此四档只按「ELO 负尾 + 水差台阶」分层，逐级嵌套，2 星起全部进推荐列表。
-TIER_ELO_LOW = -30.0        # 买入方 ELO 必须比对手低 30 分以上（负尾）
+TIER_ELO_LOW = -20.0        # 买入方 ELO 必须比对手低 20 分以上（负尾；2027-01-01 由 −30 放宽，多 611 注、55.87%）
 TIER_GAP_2 = 0.20           # 2 星：初盘水差 ≥ 0.20
 TIER_GAP_3 = 0.25           # 3 星：≥ 0.25
 TIER_GAP_4 = 0.30           # 4 星：≥ 0.30
@@ -403,14 +403,14 @@ TIER_ELO_DUAL = 30.0        # 仅留作兼容旧引用，v3 规则不再使用�
 
 # 六季复算实测（初盘价结算 / 收盘价结算），仅供审计，页面不展示
 TIER_STATS = {
-    5: {'stars': 5, 'n': 412, 'wr': 63.32, 'wr_close': 57.76, 'min_season': 57.1,
-        'label': 'ELO≤−30 × 初盘水差≥0.35'},
-    4: {'stars': 4, 'n': 938, 'wr': 59.84, 'wr_close': 55.09, 'min_season': 55.2,
-        'label': 'ELO≤−30 × 初盘水差≥0.30'},
-    3: {'stars': 3, 'n': 1860, 'wr': 56.60, 'wr_close': 52.48, 'min_season': 53.6,
-        'label': 'ELO≤−30 × 初盘水差≥0.25'},
-    2: {'stars': 2, 'n': 3282, 'wr': 55.92, 'wr_close': 52.54, 'min_season': 53.3,
-        'label': 'ELO≤−30 × 初盘水差≥0.20'},
+    5: {'stars': 5, 'n': 509, 'wr': 63.32, 'wr_close': 58.18, 'min_season': 58.2,
+        'label': 'ELO≤−20 × 初盘水差≥0.35'},
+    4: {'stars': 4, 'n': 1146, 'wr': 59.11, 'wr_close': 54.61, 'min_season': 55.9,
+        'label': 'ELO≤−20 × 初盘水差≥0.30'},
+    3: {'stars': 3, 'n': 2238, 'wr': 56.70, 'wr_close': 52.73, 'min_season': 53.9,
+        'label': 'ELO≤−20 × 初盘水差≥0.25'},
+    2: {'stars': 2, 'n': 3893, 'wr': 55.87, 'wr_close': 52.52, 'min_season': 53.1,
+        'label': 'ELO≤−20 × 初盘水差≥0.20'},
 }
 
 # 15 点档结算版本号：新记录一律用每日 15 点档采集价结算，旧记录仍挂 close-basis
@@ -428,7 +428,7 @@ def tier_of(line: float | None, gap_abs: float | None, elo_buy: float | None) ->
     """返回信心星级 2~5；不入池或达不到 2 星返回 0。
 
     gap_abs 为初盘两边水位差绝对值；elo_buy 为买入方 ELO − 对手 ELO（负数=买入方较弱）。
-    v3 只要求负尾（elo_buy ≤ −30），再按水差台阶升星；盘口不再参与分档。
+    v3 只要求负尾（elo_buy ≤ TIER_ELO_LOW，现为 −20），再按水差台阶升星；盘口不再参与分档。
     """
     if line is None or gap_abs is None or elo_buy is None:
         return 0
