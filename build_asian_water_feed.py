@@ -32,7 +32,7 @@ from pathlib import Path
 from base_pool_rules import (close_away_verdict, close_hint, POOL_CELLS, POOL_STATS,
                             POOL_CODES, LEAGUE_ALLOWED, CLOSE_VERSION, INST_VERSION,
                             LINE1_STATS, LINE1_ELO_MAX, WATER_EPS,
-                            TIER_ELO_LOW, TIER_STATS, tier_of, tier_meta,
+                            TIER_ELO_LOW, TIER_STATS, tier_of, tier_meta, is_giver_low_water,
                             confidence_index, confidence_close,
                             CONFIDENCE_TIERS, CLOSE_CONFIDENCE_TIERS)
 import elo_engine
@@ -507,9 +507,8 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             continue
         side = 'home' if hw < aw - WATER_EPS else 'away'
         # 低水方如果是让球方（热门），这条分支六季只有 54% 上下、逐季摆动大，不推，只进观察。
-        # 让球方按盘口符号定：负盘主队让球、正盘客队让球；平手盘没有让球方，不受影响。
-        giver = 'home' if line < -WATER_EPS else ('away' if line > WATER_EPS else None)
-        if giver == side:
+        # 判定唯一来源：base_pool_rules.is_giver_low_water（负盘主队让、正盘客队让、平手盘不受影响）。
+        if is_giver_low_water(line, side):
             watch.append({**rec, 'stars': stars, 'side': side,
                           'buy_water': hw if side == 'home' else aw,
                           'other_water': aw if side == 'home' else hw,

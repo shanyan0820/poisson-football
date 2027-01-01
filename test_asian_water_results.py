@@ -1,7 +1,8 @@
 import unittest
 from datetime import datetime, timezone
 
-from build_asian_water_results import build_results, freeze_item, summarize
+from build_asian_water_results import (build_results, freeze_item, in_inst15_scope,
+                                      summarize)
 
 
 TEAMS = {"主队": "Home FC", "客队": "Away FC"}
@@ -182,5 +183,43 @@ class ExcludedLineTests(unittest.TestCase):
         self.assertEqual(result["items"][0]["rule_version"], "v1-legacy")
 
 
+class Inst15ScopeTests(unittest.TestCase):
+    """02 区（首页本年度模型赛后统计）只认现行 v5 两门槛都过的买进场次。"""
+
+    def row(self, **kw):
+        item = {"close_version": "inst15-basis-v1", "close_tier": "buy",
+                "close_result": "full_win", "line": 0.5, "side": "home", "elo_diff": -44.8}
+        item.update(kw)
+        return item
+
+    def test_plain_pick_is_in_scope(self):
+        self.assertTrue(in_inst15_scope(self.row()))
+
+    def test_watch_tier_is_out(self):
+        self.assertFalse(in_inst15_scope(self.row(close_tier="watch")))
+
+    def test_unsettled_is_out(self):
+        self.assertFalse(in_inst15_scope(self.row(close_result=None)))
+
+    def test_old_close_basis_is_out(self):
+        self.assertFalse(in_inst15_scope(self.row(close_version="close-basis-v4-away-gap20-elo30")))
+
+    def test_giver_low_water_is_out(self):
+        # 主队让球（负盘）且买的是主队 = 低水方是让球方
+        self.assertFalse(in_inst15_scope(self.row(line=-0.75, side="home")))
+        # 客队让球（正盘）且买的是客队
+        self.assertFalse(in_inst15_scope(self.row(line=0.75, side="away")))
+        # 平手盘没有让球方，照收
+        self.assertTrue(in_inst15_scope(self.row(line=0.0, side="home")))
+
+    def test_elo_threshold(self):
+        self.assertTrue(in_inst15_scope(self.row(elo_diff=-20.0)))
+        self.assertFalse(in_inst15_scope(self.row(elo_diff=-19.9)))
+        self.assertFalse(in_inst15_scope(self.row(elo_diff=12.3)))
+        self.assertFalse(in_inst15_scope(self.row(elo_diff=None)))
+        self.assertFalse(in_inst15_scope(self.row(elo_diff="")))
+
+
 if __name__ == '__main__':
+
     unittest.main()

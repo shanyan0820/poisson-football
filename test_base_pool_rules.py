@@ -385,5 +385,27 @@ class CloseReplayTests(unittest.TestCase):
         self.assertAlmostEqual(min(reverse_per), 50.0, places=1)
 
 
+class GiverAndEloGateTests(unittest.TestCase):
+    def test_giver_of(self):
+        self.assertEqual(bp.giver_of(-0.5), 'home')
+        self.assertEqual(bp.giver_of(0.75), 'away')
+        self.assertIsNone(bp.giver_of(0.0))
+        self.assertIsNone(bp.giver_of(None))
+
+    def test_is_giver_low_water(self):
+        self.assertTrue(bp.is_giver_low_water(-0.75, 'home'))
+        self.assertFalse(bp.is_giver_low_water(-0.75, 'away'))
+        self.assertTrue(bp.is_giver_low_water(1.25, 'away'))
+        self.assertFalse(bp.is_giver_low_water(1.25, 'home'))
+        self.assertFalse(bp.is_giver_low_water(0.0, 'home'))
+
+    def test_elo_low_ok(self):
+        self.assertTrue(bp.elo_low_ok(-20.0))
+        self.assertTrue(bp.elo_low_ok('-44.8'))
+        self.assertFalse(bp.elo_low_ok(-19.9))
+        self.assertFalse(bp.elo_low_ok(None))
+        self.assertFalse(bp.elo_low_ok(''))
+
+
 if __name__ == '__main__':
     unittest.main()

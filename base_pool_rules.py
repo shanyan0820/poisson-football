@@ -417,6 +417,35 @@ TIER_STATS = {
 INST_VERSION = 'inst15-basis-v1'
 
 
+def giver_of(line: float | None) -> str | None:
+    """按盘口符号定让球方：负盘主队让球、正盘客队让球；平手盘没有让球方（返回 None）。"""
+    if line is None:
+        return None
+    v = float(line)
+    if v < -WATER_EPS:
+        return 'home'
+    if v > WATER_EPS:
+        return 'away'
+    return None
+
+
+def is_giver_low_water(line: float | None, side: str | None) -> bool:
+    """低水方是不是让球方（热门）——现行口径这一类只进观察、不进推荐与统计。"""
+    giver = giver_of(line)
+    return giver is not None and side is not None and giver == side
+
+
+def elo_low_ok(elo_buy, low: float | None = None) -> bool:
+    """买入方 ELO 是否满足负尾门槛（≤ TIER_ELO_LOW，默认 −20）；缺失一律判不满足，不猜。"""
+    if elo_buy is None or (isinstance(elo_buy, str) and not elo_buy.strip()):
+        return False
+    try:
+        v = float(elo_buy)
+    except (TypeError, ValueError):
+        return False
+    return v <= (TIER_ELO_LOW if low is None else float(low)) + 1e-9
+
+
 def board_half(line: float | None) -> bool:
     """半/整球盘（0、0.5、1、1.5、2…）；四分一盘（0.25/0.75/1.25/1.75）返回 False。"""
     if line is None:
