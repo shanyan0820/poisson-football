@@ -381,16 +381,56 @@ def in_inst15_scope(item: dict) -> bool:
 
 
 def regrade_v5(close_rows: list) -> dict:
-    """按现行 v5 规则重判已结算的历史场次（2026-12-06 起的实盘）。
+    """按现行 v5 规则重判已结算的历史场次（2026-12-06 起的实盘），价格口径允许回退。
 
-    只做三件事：① 用初盘水差 >=0.20 与低水方定向（初盘已冻结的方向）；② 用 R4 三块坏段剔除；
-    ③ 只保留 15 点档价（inst15）结算的场次——收盘价口径的场次无法换算成 15 点档，不混进来。
-    方向恒为初盘买入方，星级只是初盘水差分档。
+    ① 方向恒为初盘买入方（初盘已冻结的方向），低水方为让球方的不推；
+    ② R4 三块 ELO 坏段命中不推；
+    ③ 价格优先 15 点档（inst15）；没有 15 点档快照的，回退用收盘盘口 + 收盘水位结算（basis=close），
+       逐条标 basis，汇总同时给混合口径与两个分口径。
+    结果按“买入方视角”重算（不沿用旧双向口径里已反向的记录），保证口径一致。
     注意：ELO 取自当前评分，历史场次属“重判”，不是当时的实盘推荐。
     """
+    def resolved(x):
+        """按买入方方向重算结算结果：用 close_line + close_water，score 为准。"""
+        score = str(x.get("score") or "")
+        try:
+            hg, ag = [int(v) for v in score.split("-")]
+        except (ValueError, AttributeError):
+            return None
+        side = x.get("side")
+        try:
+            line = float(x["close_line"])
+        except (TypeError, ValueError, KeyError):
+            return None
+        home_unit = settle_home(hg - ag + line)
+        unit = home_unit if side == "home" else -home_unit
+        # 水位必须取「买入方（初盘低水方）」在结算档位的那个水位：
+        # 旧的收盘双向口径里有反向记录，close_water 记的是对方的水，不能直接用。
+        water = None
+        fin = x.get("final") or {}
+        if fin.get("home_water") is not None and fin.get("away_water") is not None:
+            water = fin["home_water"] if side == "home" else fin["away_water"]
+        if water is None:
+            water = x.get("close_water")
+        try: water = float(water)
+        except (TypeError, ValueError): return None
+        if water <= 0:
+            return None
+        unit = float(unit)
+        try: water = float(water)
+        except (TypeError, ValueError): return None
+        return {
+            "close_result": RESULT_NAME[unit],
+            "close_win_eq": 1.0 if unit == 1 else 0.5 if unit == 0.5 else 0.0,
+            "close_loss_eq": 1.0 if unit == -1 else 0.5 if unit == -0.5 else 0.0,
+            "close_push_eq": 1.0 if unit == 0 else 0.0,
+            "close_profit": round(unit * water if unit > 0 else unit, 4),
+            "close_water": water,
+        }
+
     rows = []
     for x in close_rows:
-        if x.get("close_version") != bp.INST_VERSION or not x.get("close_result"):
+        if not x.get("close_result"):
             continue
         try:
             gap = abs(float(x["buy_water"]) - float(x["other_water"]))
@@ -414,19 +454,27 @@ def regrade_v5(close_rows: list) -> dict:
         stars = bp.tier_of(line, gap, elo_buy, buy_abs, _abs[0] + _abs[1])
         if stars < 3:
             continue
-        rows.append({**x, "v5_stars": stars})
+        basis = "inst15" if x.get("close_version") == bp.INST_VERSION else "close"
+        fixed = resolved(x)
+        if fixed is None:
+            continue
+        rows.append({**x, **fixed, "v5_stars": stars, "v5_basis": basis})
+
     summary = summarize_close(rows)
-    summary["by_stars"] = {k: summarize_close([r for r in rows if r["v5_stars"] == k]) for k in (3, 4, 5)}
+    summary["by_basis"] = {b: summarize_close([r for r in rows if r["v5_basis"] == b])
+                           for b in ("inst15", "close")}
+    summary["by_stars"] = {str(k): summarize_close([r for r in rows if r["v5_stars"] == k])
+                           for k in (3, 4, 5)}
     cols = ("league", "league_cn", "date", "time", "home", "away", "side",
-            "close_line", "close_water", "score", "close_result", "v5_stars")
+            "close_line", "close_water", "score", "close_result", "v5_stars", "v5_basis")
     items = [{k: r.get(k) for k in cols}
              for r in sorted(rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
     dates = sorted(r["date"] for r in rows)
     return {
         "version": "v5-regrade",
         "rule": "现行规则（底池 v5 + R4 剔除 + 3/4/5 星）重判历史已结算场次",
-        "basis": "15 点档价（inst15-basis-v1），方向恒为初盘买入方",
-        "note": "历史场次为按现行规则重判，非当时实盘；ELO 用当前评分。只含 15 点档价可得的场次。",
+        "basis": "优先 15 点档价；无 15 点档快照的用收盘盘口+收盘水位替代，逐条标 basis",
+        "note": "历史场次为按现行规则重判，非当时实盘；ELO 用当前评分。",
         "scope": {"since": dates[0] if dates else None, "until": dates[-1] if dates else None},
         "summary": summary, "items": items,
     }

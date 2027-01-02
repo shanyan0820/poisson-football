@@ -204,8 +204,10 @@ function renderSeason(results){
  $('open-list').innerHTML=sorted.length?sorted.map(r=>detailHtml(r,'close')).join(''):'<div class="empty">暂无明细</div>';
  const since=(basis&&basis.scope&&basis.scope.since)?basis.scope.since:sorted.length?sorted[sorted.length-1].date:'';
  const tail=since?`（统计自 ${since} 起）`:'';
+ const alt=rg?buys.filter(r=>r.v5_basis==='close').length:0;
+ const altTail=alt?`，其中 ${alt} 场无3点档、按收盘盘口结算`:'';
  $('season-note').textContent=buys.length
-  ?`按每天下午3点的盘口结算，已买进并结算 ${buys.length} 场${tail}${rg?'（历史场次按现行规则重判）':''}`
+  ?`按每天下午3点的盘口结算，已买进并结算 ${buys.length} 场${altTail}${tail}${rg?'（历史场次按现行规则重判）':''}`
   :`按每天下午3点的盘口结算，暂无已结算的买进场次${tail}`;
 }
 
