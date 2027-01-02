@@ -17,6 +17,7 @@ from pathlib import Path
 
 import asian_water_rules as rules
 import base_pool_rules as bp
+import elo_engine
 from asian_water_rules import settle_home
 
 VERSION = "asian-water-results-v1"
@@ -379,6 +380,58 @@ def in_inst15_scope(item: dict) -> bool:
     return not bp.is_giver_low_water(item.get("line"), item.get("side"))
 
 
+def regrade_v5(close_rows: list) -> dict:
+    """按现行 v5 规则重判已结算的历史场次（2026-12-06 起的实盘）。
+
+    只做三件事：① 用初盘水差 >=0.20 与低水方定向（初盘已冻结的方向）；② 用 R4 三块坏段剔除；
+    ③ 只保留 15 点档价（inst15）结算的场次——收盘价口径的场次无法换算成 15 点档，不混进来。
+    方向恒为初盘买入方，星级只是初盘水差分档。
+    注意：ELO 取自当前评分，历史场次属“重判”，不是当时的实盘推荐。
+    """
+    rows = []
+    for x in close_rows:
+        if x.get("close_version") != bp.INST_VERSION or not x.get("close_result"):
+            continue
+        try:
+            gap = abs(float(x["buy_water"]) - float(x["other_water"]))
+            line = float(x["line"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        side = x.get("side")
+        if side not in ("home", "away"):
+            continue
+        if bp.is_giver_low_water(line, side):
+            continue
+        _abs = None
+        try:
+            _abs = elo_engine.diff(x["league"], x["home"], x["away"])
+        except Exception:
+            _abs = None
+        elo_buy = x.get("elo_diff")
+        if _abs is None or elo_buy is None:
+            continue      # 缺 ELO 按“命中 R4”处理，不进重判统计
+        buy_abs = _abs[0] if side == "home" else _abs[1]
+        stars = bp.tier_of(line, gap, elo_buy, buy_abs, _abs[0] + _abs[1])
+        if stars < 3:
+            continue
+        rows.append({**x, "v5_stars": stars})
+    summary = summarize_close(rows)
+    summary["by_stars"] = {k: summarize_close([r for r in rows if r["v5_stars"] == k]) for k in (3, 4, 5)}
+    cols = ("league", "league_cn", "date", "time", "home", "away", "side",
+            "close_line", "close_water", "score", "close_result", "v5_stars")
+    items = [{k: r.get(k) for k in cols}
+             for r in sorted(rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
+    dates = sorted(r["date"] for r in rows)
+    return {
+        "version": "v5-regrade",
+        "rule": "现行规则（底池 v5 + R4 剔除 + 3/4/5 星）重判历史已结算场次",
+        "basis": "15 点档价（inst15-basis-v1），方向恒为初盘买入方",
+        "note": "历史场次为按现行规则重判，非当时实盘；ELO 用当前评分。只含 15 点档价可得的场次。",
+        "scope": {"since": dates[0] if dates else None, "until": dates[-1] if dates else None},
+        "summary": summary, "items": items,
+    }
+
+
 def build_results(feed: dict, archive: dict, existing: dict | None = None,
                   team_en: dict | None = None, now: datetime | None = None,
                   line1_ids: set | None = None) -> dict:
@@ -507,6 +560,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
                              for d in ("same", "reverse")},
             "items": close_items,
         },
+        "regrade_v5": regrade_v5(close_rows),
         "inst15_basis": {
             "version": bp.INST_VERSION,
             "settle_basis": "按每天 15 点档采集的盘口与水位结算，方向恒为初盘买入方",

@@ -190,8 +190,10 @@ function detailHtml(r,basis){
  </div>`;
 }
 function renderSeason(results){
- /* 02 区：赛后统计按每天 15 点档盘口结算，只计入真正买进并已结算的场次 */
- const basis=results.inst15_basis||null;
+ /* 02 区：赛后统计按每天 15 点档盘口结算，只计入真正买进并已结算的场次；
+    优先用 regrade_v5（现行规则重判全期，含 2026-12-06 起历史场次），没有时退回实盘口径 */
+ const rg=results.regrade_v5||null;
+ const basis=rg||results.inst15_basis||null;
  const buys=(basis?(basis.items||[]):[]).filter(r=>r.close_result&&r.date>=SEASON_START);
  const s=winrate(buys,'close_result');
  $('open-net').textContent=buys.length?(s.net>0?'+':'')+s.net.toFixed(1):'—';
@@ -203,8 +205,8 @@ function renderSeason(results){
  const since=(basis&&basis.scope&&basis.scope.since)?basis.scope.since:sorted.length?sorted[sorted.length-1].date:'';
  const tail=since?`（统计自 ${since} 起）`:'';
  $('season-note').textContent=buys.length
-  ?`按每天下午3点的盘口结算，已买进并结算 ${buys.length} 场${tail}`
-  :`按每天下午3点的盘口结算，本赛季暂无已结算的买进场次${tail}`;
+  ?`按每天下午3点的盘口结算，已买进并结算 ${buys.length} 场${tail}${rg?'（历史场次按现行规则重判）':''}`
+  :`按每天下午3点的盘口结算，暂无已结算的买进场次${tail}`;
 }
 
 async function init(){
