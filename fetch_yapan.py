@@ -49,7 +49,7 @@ from asian_water_rules import (
     STRUCTURE_QUOTA as AW_STRUCTURE_QUOTA, is_structure as aw_is_structure,
 )
 # 两步法第一步：15 联赛 + 命中 23 条之一 -> 推荐（结算按初盘）
-from base_pool_rules import judge as pool_judge, LINE1_ELO_MAX
+from base_pool_rules import judge as pool_judge, TIER_ELO_LOW, is_giver_low_water
 import elo_engine
 
 ROOT = Path(__file__).resolve().parent
@@ -611,11 +611,12 @@ def main() -> int:
             inb = 1 if verdict['status'] == 'ok' else 0
             pick = ('HOME' if verdict.get('side') == 'home'
                     else 'AWAY' if verdict.get('side') == 'away' else '')
-            # 线1 门槛：买入方 ELO 必须比对手低 30 分以上（主客不限）；缺评分不入池
+            # 买入方 ELO 门槛：必须比对手低 20 分以上（主客不限）；缺评分不入池。
+            # 阈值与 feed 分档同源 TIER_ELO_LOW，避免采集侧 final 与线上推荐口径分叉。
             elo_d = (elo_engine.buy_diff(r['Div'], r['HomeTeam'], r['AwayTeam'],
                                          verdict.get('side'))
                      if verdict['status'] == 'ok' else None)
-            elo_ok = 1 if (elo_d is not None and elo_d <= LINE1_ELO_MAX + 1e-9) else 0
+            elo_ok = 1 if (elo_d is not None and elo_d <= TIER_ELO_LOW + 1e-9) else 0
             ok_line = inb
 
             # 休息天数只记录、不参与判定（底池统计口径不含休息日）
@@ -628,8 +629,10 @@ def main() -> int:
             watch = 1 if r['Div'] in WATCH_ONLY else 0
             if watch:
                 pick = ''     # 观察不推：方向不再对外输出
+            # 低水方若为让球方（热门）只进观察不推，判定与 feed 同源
+            giver_low = is_giver_low_water(linef, verdict.get('side')) if inb == 1 else False
             final = int(inb == 1 and ok_line == 1 and ok_rest == 1 and elo_ok == 1
-                        and pick != '' and watch == 0)
+                        and pick != '' and watch == 0 and not giver_low)
             rows.append({**r,
                          'in_base': inb, 'pick_side': pick, 'pass_line_rule': ok_line,
                          'rest_pick': '' if rd is None else rd,
