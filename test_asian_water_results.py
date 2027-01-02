@@ -212,12 +212,10 @@ class Inst15ScopeTests(unittest.TestCase):
         # 平手盘没有让球方，照收
         self.assertTrue(in_inst15_scope(self.row(line=0.0, side="home")))
 
-    def test_elo_threshold(self):
-        self.assertTrue(in_inst15_scope(self.row(elo_diff=-20.0)))
-        self.assertFalse(in_inst15_scope(self.row(elo_diff=-19.9)))
-        self.assertFalse(in_inst15_scope(self.row(elo_diff=12.3)))
-        self.assertFalse(in_inst15_scope(self.row(elo_diff=None)))
-        self.assertFalse(in_inst15_scope(self.row(elo_diff="")))
+    def test_elo_no_longer_gates_scope(self):
+        # v4（2027-01-02）起撤掉 ELO ≤ −20 门槛：ELO 只影响星级，不再决定进不进 02 区统计。
+        for ed in (-20.0, -19.9, 12.3, None, ""):
+            self.assertTrue(in_inst15_scope(self.row(elo_diff=ed)))
 
 
 if __name__ == '__main__':

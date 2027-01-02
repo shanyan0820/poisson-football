@@ -388,31 +388,42 @@ def close_away_verdict(home_water: float | None, away_water: float | None,
             'why': (f'收盘客队低水 {aw:.2f} 对 {hw:.2f}（水差 {gap:.2f}），'
                     f'客队 ELO 差 {float(away_elo_diff):+.0f}')}
 
-# ---------------- 信心档位 v3（2027-01-01 六季复算重定，取代 v2 双尾版） ----------------
-# 六季（1920/2122/2223/2324/2425/2526，剔 2021）复算发现：
-#   1) 「ELO 双尾」的正尾（买入方 ELO 反而更高）是负贡献，52.72% 初盘 / 49.09% 收盘，直接剔除；
-#   2) 「半整盘」没有增量，54.14% 还低于不加时的 55.92%；
-#   3) 真正的驱动是初盘水差，0.20→0.25→0.30→0.35 逐级抬升赢盘率。
-# 因此四档只按「ELO 负尾 + 水差台阶」分层，逐级嵌套，2 星起全部进推荐列表。
-TIER_ELO_LOW = -20.0        # 买入方 ELO 必须比对手低 20 分以上（负尾；2027-01-01 由 −30 放宽。
-                            # 六季复算：−20 口径 3681 注 56.04%（最低季 53.1），−30 口径 3156 注 55.91%，
-                            # 即放宽后多 525 注。fetch_yapan 的 final 列与 feed 分档同用本阈值。
-TIER_GAP_2 = 0.20           # 2 星：初盘水差 ≥ 0.20
-TIER_GAP_3 = 0.25           # 3 星：≥ 0.25
-TIER_GAP_4 = 0.30           # 4 星：≥ 0.30
-TIER_GAP_5 = 0.35           # 5 星：≥ 0.35
-TIER_ELO_DUAL = 30.0        # 仅留作兼容旧引用，v3 规则不再使用双尾
+# ---------------- 信心档位 v4（2027-01-02 全池起档 + R4 池升档，取代 v3 的 ELO 负尾单门槛） ----------------
+# 六季（1920/2122/2223/2324/2425/2526，剔 2021）全池 7164 场复算：
+#   1) 撤掉 v3 的「买入方 ELO ≤ −20」单门槛——它只是样本变小造成的表象
+#      （子集 vs 补集 +1.66pp、z=1.29、安慰剂 p≈0.10，不显著）；全池一律进推荐，底档记 2 星。
+#   2) 全池里 ELO 上有三块「六季同向」的坏段，命中任一块就停在 2 星、不再升档（下称 R4 剔除）：
+#        a. 买入方 ELO 差 ∈ [+20, +40)：676 场，收盘 45.66%（六季全部低于当季基准）
+#        b. 两队 ELO 之和 ≥ 3100（强强对话）：969 场，收盘 47.96%（六季全部低于当季基准）
+#        c. 买入方绝对 ELO ∈ [1500, 1560)（中游偏上）：2279 场，收盘约 49%（六季五季低于基准）
+#      三块并集 3125 场：收盘 48.96% / ROI −4.22%，初盘 52.37% / ROI −4.27%（两个口径都亏）。
+#   3) 剩下的 R4 池 4039 场：收盘 54.15% / ROI +4.11%，初盘 57.41% / ROI +3.49%。
+#      池内按初盘水差 0.25 / 0.30 / 0.36 升 3 / 4 / 5 星。
+#      4 星门槛 0.30、5 星门槛 0.36：沿用旧 0.35 会让 4 星（0.30~0.35 档 53.09%）低于 3 星（53.55%），档位倒挂。
+# 2~5 星在初盘与收盘两个结算口径下均严格单调：收盘 50.81 / 53.55 / 54.04 / 54.83，
+# 初盘 53.89 / 56.83 / 58.05 / 59.44。2 星是铺量档，长期 ROI 约 −1.3%（收盘 −1.26% / 初盘 −1.55%）。
+TIER_ELO_LOW = -20.0        # v3 遗留门槛：2027-01-02 起不再参与分档，仅供旧口径复核与兼容引用
+R4_ELO_REL_LO = 20.0        # R4 坏段 a：买入方 ELO 差下界（含）
+R4_ELO_REL_HI = 40.0        #           上界（不含）
+R4_ELO_SUM = 3100.0         # R4 坏段 b：两队 ELO 之和门槛（含）
+R4_ELO_ABS_LO = 1500.0      # R4 坏段 c：买入方绝对 ELO 下界（含）
+R4_ELO_ABS_HI = 1560.0      #           上界（不含）
+TIER_GAP_2 = 0.20           # 2 星：初盘水差 ≥ 0.20（全池起档）
+TIER_GAP_3 = 0.25           # 3 星：R4 池内 ≥ 0.25
+TIER_GAP_4 = 0.30           # 4 星：R4 池内 ≥ 0.30
+TIER_GAP_5 = 0.36           # 5 星：R4 池内 ≥ 0.36
+TIER_ELO_DUAL = 30.0        # 仅留作兼容旧引用，v3 起不再使用双尾
 
 # 六季复算实测（初盘价结算 / 收盘价结算），仅供审计，页面不展示
 TIER_STATS = {
-    5: {'stars': 5, 'n': 509, 'wr': 63.32, 'wr_close': 58.18, 'min_season': 58.2,
-        'label': 'ELO≤−20 × 初盘水差≥0.35'},
-    4: {'stars': 4, 'n': 1146, 'wr': 59.11, 'wr_close': 54.61, 'min_season': 55.9,
-        'label': 'ELO≤−20 × 初盘水差≥0.30'},
-    3: {'stars': 3, 'n': 2238, 'wr': 56.70, 'wr_close': 52.73, 'min_season': 53.9,
-        'label': 'ELO≤−20 × 初盘水差≥0.25'},
-    2: {'stars': 2, 'n': 3893, 'wr': 55.87, 'wr_close': 52.52, 'min_season': 53.1,
-        'label': 'ELO≤−20 × 初盘水差≥0.20'},
+    5: {'stars': 5, 'n': 556, 'wr': 59.44, 'wr_close': 54.83, 'min_season': 48.3,
+        'label': 'R4池 × 初盘水差≥0.36'},
+    4: {'stars': 4, 'n': 811, 'wr': 58.05, 'wr_close': 54.04, 'min_season': 48.2,
+        'label': 'R4池 × 初盘水差≥0.30'},
+    3: {'stars': 3, 'n': 1137, 'wr': 56.83, 'wr_close': 53.55, 'min_season': 52.0,
+        'label': 'R4池 × 初盘水差≥0.25'},
+    2: {'stars': 2, 'n': 4660, 'wr': 53.89, 'wr_close': 50.81, 'min_season': 49.2,
+        'label': '全池（含 ELO 坏段，不升档）'},
 }
 
 # 15 点档结算版本号：新记录一律用每日 15 点档采集价结算，旧记录仍挂 close-basis
@@ -455,19 +466,42 @@ def board_half(line: float | None) -> bool:
     return int(round(abs(float(line)) * 4)) % 2 == 0
 
 
-def tier_of(line: float | None, gap_abs: float | None, elo_buy: float | None) -> int:
-    """返回信心星级 2~5；不入池或达不到 2 星返回 0。
+def r4_blocked(elo_buy, elo_buy_abs, elo_sum) -> bool:
+    """三块 ELO 坏段（R4）：命中任一块就停在 2 星、不升档。
 
-    gap_abs 为初盘两边水位差绝对值；elo_buy 为买入方 ELO − 对手 ELO（负数=买入方较弱）。
-    v3 只要求负尾（elo_buy ≤ TIER_ELO_LOW，现为 −20），再按水差台阶升星；盘口不再参与分档。
+    elo_buy     买入方 ELO − 对手 ELO（买入方视角，负数=买入方较弱）
+    elo_buy_abs 买入方绝对 ELO
+    elo_sum     两队绝对 ELO 之和
+    任何一项缺失或不可解析一律按「命中」处理（不猜、不升档），避免缺数据时误升级。
     """
-    if line is None or gap_abs is None or elo_buy is None:
+    try:
+        rel = float(elo_buy)
+        absb = float(elo_buy_abs)
+        sm = float(elo_sum)
+    except (TypeError, ValueError):
+        return True
+    if R4_ELO_REL_LO - 1e-9 <= rel < R4_ELO_REL_HI - 1e-9:
+        return True
+    if sm >= R4_ELO_SUM - 1e-9:
+        return True
+    return R4_ELO_ABS_LO - 1e-6 <= absb < R4_ELO_ABS_HI - 1e-6
+
+
+def tier_of(line: float | None, gap_abs: float | None, elo_buy: float | None = None,
+            elo_buy_abs: float | None = None, elo_sum: float | None = None) -> int:
+    """返回信心星级 2~5；不入池返回 0。
+
+    gap_abs 为初盘两边水位差绝对值；elo_buy 为买入方 ELO − 对手 ELO；
+    elo_buy_abs 为买入方绝对 ELO；elo_sum 为两队绝对 ELO 之和。
+    v4：全池起 2 星；命中 R4 任一坏段停在 2 星；其余按初盘水差 0.25/0.30/0.36 升 3/4/5 星。
+    """
+    if line is None or gap_abs is None:
         return 0
     gap = float(gap_abs)
     if gap < TIER_GAP_2 - WATER_EPS:
         return 0
-    if float(elo_buy) > TIER_ELO_LOW + 1e-9:
-        return 0
+    if r4_blocked(elo_buy, elo_buy_abs, elo_sum):
+        return 2
     if gap >= TIER_GAP_5 - 1e-9:
         return 5
     if gap >= TIER_GAP_4 - 1e-9:

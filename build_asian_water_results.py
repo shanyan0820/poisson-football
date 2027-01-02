@@ -364,17 +364,16 @@ def summarize(items: list[dict]) -> dict:
 def in_inst15_scope(item: dict) -> bool:
     """首页「本年度模型赛后统计」（02 区）的入选口径。
 
-    四条件同时满足才算：15 点档结算版本（inst15）、已结算、档位买进（buy），
-    且通过现行 v5 的两道门槛——低水方不是让球方（is_giver_low_water）、
-    买入方 ELO ≤ TIER_ELO_LOW（缺失一律判不满足，不猜）。
+    三条件同时满足才算：15 点档结算版本（inst15）、已结算、档位买进（buy），
+    且低水方不是让球方（is_giver_low_water）。
+    2027-01-02 起 v4 撤掉「买入方 ELO ≤ −20」门槛（全池起 2 星，ELO 坏段只在分档里压回 2 星），
+    所以这里不再按 ELO 剔人。
     """
     if item.get("close_version") != bp.INST_VERSION or item.get("close_tier") != "buy":
         return False
     if not item.get("close_result"):
         return False
-    if bp.is_giver_low_water(item.get("line"), item.get("side")):
-        return False
-    return bp.elo_low_ok(item.get("elo_diff"))
+    return not bp.is_giver_low_water(item.get("line"), item.get("side"))
 
 
 def build_results(feed: dict, archive: dict, existing: dict | None = None,
@@ -476,14 +475,11 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
     close_items = [{k: x.get(k) for k in cols}
                    for x in sorted(close_rows, key=lambda y: (y["date"], y["time"]), reverse=True)]
     # 赛后统计按「每天 15 点档盘口」结算：只取 inst15 口径、买进且已结算、
-    # 并且同时过现行 v5 两道门槛（低水方不是让球方、买入方 ELO ≤ −20）的场次。
+    # 且低水方不是让球方（v4 起不再按 ELO 剔人，ELO 只影响星级）。
     inst_all = [x for x in close_rows
                 if x.get("close_version") == bp.INST_VERSION and x.get("close_tier") == "buy"
                 and x.get("close_result")]
     inst_giver = [x for x in inst_all if bp.is_giver_low_water(x.get("line"), x.get("side"))]
-    inst_elo = [x for x in inst_all
-                if not bp.is_giver_low_water(x.get("line"), x.get("side"))
-                and not bp.elo_low_ok(x.get("elo_diff"))]
     inst_rows = [x for x in inst_all if in_inst15_scope(x)]
     inst_dates = sorted(x["date"] for x in inst_rows)
     inst_summary = summarize_close(inst_rows)
@@ -511,7 +507,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
             "version": bp.INST_VERSION,
             "settle_basis": "按每天 15 点档采集的盘口与水位结算，方向恒为初盘买入方",
             "scope": {"since": inst_dates[0] if inst_dates else None,
-                      "excluded_giver": len(inst_giver), "excluded_elo": len(inst_elo)},
+                      "excluded_giver": len(inst_giver), "excluded_elo": 0},
             "summary": inst_summary,
             "items": inst_items,
         },

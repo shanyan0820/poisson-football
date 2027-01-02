@@ -494,18 +494,22 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                                'kickoff', 'match_id', 'home', 'away',
                                                'line', 'spread')}
                           | {'home_water': hw, 'away_water': aw})
-        # ---------------- 信心档位 v2：底池 + ELO 双尾（两端）→ 半整 → 低尾 → 高水差
+        # ---------------- 信心档位 v4：全池起 2 星 → R4 三块 ELO 坏段不升档 → 水差 0.25/0.30/0.36 升 3/4/5
         elo_buy = None
         try:
             if str(r.get('elo_diff') or '').strip():
                 elo_buy = float(r['elo_diff'])
         except (TypeError, ValueError):
             elo_buy = None
-        stars = tier_of(line, abs(sp), elo_buy)
+        side = 'home' if hw < aw - WATER_EPS else 'away'
+        # R4 判定需要买入方绝对 ELO 与两队 ELO 之和（elo_engine 直出，缺数据即不升档）
+        _abs = elo_engine.diff(r['Div'], rec['home'], rec['away'])
+        elo_buy_abs = (_abs[0] if side == 'home' else _abs[1]) if _abs else None
+        elo_sum = (_abs[0] + _abs[1]) if _abs else None
+        stars = tier_of(line, abs(sp), elo_buy, elo_buy_abs, elo_sum)
         if r.get('watch_only') == '1' or stars < 2:
             watch.append({**rec, 'stars': stars})
             continue
-        side = 'home' if hw < aw - WATER_EPS else 'away'
         # 低水方如果是让球方（热门），这条分支六季只有 54% 上下、逐季摆动大，不推，只进观察。
         # 判定唯一来源：base_pool_rules.is_giver_low_water（负盘主队让、正盘客队让、平手盘不受影响）。
         if is_giver_low_water(line, side):
@@ -541,8 +545,6 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
             raise SystemExit(f"信心档位自检失败：{it['home']} vs {it['away']}")
         if not it['buy_water'] < it['other_water']:
             raise SystemExit(f"初盘方向自检失败：{it['home']} vs {it['away']}")
-        if float(it.get('elo_diff') or 0) > TIER_ELO_LOW + 1e-9:
-            raise SystemExit(f"ELO 负尾自检失败：{it['home']} vs {it['away']}")
         if it['league'] == 'T1':
             raise SystemExit(f"土超不该进 feed：{it['home']} vs {it['away']}")
         fin = it.get('final') or {}
