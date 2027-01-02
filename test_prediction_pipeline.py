@@ -1160,7 +1160,7 @@ class FinalRecommendationTests(unittest.TestCase):
                        'pass_rest', 'rest_known', 'watch_only', 'final', 'rule_no', 'elo_diff']
         lock_row = {'snapshot_at': '2026-12-20 12:00', 'lead_hours': '33.0', 'Div': 'E0',
                     'league_cn': '英超', 'Date': '2026-12-21', 'Time': '23:00', 'match_id': '777',
-                    'HomeTeam': '阿森纳', 'AwayTeam': '埃弗顿',
+                    'HomeTeam': '水晶宫', 'AwayTeam': '狼队',
                     'pin_open_line': '-1.0', 'pin_open_h': '1.05', 'pin_open_a': '0.80',
                     'pin_open_spread': '0.25', 'pick_side': 'AWAY', 'in_base': '1',
                     'pass_line_rule': '1', 'watch_only': '0', 'final': '1', 'rule_no': 'Q6',

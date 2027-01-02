@@ -49,7 +49,7 @@ from asian_water_rules import (
     STRUCTURE_QUOTA as AW_STRUCTURE_QUOTA, is_structure as aw_is_structure,
 )
 # 两步法第一步：15 联赛 + 命中 23 条之一 -> 推荐（结算按初盘）
-from base_pool_rules import judge as pool_judge, is_giver_low_water
+from base_pool_rules import judge as pool_judge, is_giver_low_water, r4_blocked
 import elo_engine
 
 ROOT = Path(__file__).resolve().parent
@@ -611,10 +611,19 @@ def main() -> int:
             inb = 1 if verdict['status'] == 'ok' else 0
             pick = ('HOME' if verdict.get('side') == 'home'
                     else 'AWAY' if verdict.get('side') == 'away' else '')
-            # ELO 只记录、不再当推荐门槛（2027-01-02 起 v4：全池起 2 星，坏段在 feed 分档里压回 2 星）。
+            # ELO 不再是「单一门槛」，但 R4 三块坏段是硬性排除（2027-01-02 v5：R4 池内才推 3/4/5 星）。
             elo_d = (elo_engine.buy_diff(r['Div'], r['HomeTeam'], r['AwayTeam'],
                                          verdict.get('side'))
                      if verdict['status'] == 'ok' else None)
+            r4_hit = False
+            if inb == 1:
+                _abs = elo_engine.diff(r['Div'], r['HomeTeam'], r['AwayTeam'])
+                if _abs is None or elo_d is None:
+                    r4_hit = True      # 缺 ELO 数据：按命中处理，宁可不推
+                else:
+                    _side = verdict.get('side')
+                    _buy_abs = _abs[0] if _side == 'home' else _abs[1]
+                    r4_hit = r4_blocked(elo_d, _buy_abs, _abs[0] + _abs[1])
             ok_line = inb
 
             # 休息天数只记录、不参与判定（底池统计口径不含休息日）
@@ -630,7 +639,7 @@ def main() -> int:
             # 低水方若为让球方（热门）只进观察不推，判定与 feed 同源
             giver_low = is_giver_low_water(linef, verdict.get('side')) if inb == 1 else False
             final = int(inb == 1 and ok_line == 1 and ok_rest == 1
-                        and pick != '' and watch == 0 and not giver_low)
+                        and pick != '' and watch == 0 and not giver_low and not r4_hit)
             rows.append({**r,
                          'in_base': inb, 'pick_side': pick, 'pass_line_rule': ok_line,
                          'rest_pick': '' if rd is None else rd,

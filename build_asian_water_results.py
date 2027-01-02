@@ -361,13 +361,16 @@ def summarize(items: list[dict]) -> dict:
     }
 
 
+RULE_SINCE = "2027-01-02"   # 02 区统计起算日：v5 规则生效日（换规则不混装旧口径）
+
+
 def in_inst15_scope(item: dict) -> bool:
     """首页「本年度模型赛后统计」（02 区）的入选口径。
 
     三条件同时满足才算：15 点档结算版本（inst15）、已结算、档位买进（buy），
     且低水方不是让球方（is_giver_low_water）。
-    2027-01-02 起 v4 撤掉「买入方 ELO ≤ −20」门槛（全池起 2 星，ELO 坏段只在分档里压回 2 星），
-    所以这里不再按 ELO 剔人。
+    2027-01-02 起 v5：只推 R4 池（坏段观察不推、不进统计），且换规则当日起重新起算，
+    不把旧规则（ELO≤−20 单门槛 / 全池 2 星铺量）的场次混进同一块统计。
     """
     if item.get("close_version") != bp.INST_VERSION or item.get("close_tier") != "buy":
         return False
@@ -480,7 +483,8 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
                 if x.get("close_version") == bp.INST_VERSION and x.get("close_tier") == "buy"
                 and x.get("close_result")]
     inst_giver = [x for x in inst_all if bp.is_giver_low_water(x.get("line"), x.get("side"))]
-    inst_rows = [x for x in inst_all if in_inst15_scope(x)]
+    inst_rows = [x for x in inst_all
+                 if in_inst15_scope(x) and (x.get("date") or "") >= RULE_SINCE]
     inst_dates = sorted(x["date"] for x in inst_rows)
     inst_summary = summarize_close(inst_rows)
     inst_items = [{k: x.get(k) for k in cols}
@@ -506,7 +510,7 @@ def build_results(feed: dict, archive: dict, existing: dict | None = None,
         "inst15_basis": {
             "version": bp.INST_VERSION,
             "settle_basis": "按每天 15 点档采集的盘口与水位结算，方向恒为初盘买入方",
-            "scope": {"since": inst_dates[0] if inst_dates else None,
+            "scope": {"since": RULE_SINCE,
                       "excluded_giver": len(inst_giver), "excluded_elo": 0},
             "summary": inst_summary,
             "items": inst_items,

@@ -494,7 +494,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
                                                'kickoff', 'match_id', 'home', 'away',
                                                'line', 'spread')}
                           | {'home_water': hw, 'away_water': aw})
-        # ---------------- 信心档位 v4：全池起 2 星 → R4 三块 ELO 坏段不升档 → 水差 0.25/0.30/0.36 升 3/4/5
+        # ---------------- 信心档位 v5：R4 三块 ELO 坏段直接不推（进观察）→ 池内水差 0.20/0.28/0.35 分 3/4/5
         elo_buy = None
         try:
             if str(r.get('elo_diff') or '').strip():
@@ -507,7 +507,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
         elo_buy_abs = (_abs[0] if side == 'home' else _abs[1]) if _abs else None
         elo_sum = (_abs[0] + _abs[1]) if _abs else None
         stars = tier_of(line, abs(sp), elo_buy, elo_buy_abs, elo_sum)
-        if r.get('watch_only') == '1' or stars < 2:
+        if r.get('watch_only') == '1' or stars < 3:
             watch.append({**rec, 'stars': stars})
             continue
         # 低水方如果是让球方（热门），这条分支六季只有 54% 上下、逐季摆动大，不推，只进观察。
@@ -541,7 +541,7 @@ def build(lock: Path, log_path: Path | None = None) -> dict:
 
     # 自检：档位、初盘方向、结算价与版本号
     for it in items:
-        if it['stars'] < 2 or it['stars'] > 5:
+        if it['stars'] < 3 or it['stars'] > 5:
             raise SystemExit(f"信心档位自检失败：{it['home']} vs {it['away']}")
         if not it['buy_water'] < it['other_water']:
             raise SystemExit(f"初盘方向自检失败：{it['home']} vs {it['away']}")
